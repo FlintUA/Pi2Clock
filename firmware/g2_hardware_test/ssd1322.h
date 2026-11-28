@@ -1,0 +1,25 @@
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+// SSD1322 256x64 OLED, 4-wire SPI on the bus shared with the SD card (SPI1).
+// G2 pins: CLK GP10, DIN GP11, D/C GP3, CS GP7. RES# uses an RC reset; the test
+// additionally pulses the optional reset GPIOs given to ssd1322_init().
+#define OLED_W 256
+#define OLED_H 64
+
+extern uint8_t oled_fb[OLED_W * OLED_H / 2]; // two pixels per byte, high nibble = left pixel
+
+void ssd1322_pins_idle(void);                 // CS high before any SPI user starts
+void ssd1322_init(const int8_t *reset_gpios, unsigned reset_count);
+void ssd1322_flush(void);                     // whole frame buffer to display RAM
+void ssd1322_contrast(uint8_t value);         // 0..255 (command 0xC1)
+void ssd1322_display(bool on);
+void ssd1322_invert(bool on);
+void ssd1322_all_on(bool on);                 // 0xA5 / 0xA6: every pixel at full grey, ignores RAM
+
+void fb_clear(uint8_t grey);
+void fb_pixel(int x, int y, uint8_t grey);
+void fb_rect(int x, int y, int w, int h, uint8_t grey);
+int fb_text_small(int x, int y, const char *text, uint8_t max_grey);   // returns end x
+int fb_text_big(int x, int y, const char *text);

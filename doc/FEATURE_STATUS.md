@@ -16,7 +16,7 @@ The clock runs the web profile with A/B OTA; OTA 17–28 were installed by the u
 | --- | --- | --- |
 | Clock screen, RTC, start-up splash, editing cursor, `MUTE`/`BT`/`SPK` indicators | Accepted (cursor build 755f55b; indicators 2026-11-15) | — |
 | Wi-Fi/NTP time, Europe/Berlin DST, offline RTC operation | Accepted (initial sync build 7964939; periodic refresh 7378aa1) | Overnight run, NTP server outage and recovery; Wi-Fi router outage is deferred by the user |
-| Hourly VOICE/CHIME, half-hour beep, exact-hour word, quiet hours, automatic on/off (clock and browser) | Accepted, general (2026-11-14) | Individual hour boundaries, restart persistence; the LOCAL short beep is quiet (sound redesign deferred) |
+| Hourly VOICE/CHIME, half-hour beep, exact-hour word, quiet hours, automatic on/off (clock and browser) | Accepted, general (2026-11-14); quiet-hours indication `QUIET` / "Quiet until" (OTA 30) accepted 2026-11-27 | Individual hour boundaries, restart persistence; the LOCAL short beep is quiet (sound redesign deferred) |
 | Spoken date and next alarm (MINUS) | Accepted (build 02b4a51) | Language/output combinations |
 | Date/time setting from the browser | In use (since `1.0.0+33`) | Functional acceptance not recorded |
 | Hourly speech interrupting Bluetooth music and resuming it | Accepted (sequence 12–14) | Alarm interruption with resume; bad-file policy |
