@@ -17,17 +17,21 @@
 #include "sd_fat32.h"
 #include "music_catalog.h"
 #include "sd_diag.h"
+#include "audio_out.h"
+#include "player.h"
 
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 3"
+#define TEST_VERSION "g2-hwtest 4"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
 static const int8_t oled_reset_gpios[] = {5, 6};
 
 static bool rtc_ok, sd_ok, oled_ready;
+// Shared SPI1 clock after SD initialisation: 4 MHz had no margin on the prototype (sd-stress).
+static unsigned spi_khz = 2000;
 static unsigned i2c_devices;
 static uint8_t sd_tracks[MUSIC_CATALOG_BYTES];
 static unsigned sd_track_count;
@@ -69,6 +73,7 @@ static void sd_report(void) {
     gpio_put(SD_CS, 1);
     sd_ok = sd_spi_init_card() && sd_spi_probe_fat();
     if (!sd_ok) { puts("[SD] FAILED (card seated? FAT32? CS GP9, MISO GP8, shared SCK GP10/MOSI GP11)"); return; }
+    spi_set_baudrate(spi1, spi_khz * 1000u);
     const sd_spi_info_t *info = sd_spi_info();
     printf("[SD] FAT%u ready, %s, %lu sectors\n", info->fat_type, info->high_capacity ? "SDHC/SDXC" : "SDSC",
            (unsigned long)info->sector_count);
@@ -93,7 +98,8 @@ static void draw_status(void) {
         snprintf(line, sizeof line, "%d.%dC", temp / 100, abs(temp % 100) / 10);
         fb_text_small(OLED_W - 7 * (int)strlen(line), 37, line, 9);
     }
-    if (sd_ok) snprintf(line, sizeof line, "SD OK  08: %u tracks", sd_track_count);
+    if (player_active()) snprintf(line, sizeof line, "%s vol %u%%", player_source(), audio_out_get_volume());
+    else if (sd_ok) snprintf(line, sizeof line, "SD OK  08: %u tracks", sd_track_count);
     else snprintf(line, sizeof line, "SD FAILED");
     fb_text_small(0, 51, line, sd_ok ? 10 : 15);
     fb_text_small(OLED_W - 7 * (int)strlen(TEST_VERSION), 51, TEST_VERSION, 4);
@@ -133,11 +139,13 @@ static void help(void) {
     puts("Commands: help | all | scan | rtc | rtc-set YYYY MM DD HH MM SS [weekday 1-7] | sd | sd-diag [kHz] | sd-stress | ls [dir]");
     puts("          oled-init | oled-status | oled-bars | oled-checker | oled-frame | oled-allon | oled-normal");
     puts("          oled-contrast 0-255 | oled-invert on|off | oled-off | oled-on");
+    puts("          tone [Hz] | play N|path | stop | vol 0-100 | i2s | spi-khz N");
 }
 
 static void run_all(void) {
     printf("\n=== Pi2Clock G2 hardware test (%s) ===\n", TEST_VERSION);
     puts("Pins: I2C0 GP0/GP1 (DS3231) | SPI1 SCK GP10, MOSI GP11, MISO GP8 | SD CS GP9 | OLED CS GP7, D/C GP3");
+    puts("      I2S MAX98357A: BCLK GP16, LRCLK GP17, DIN GP18 | SPI bus after SD init: 2 MHz");
     i2c_scan();
     rtc_report();
     sd_report();
@@ -167,6 +175,19 @@ static void handle(char *line) {
         rtc_report();
     }
     else if (!strcmp(line, "sd")) sd_report();
+    else if (!strcmp(line, "tone")) player_tone(arg ? (unsigned)atoi(arg) : 440u, 44100u);
+    else if (!strcmp(line, "play") && arg) {
+        char path[24];
+        if (isdigit((unsigned char)arg[0])) snprintf(path, sizeof path, "08/%03d.mp3", atoi(arg));
+        else snprintf(path, sizeof path, "%s", arg);
+        if (!sd_ok) puts("[MP3] card not ready: run sd");
+        else player_mp3(path);
+    }
+    else if (!strcmp(line, "stop")) player_stop();
+    else if (!strcmp(line, "vol") && arg) { audio_out_volume((unsigned)atoi(arg)); printf("[I2S] volume %u %% (applies to new blocks)\n", audio_out_get_volume()); }
+    else if (!strcmp(line, "i2s")) player_report();
+    else if (!strcmp(line, "spi-khz") && arg) { unsigned k = (unsigned)atoi(arg); if (k >= 400 && k <= 12000) { spi_khz = k;
+        spi_set_baudrate(spi1, k * 1000u); printf("[SPI] bus %lu Hz (SD and OLED)\n", (unsigned long)spi_get_baudrate(spi1)); } }
     else if (!strcmp(line, "sd-stress")) { sd_stress_run(); sd_ok = false; }
     else if (!strcmp(line, "sd-diag")) { sd_diag_run(arg ? (unsigned)atoi(arg) : 400u); sd_ok = false; if (oled_ready && screen == SCREEN_STATUS) draw_status(); }
     else if (!strcmp(line, "ls")) { if (!sd_ok) puts("[SD] run sd first"); else sd_fat32_list(arg ? arg : ""); }
@@ -198,6 +219,7 @@ int main(void) {
     gpio_set_function(8, GPIO_FUNC_SPI); gpio_set_function(10, GPIO_FUNC_SPI); gpio_set_function(11, GPIO_FUNC_SPI);
     ssd1322_init(oled_reset_gpios, 2);
     oled_ready = true;
+    audio_out_init();   // I2S: BCLK GP16, LRCLK GP17, DIN GP18
     fb_clear(0); fb_text_small(4, 4, "Pi2Clock G2 hardware test", 15); fb_text_small(4, 20, "waiting for USB serial...", 8);
     ssd1322_flush();
 #if LIB_PICO_STDIO_USB
@@ -211,13 +233,16 @@ int main(void) {
     unsigned len = 0;
     absolute_time_t next = make_timeout_time_ms(1000);
     for (;;) {
-        int c = getchar_timeout_us(20000);
+        player_service();
+        int c = getchar_timeout_us(player_active() ? 0 : 20000);
         if (c == '\r' || c == '\n') {
             if (len) { line[len] = 0; printf("> %s\n", line); handle(line); len = 0; }
         } else if (c >= 32 && c < 127 && len < sizeof line - 1) line[len++] = (char)tolower(c);
         if (screen == SCREEN_STATUS && oled_ready && absolute_time_diff_us(next, get_absolute_time()) >= 0) {
             next = make_timeout_time_ms(1000);
             draw_status();
+            static unsigned ticks;
+            if (player_active() && ++ticks % 10u == 0) player_report();
         }
     }
 }

@@ -22,6 +22,8 @@ add_executable(g2_hardware_test
     ssd1322.c
     ds3231.c
     sd_diag.c
+    audio_out.c
+    player.c
     ${G1}/drivers/sd_spi.c
     ${G1}/drivers/sd_fat32.c
     ${G1}/app/music_catalog.c
@@ -29,7 +31,15 @@ add_executable(g2_hardware_test
 target_include_directories(g2_hardware_test PRIVATE
     ${CMAKE_CURRENT_LIST_DIR} ${G1}/drivers ${G1}/app)
 target_compile_options(g2_hardware_test PRIVATE -Wall -Wextra)
-target_link_libraries(g2_hardware_test pico_stdlib hardware_i2c hardware_spi)
+pico_generate_pio_header(g2_hardware_test ${CMAKE_CURRENT_LIST_DIR}/i2s_out.pio)
+# Helix MP3 decoder: the same pinned checkout as G1 (third_party/Helix-MP3-Decoder).
+set(G2_HELIX_PATH "${CMAKE_CURRENT_LIST_DIR}/../../third_party/Helix-MP3-Decoder" CACHE PATH "Helix-MP3-Decoder checkout")
+if(NOT EXISTS "${G2_HELIX_PATH}/src/helix_mp3.h")
+    message(FATAL_ERROR "Set G2_HELIX_PATH to the Helix-MP3-Decoder checkout")
+endif()
+set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+add_subdirectory("${G2_HELIX_PATH}" "${CMAKE_CURRENT_BINARY_DIR}/helix_mp3_build")
+target_link_libraries(g2_hardware_test pico_stdlib hardware_i2c hardware_spi hardware_pio hardware_dma helix_mp3 m)
 pico_enable_stdio_usb(g2_hardware_test 1)
 pico_enable_stdio_uart(g2_hardware_test 0)
 pico_add_extra_outputs(g2_hardware_test)

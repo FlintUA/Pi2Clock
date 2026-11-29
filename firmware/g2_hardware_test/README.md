@@ -1,13 +1,14 @@
 # G2 hardware test
 
-Standalone bring-up program for the G2 prototype Pico 2 W: SSD1322 256×64 OLED and the SPI microSD card on the shared SPI1 bus, DS3231 on I2C0. It is not the clock firmware and must only be flashed to the **prototype's** Pico, never to the G1 clock. Pins follow [G2 hardware](../../doc/generations/g2/HARDWARE.md).
+Standalone bring-up program for the G2 prototype Pico 2 W: SSD1322 256×64 OLED and the SPI microSD card on the shared SPI1 bus, DS3231 on I2C0, MAX98357A on PIO I2S (since version 4). It is not the clock firmware and must only be flashed to the **prototype's** Pico, never to the G1 clock. Pins follow [G2 hardware](../../doc/generations/g2/HARDWARE.md).
 
 | Device | Pins |
 | --- | --- |
 | DS3231 (0x68) | SDA GP0, SCL GP1, 3.3 V |
 | SPI1 (shared) | SCK GP10, MOSI GP11, MISO GP8 (SD only) |
 | microSD | CS GP9 |
-| SSD1322 | CS GP7, D/C GP3, RES# RC reset |
+| SSD1322 | CS GP7, D/C GP3, RES# RC reset (prototype: GP6) |
+| MAX98357A | BCLK GP16, LRCLK GP17, DIN GP18 |
 
 RES# should use the RC power-on reset. The program additionally pulses GP5 (documented fallback) and GP6 (used by an earlier draft) low for 10 ms at start-up and on `oled-init`, so a display wired to either still resets. Nothing else may be connected to GP5/GP6 while this test runs. The SSD1322 module must be configured for **4-wire SPI** (BS0/BS1 jumpers or resistors on the module); the display cannot be read back, so a module left in parallel mode simply stays dark.
 
@@ -35,11 +36,21 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | `help`, `all` | Command list; repeat all checks |
 | `sd-diag [kHz]` | Step-by-step card trace with raw responses: MISO level, CMD0, CMD8, ACMD41 (count of missing answers), OCR, sector 0, partition type. Default 400 kHz; `sd-diag 100` for a slower clock. Read-only |
 | `sd-stress` | Reads LBA 0–15 twenty times at 1, 2, 4, 8 and 12 MHz and compares with a 400 kHz reference: failed reads, sectors with wrong data and wrong bits per clock. Read-only |
+| `tone [Hz]` | Sine tone on both channels at 44.1 kHz (default 440 Hz) |
+| `play N` / `play 08/001.mp3` | MP3 from the SPI card through Helix at the file's own sample rate (no resampling); `play 5` = `08/005.mp3` |
+| `stop`, `vol 0-100`, `i2s` | Stop; software volume (default 30 %); report: seconds played, underrun blocks (silence inserted), queue level, longest main-loop gap, decoder CPU load. Reported every 10 s while playing |
+| `spi-khz N` | Shared SPI1 clock for SD and OLED after the SD initialisation (default 2000; 4 MHz had no margin on the prototype) |
 | `scan`, `rtc`, `sd`, `ls [dir]` | I2C scan, RTC report, SD init + FAT32 + listing, list a folder (for example `ls 08`) |
 | `rtc-set YYYY MM DD HH MM SS [weekday]` | Set the DS3231 (weekday 1=Mon … 7=Sun) and clear OSF |
 | `oled-status`, `oled-bars`, `oled-checker`, `oled-frame` | Live status screen; 16 grey bars (black → white); 8×8 checkerboard; 1-pixel frame with corner labels |
 | `oled-allon`, `oled-normal` | All pixels on regardless of RAM (checks the panel without the RAM path); back to normal |
 | `oled-contrast 0-255`, `oled-invert on\|off`, `oled-off`, `oled-on`, `oled-init` | Brightness, inversion, display off/on, repeat initialisation |
+
+## Audio test
+
+The output is a DMA-fed queue of 6 blocks × 1024 stereo frames (about 139 ms at 44.1 kHz). The main loop decodes into free blocks; if the queue runs empty the DMA plays a silent block and counts an underrun. The OLED status screen keeps updating once per second during playback (an 8 KB frame takes about 33 ms at 2 MHz), so the test also shows whether display and card share the bus without audible gaps. Expected: `underruns 0`, the longest loop gap well below 139 ms. Wi-Fi/Bluetooth load is not part of this version.
+
+The MAX98357A mixes left and right when its SD pin is left open (internal pull-up) and uses 9 dB gain with GAIN open; start with a low volume.
 
 ## Reading the results
 
