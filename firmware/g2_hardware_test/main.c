@@ -19,11 +19,12 @@
 #include "sd_diag.h"
 #include "audio_out.h"
 #include "player.h"
+#include "wifi_test.h"
 
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 5"
+#define TEST_VERSION "g2-hwtest 6"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
@@ -102,7 +103,8 @@ static void draw_status(void) {
         snprintf(line, sizeof line, "%d.%dC", temp / 100, abs(temp % 100) / 10);
         fb_text_small(OLED_W - 7 * (int)strlen(line), 37, line, 9);
     }
-    if (player_active()) snprintf(line, sizeof line, "%s vol %u%%", player_source(), audio_out_get_volume());
+    if (player_active()) snprintf(line, sizeof line, "%s vol %u%%%s", player_source(), audio_out_get_volume(),
+                                  wifi_test_connected() ? " WiFi" : "");
     else if (sd_ok) snprintf(line, sizeof line, "SD OK  %s/", sd_music_dir);
     else snprintf(line, sizeof line, "SD FAILED");
     fb_text_small(0, 51, line, sd_ok ? 10 : 15);
@@ -144,6 +146,7 @@ static void help(void) {
     puts("          oled-init | oled-status | oled-bars | oled-checker | oled-frame | oled-allon | oled-normal");
     puts("          oled-contrast 0-255 | oled-invert on|off | oled-off | oled-on");
     puts("          tone [Hz] | play N|path | stop | vol 0-100 | i2s | spi-khz N");
+    puts("          wifi-scan | wifi-join SSID PASSWORD | wifi-load KB/s | wifi | wifi-off  (SSID without spaces)");
 }
 
 static void run_all(void) {
@@ -189,7 +192,16 @@ static void handle(char *line) {
     }
     else if (!strcmp(line, "stop")) player_stop();
     else if (!strcmp(line, "vol") && arg) { audio_out_volume((unsigned)atoi(arg)); printf("[I2S] volume %u %% (applies to new blocks)\n", audio_out_get_volume()); }
-    else if (!strcmp(line, "i2s")) player_report();
+    else if (!strcmp(line, "i2s")) { player_report(); wifi_test_report(); }
+    else if (!strcmp(line, "wifi-scan")) wifi_test_scan();
+    else if (!strcmp(line, "wifi-join") && arg) {
+        char *pass = strchr(arg, ' ');
+        if (pass) *pass++ = 0;
+        wifi_test_join(arg, pass ? pass : "");   // kept in RAM only, never printed
+    }
+    else if (!strcmp(line, "wifi-load") && arg) wifi_test_load((unsigned)atoi(arg));
+    else if (!strcmp(line, "wifi")) wifi_test_report();
+    else if (!strcmp(line, "wifi-off")) wifi_test_off();
     else if (!strcmp(line, "spi-khz") && arg) { unsigned k = (unsigned)atoi(arg); if (k >= 400 && k <= 12000) { spi_khz = k;
         spi_set_baudrate(spi1, k * 1000u); printf("[SPI] bus %lu Hz (SD and OLED)\n", (unsigned long)spi_get_baudrate(spi1)); } }
     else if (!strcmp(line, "sd-stress")) { sd_stress_run(); sd_ok = false; }
@@ -238,15 +250,23 @@ int main(void) {
     absolute_time_t next = make_timeout_time_ms(1000);
     for (;;) {
         player_service();
+        wifi_test_service();
         int c = getchar_timeout_us(player_active() ? 0 : 20000);
         if (c == '\r' || c == '\n') {
-            if (len) { line[len] = 0; printf("> %s\n", line); handle(line); len = 0; }
-        } else if (c >= 32 && c < 127 && len < sizeof line - 1) line[len++] = (char)tolower(c);
+            if (len) {
+                line[len] = 0;
+                // Lower-case only the command word: SSIDs and passwords keep their case.
+                for (char *p = line; *p && *p != ' '; ++p) *p = (char)tolower((unsigned char)*p);
+                bool secret = !strncmp(line, "wifi-join ", 10);
+                printf("> %s\n", secret ? "wifi-join ***" : line);
+                handle(line); len = 0;
+            }
+        } else if (c >= 32 && c < 127 && len < sizeof line - 1) line[len++] = (char)c;
         if (screen == SCREEN_STATUS && oled_ready && absolute_time_diff_us(next, get_absolute_time()) >= 0) {
             next = make_timeout_time_ms(1000);
             draw_status();
             static unsigned ticks;
-            if (player_active() && ++ticks % 10u == 0) player_report();
+            if (player_active() && ++ticks % 10u == 0) { player_report(); if (wifi_test_connected()) wifi_test_report(); }
         }
     }
 }

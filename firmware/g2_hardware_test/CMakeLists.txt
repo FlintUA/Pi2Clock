@@ -24,6 +24,7 @@ add_executable(g2_hardware_test
     sd_diag.c
     audio_out.c
     player.c
+    wifi_test.c
     ${G1}/drivers/sd_spi.c
     ${G1}/drivers/sd_fat32.c
     ${G1}/app/music_catalog.c
@@ -39,7 +40,8 @@ if(NOT EXISTS "${G2_HELIX_PATH}/src/helix_mp3.h")
 endif()
 set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory("${G2_HELIX_PATH}" "${CMAKE_CURRENT_BINARY_DIR}/helix_mp3_build")
-target_link_libraries(g2_hardware_test pico_stdlib hardware_i2c hardware_spi hardware_pio hardware_dma helix_mp3 m)
+target_link_libraries(g2_hardware_test pico_stdlib hardware_i2c hardware_spi hardware_pio hardware_dma helix_mp3 m
+    pico_cyw43_arch_lwip_threadsafe_background)
 pico_enable_stdio_usb(g2_hardware_test 1)
 pico_enable_stdio_uart(g2_hardware_test 0)
 pico_add_extra_outputs(g2_hardware_test)
