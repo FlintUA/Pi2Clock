@@ -37,7 +37,7 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | `sd-diag [kHz]` | Step-by-step card trace with raw responses: MISO level, CMD0, CMD8, ACMD41 (count of missing answers), OCR, sector 0, partition type. Default 400 kHz; `sd-diag 100` for a slower clock. Read-only |
 | `sd-stress` | Reads LBA 0–15 twenty times at 1, 2, 4, 8 and 12 MHz and compares with a 400 kHz reference: failed reads, sectors with wrong data and wrong bits per clock. Read-only |
 | `tone [Hz]` | Sine tone on both channels at 44.1 kHz (default 440 Hz) |
-| `play N` / `play 08/001.mp3` | MP3 from the SPI card through Helix at the file's own sample rate (no resampling); `play 5` = `08/005.mp3` |
+| `play N` / `play music/001.mp3` | MP3 from the SPI card through Helix at the file's own sample rate (no resampling); `play 5` = `music/005.mp3` on a G2 card (`music/`, `tones/`, `voices/`), `08/005.mp3` on a G1 card |
 | `stop`, `vol 0-100`, `i2s` | Stop; software volume (default 30 %); report: seconds played, underrun blocks (silence inserted), queue level, longest main-loop gap, decoder CPU load. Reported every 10 s while playing |
 | `spi-khz N` | Shared SPI1 clock for SD and OLED after the SD initialisation (default 2000; 4 MHz had no margin on the prototype) |
 | `scan`, `rtc`, `sd`, `ls [dir]` | I2C scan, RTC report, SD init + FAT32 + listing, list a folder (for example `ls 08`) |

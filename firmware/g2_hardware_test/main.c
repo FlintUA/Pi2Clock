@@ -23,7 +23,7 @@
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 4"
+#define TEST_VERSION "g2-hwtest 5"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
@@ -35,6 +35,7 @@ static unsigned spi_khz = 2000;
 static unsigned i2c_devices;
 static uint8_t sd_tracks[MUSIC_CATALOG_BYTES];
 static unsigned sd_track_count;
+static const char *sd_music_dir = "music";
 static enum { SCREEN_STATUS, SCREEN_BARS, SCREEN_CHECKER, SCREEN_FRAME } screen = SCREEN_STATUS;
 
 static const char *weekday_name(uint8_t d) {
@@ -78,8 +79,11 @@ static void sd_report(void) {
     printf("[SD] FAT%u ready, %s, %lu sectors\n", info->fat_type, info->high_capacity ? "SDHC/SDXC" : "SDSC",
            (unsigned long)info->sector_count);
     sd_fat32_list("");
+    // G2 card layout (doc/generations/g2/SD_LAYOUT.md): music/, tones/, voices/. G1 cards use 08/.
+    sd_music_dir = sd_fat32_list("music") ? "music" : "08";
     sd_track_count = sd_fat32_music_catalog(sd_tracks) ? music_catalog_count(sd_tracks) : 0;
-    printf("[SD] folder 08: %u MP3 tracks\n", sd_track_count);
+    if (sd_track_count) printf("[SD] folder 08: %u MP3 tracks\n", sd_track_count);
+    printf("[SD] play N uses %s/NNN.mp3\n", sd_music_dir);
 }
 
 static void draw_status(void) {
@@ -99,7 +103,7 @@ static void draw_status(void) {
         fb_text_small(OLED_W - 7 * (int)strlen(line), 37, line, 9);
     }
     if (player_active()) snprintf(line, sizeof line, "%s vol %u%%", player_source(), audio_out_get_volume());
-    else if (sd_ok) snprintf(line, sizeof line, "SD OK  08: %u tracks", sd_track_count);
+    else if (sd_ok) snprintf(line, sizeof line, "SD OK  %s/", sd_music_dir);
     else snprintf(line, sizeof line, "SD FAILED");
     fb_text_small(0, 51, line, sd_ok ? 10 : 15);
     fb_text_small(OLED_W - 7 * (int)strlen(TEST_VERSION), 51, TEST_VERSION, 4);
@@ -178,7 +182,7 @@ static void handle(char *line) {
     else if (!strcmp(line, "tone")) player_tone(arg ? (unsigned)atoi(arg) : 440u, 44100u);
     else if (!strcmp(line, "play") && arg) {
         char path[24];
-        if (isdigit((unsigned char)arg[0])) snprintf(path, sizeof path, "08/%03d.mp3", atoi(arg));
+        if (isdigit((unsigned char)arg[0])) snprintf(path, sizeof path, "%s/%03d.mp3", sd_music_dir, atoi(arg));
         else snprintf(path, sizeof path, "%s", arg);
         if (!sd_ok) puts("[MP3] card not ready: run sd");
         else player_mp3(path);
