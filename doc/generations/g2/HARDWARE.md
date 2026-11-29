@@ -106,6 +106,8 @@ The DS1302 of G1 (GP2/GP4/GP5) is replaced by the DS3231 on the I2C bus. All usa
 
 **Reset:** the SSD1322 needs RES# low for a short time after its supply is stable; an RC network does this at power-up, and the firmware additionally sends the controller's software initialisation. Many modules already carry such a network — check board Ver 2.1 before adding one. **Fallback** if the display starts unreliably on the prototype: connect RES# to GP5 and move the alert output to a later MCP23017 or drop it. Brightness is set by SSD1322 commands (contrast and segment current); the OLED needs no PWM pin.
 
+**Prototype note (2026-11-29):** on the first prototype RES# is wired to GP6 instead, and resets reliably (`firmware/g2_hardware_test` pulses both GP5 and GP6 as a defensive fallback). This is a prototype wiring fact, not a plan change: the plan above (RC reset, GP6 = touch-key backlight) stands until the user decides otherwise.
+
 Leave OLED pins 3 and 6–13 open, but only after confirming that the board matches the seller's table; do not tie them to GND "for safety". Check the BS0/BS1 jumpers for SPI mode and mark pin 1 before soldering. Drive both chip selects HIGH before the bus starts. Never access SPI from different contexts without a common bus lock; change SPI speed only with both CS released.
 
 ### 4.2 microSD on SPI1 (six wires)
@@ -230,12 +232,12 @@ INA226 on I2C0 (GP0/GP1); check its common-mode and shunt limits separately. A s
 ```text
 USB-C 5 V input -> protection/filter -> POWER_5V
                                      |-> MAX98357A VIN
+                                     |-> SSD1322 OLED module VCC_IN (5 V; its on-board circuits make the logic and panel voltages)
                                      |-> 74AHCT125 VCC, WS2812 VDD
                                      |-> Pico 2 W through a properly isolated VSYS selection circuit
                                      +-> 3.3 V regulator (if needed)
 
 Pico 3V3_OUT or a separate 3.3 V regulator (per current budget)
-  -> OLED VCC_IN (after verifying the voltage)
   -> microSD, 5x TTP223, BME280, DS3231, INMP441, I2C logic
 
 OPTION BATTERY: USB-C -> charger with power path -> system 5 V rail and 1S LiPo
@@ -253,7 +255,7 @@ OPTION BATTERY: USB-C -> charger with power path -> system 5 V rail and 1S LiPo
 | 4× WS2812 | 5 V | Up to about 240 mA at full white (3×20 mA each); check the actual LEDs |
 | 74AHCT125 | 5 V | 3.3 V input from GP2, 5 V logic output |
 | microSD module | 3.3 V | Peaks of roughly 100–200 mA depending on the card |
-| SSD1322 module | 3.3/5 V per seller, planned 3.3 V | **Measure** — depends on brightness and lit pixels |
+| SSD1322 module | 5 V (confirmed on the prototype 2026-11-29) | At 3.3 V the module ran but disturbed the whole 3.3 V rail: crackle in the I2S tone, SD card heating and SD init/read failures. Logic inputs work with the Pico's 3.3 V signals. Measure the current at full brightness |
 | TTP223 ×5 | 3.3 V | |
 | BME280 | 3.3 V | Chip maximum 3.6 V |
 | DS3231 | 3.3 V | Backup CR2032 separately; do not charge |
@@ -264,7 +266,7 @@ OPTION BATTERY: USB-C -> charger with power path -> system 5 V rail and 1S LiPo
 
 **3V3_OUT:** keep the external load below about **300 mA**; the available current depends on RP2350, Wi-Fi and VSYS. SD and OLED peaks can cause dips. Measure each board (steady and peak) before powering everything from 3V3_OUT; for a repeatable kit a separate good 3.3 V regulator without back-feeding is preferable. All signals share a common ground.
 
-**Bring-up order:** measure 5 V and 3.3 V without the Pico; then Pico + OLED; then SD; then the amplifier with speaker at limited volume; then touch sensors and encoders; LEDs; options and battery last. Measure current with the USB-C adapter and separately on battery.
+**Bring-up order:** measure 5 V and 3.3 V without the Pico; check the OLED module supply first: 5 V; then Pico + OLED; then SD; then the amplifier with speaker at limited volume; then touch sensors and encoders; LEDs; options and battery last. Measure current with the USB-C adapter and separately on battery.
 
 ## 6. Soldering rules
 
@@ -282,6 +284,7 @@ OPTION BATTERY: USB-C -> charger with power path -> system 5 V rail and 1S LiPo
 | --- | --- | --- |
 | OLED + SD | Shared SPI1, different speeds and chip selects | Stress test SD reads with OLED redraws; bus lock or transaction queue |
 | SD at 3.3 V | Start-up and peak current; a breakout designed for 5 V | Check the board's regulator/level shifter, measure dips |
+| OLED on 3.3 V | Rail disturbance: audio crackle, SD failures, card heating (prototype 2026-11-29) | Supply the module from 5 V |
 | I2S + Bluetooth/Wi-Fi | PIO, DMA and decoder together with CYW43 | Monitor underruns and free SRAM |
 | MAX98357A stereo → mono | `SD/MODE` may select only L or R | Check `SD/MODE`; software mono mix if needed |
 | INMP441 on shared I2S | TX and RX clock rate may differ | Record with the same clocks first (44.1 kHz, decimate) |
