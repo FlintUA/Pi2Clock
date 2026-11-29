@@ -17,6 +17,8 @@ The INMP441 outputs 24-bit audio over I2S at 3.3 V, so no ADC or microphone ampl
 
 Shared clocks allow simultaneous playback and recording if the sample rate, PIO programs, DMA and buffers agree. Proposed: run the I2S clocks permanently at 44.1 kHz (silence when nothing plays) and decimate the microphone stream in software, for example to 16 kHz. Examples of RP2350 projects using an I2S microphone together with a MAX98357A exist, so the approach is realistic; it is unverified on this device.
 
+**Second microphone (planned, added at the end of development):** a second INMP441 shares the same SCK/WS/SD lines; its L/R goes to **3.3 V** instead of GND, so it answers in the right slot instead of the left. A 100 kΩ pull-down on GP4 keeps the shared data line from floating when neither microphone is driving it. `firmware/g2_hardware_test`'s I2S receiver already captures both slots (version 9 onward ignores held bits in the unused slot so a single microphone does not falsely report "data also in the right slot").
+
 ## First release: capture test only
 
 - Start the PIO receive program and DMA next to the playback path, read the microphone, report the level over USB (and optionally on the OLED).

@@ -11,6 +11,9 @@ Standalone bring-up program for the G2 prototype Pico 2 W: SSD1322 256×64 OLED 
 | MAX98357A | BCLK GP16, LRCLK GP17, DIN GP18, VIN **5 V** (not 3.3 V, see below), SD/GAIN open |
 | BME280/BMP280 | SDA GP0, SCL GP1 (shared with DS3231), 3.3 V |
 | INMP441 | SD GP4, SCK GP16, WS GP17 (shared BCLK/LRCLK with MAX98357A), L/R GND, 3.3 V |
+| Encoder TIMER | CLK GP13, DT GP12, SW GP19, COM GND |
+| Encoder VOLUME | CLK GP15, DT GP14, SW GP20, COM GND |
+| TTP223 keys | ALARM GP21, MODE GP22, MINUS GP26, SETTINGS/PLUS GP27, TIMER_MODE GP28; VCC 3.3 V, GND; active high |
 
 RES# should use the RC power-on reset. The program additionally pulses GP5 (documented fallback) and GP6 (used by an earlier draft) low for 10 ms at start-up and on `oled-init`, so a display wired to either still resets. Nothing else may be connected to GP5/GP6 while this test runs. The SSD1322 module must be configured for **4-wire SPI** (BS0/BS1 jumpers or resistors on the module); the display cannot be read back, so a module left in parallel mode simply stays dark.
 
@@ -51,10 +54,11 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | `oled-status`, `oled-bars`, `oled-checker`, `oled-frame` | Live status screen; 16 grey bars (black → white); 8×8 checkerboard; 1-pixel frame with corner labels |
 | `oled-allon`, `oled-normal` | All pixels on regardless of RAM (checks the panel without the RAM path); back to normal |
 | `oled-contrast 0-255`, `oled-invert on\|off`, `oled-off`, `oled-on`, `oled-init` | Brightness, inversion, display off/on, repeat initialisation |
-| `oled-flip on\|off` | Rotate the picture by 180 degrees (SSD1322 remap `0xA0 0x06 0x11` instead of `0x14 0x11`). **Known bug (2026-11-29):** the command runs and acknowledges without error, but the picture on the prototype does not actually rotate; not yet root-caused |
+| `oled-flip on\|off` | Rotate the picture by 180 degrees (SSD1322 remap `0xA0 0x06 0x11` instead of `0x14 0x11`). Confirmed working on version 8: the prototype's OLED module is mounted rotated 180° from the firmware default, so `oled-flip on` is the upright orientation on this board |
 | `oled-cmd HEX [HEX...]` | Send a raw SSD1322 command with parameters (diagnosis), then redraw |
 | `bme` | BME280/BMP280 (0x76/0x77, chip ID 0x60 = BME280, 0x58 = BMP280 without humidity): temperature, pressure, humidity; also on the status screen, refreshed every 5 s |
 | `mic [s]`, `mic-stop` | INMP441 level meter (data GP4, shared BCLK GP16 / LRCLK GP17, L/R to GND): RMS and peak dBFS every 0.5 s and an OLED bar; also works during `play` |
+| `keys [s]`, `keys-stop` | Encoders (TIMER CLK GP13 DT GP12 SW GP19, VOLUME CLK GP15 DT GP14 SW GP20; decoded in the GPIO interrupt with the G1 detent rule) and TTP223 keys (GP21 ALARM, GP22 MODE, GP26 MINUS, GP27 SETTINGS/PLUS, GP28 TIMER_MODE; active high, pull-downs): events, long presses (>= 900 ms), invalid encoder transitions, rejected bounces, live OLED screen; default 60 s |
 
 ## Audio test
 
