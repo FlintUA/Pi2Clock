@@ -1,0 +1,45 @@
+# Pi2Clock G2 firmware
+
+The G2 clock program ([plan](../../doc/generations/g2/FIRMWARE_PLAN.md)). Version 0.1.0 is the skeleton: it runs on the bench prototype and proves the structure; clock functions follow step by step. Hardware-neutral modules come from [`../common`](../common/); drivers were taken from the bring-up program [`../g2_hardware_test`](../g2_hardware_test/).
+
+## Build and flash
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\build-g2.ps1
+```
+
+Result: `C:\pico_clock_compile\g2-firmware\pi2clock_g2.uf2`. Needs `third_party\Helix-MP3-Decoder` like G1. Flash the prototype with BOOTSEL (hold, connect USB, release, copy the UF2). There is no OTA yet.
+
+## What version 0.1 does
+
+- **Clock screen** on the OLED: large hours and minutes, seconds, weekday and date, indoor temperature and humidity (BME280), Wi-Fi/NTP state. "Time not set" while the DS3231 oscillator-stop flag is set.
+- **Time:** local Europe/Berlin time in the DS3231 (as G1). With Wi-Fi configured the shared `network_time` module synchronises by NTP (hourly) and corrects the RTC when it is off by more than one second. The radio is initialised before any audio.
+- **Inputs:** encoders in the GPIO interrupt; touch keys on the MCP23017 (Full) or directly on GPIO (Base), detected at start; touch polarity auto (all five idle HIGH = active-low modules), normal or inverted. VOLUME encoder: volume; VOLUME press: mute/unmute; ALARM long press: play/stop `music/001.mp3`; other keys show their name on the screen.
+- **Audio:** MP3 from the card through Helix and PIO I2S (64 BCLK/frame) at the file's sample rate; software volume.
+- **WS2812:** off; colour and brightness cap by command.
+- **Settings in Flash** (last 4 KiB sector, schema `G2S1` with CRC32): Wi-Fi network, volume, OLED orientation and contrast, touch polarity, LED brightness. Saved by `wifi`, `wifi-forget` and `save`.
+
+## USB commands
+
+| Command | Action |
+| --- | --- |
+| `help`, `status` | Command list; versions, radio, SD, MCP23017, BME280, touch polarity, Wi-Fi/NTP |
+| `time`, `rtc-set YYYY MM DD HH MM SS`, `ntp` | Show the RTC; set local time (clears the oscillator-stop flag); request NTP now |
+| `wifi SSID PASSWORD`, `wifi-forget` | Configure or remove the home network (saved; the password is never echoed) |
+| `play N` / `play PATH`, `stop`, `vol 0-100`, `sd` | MP3 (`play 3` = `music/003.mp3`); stop; volume; re-initialise the card |
+| `flip on\|off`, `contrast 0-255` | OLED orientation and brightness |
+| `touch auto\|normal\|inverted` | Touch key polarity |
+| `led R G B`, `led-off`, `led-bright 0-100` | WS2812 colour and brightness cap |
+| `save` | Save the current settings |
+
+## Layout
+
+| Path | Content |
+| --- | --- |
+| `main.c` | Start-up order, main loop, USB commands, input actions |
+| `board.h`, `device_identity.h` | G2 pin map; model, OTA target `0x23500202`, version |
+| `app/` | `ui` (OLED screens), `settings` (Flash), `player` (MP3 → I2S) |
+| `drivers/` | SSD1322 + fonts, DS3231, BME280, I2S output, inputs (encoders, MCP23017/GPIO touch keys), WS2812 |
+| `../common/` | Civil time and DST, NTP, SD and FAT32, music catalog |
+
+Not yet: alarms, timers, speech, menus, web page, Bluetooth, OTA (next steps in the plan).

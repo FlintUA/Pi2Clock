@@ -26,6 +26,8 @@ Moved without code changes: `app/` (alarm engine, birthday, civil time, countdow
 
 ## Step 2: G2 program skeleton (`firmware/pico2w_g2`)
 
+Status 2026-11-29: version 0.1.0 written ([README](../../../firmware/pico2w_g2/README.md)), builds without warnings; first run on the prototype pending. Not yet in 0.1: OTA, host tests for G2 logic, decoder on the second core, SD data-CRC check (the shared driver is unchanged; the bus runs at 2 MHz).
+
 Identity: model "Pi2Clock G2", build IDs `g2-…`, OTA target `0x23500202`, tags `g2-vX.Y.Z`, version line starting at 0.1.0. Contents of the first candidate:
 
 - Drivers from the bring-up program: SSD1322 (orientation setting), DS3231 (OSF check), SD at 2 MHz with data-CRC check and retry, PIO I2S output (64 BCLK/frame), INMP441 receiver (idle), encoders in the GPIO interrupt, touch keys on MCP23017 or direct GPIO (detected at start, polarity setting), WS2812 with brightness cap, BME280 if present.

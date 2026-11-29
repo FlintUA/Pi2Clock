@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.1.0 skeleton (2026-11-29): `firmware/pico2w_g2` with `build-g2.ps1`: clock screen on the OLED from the DS3231, NTP over Wi-Fi with the shared `network_time` module (radio started before audio), encoders and touch keys (MCP23017 or GPIO, touch polarity auto/normal/inverted), MP3 through I2S, WS2812, settings in Flash (`G2S1`), USB commands. Drivers from the bring-up program; shared modules from `firmware/common`.
 - Shared modules (2026-11-29): hardware-neutral modules moved from `firmware/pico2w_c` to `firmware/common` without code changes (alarm engine, birthdays, civil time, countdown, timer controls/warning, music catalog/playlist/retry/sleep, SD over SPI, FAT32, Wi-Fi/NTP, Wi-Fi scan, OTA layout/image/boot/upload). G1 build compared before/after: identical code and data in all 18 modules. Decision: G1 stays as it is (maintenance), G2 becomes a separate program using `firmware/common` ([FIRMWARE_PLAN.md](doc/generations/g2/FIRMWARE_PLAN.md)).
 - G2 hardware test version 13 (2026-11-29): four WS2812 on GP2 through a 74AHCT125 buffer (`led-test`, `led R G B`, `led-n`, `led-off`, `led-bright`, `led-fx rainbow|pulse|off`), software brightness cap (default 20 %).
 - G2 hardware test version 12 (2026-11-29): fixed a test-firmware bug where both encoder switches were read as MCP23017 GPA0 (the ALARM key) instead of their own GPIO pins; added `keys-invert on|off` for TTP223 modules that idle HIGH and go LOW on touch, and a GPIOA-change counter to tell a missing INTA line from inputs that never change.

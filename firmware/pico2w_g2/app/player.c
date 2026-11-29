@@ -1,0 +1,129 @@
+#include "player.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "pico/stdlib.h"
+#include "audio_out.h"
+#include "sd_fat32.h"
+#include "helix_mp3.h"
+
+static enum { SRC_NONE, SRC_TONE, SRC_MP3 } source;
+static char name[32];
+static int16_t sine[256];
+static uint32_t phase, phase_step;          // 24.8 fixed point index into sine[]
+static helix_mp3_t decoder;
+static helix_mp3_io_t io;
+static bool decoder_open;
+static int16_t pcm[AUDIO_BLOCK_FRAMES * 2];
+static uint64_t decode_us, decode_frames, last_service_us;
+static uint32_t max_gap_us, short_reads;
+
+static int io_seek(void *ctx, int offset) { (void)ctx; return offset >= 0 && sd_fat32_seek((uint32_t)offset) ? 0 : -1; }
+static size_t io_read(void *ctx, void *data, size_t bytes) { (void)ctx; return sd_fat32_read(data, bytes); }
+
+static bool fill_tone(uint32_t *block) {
+    int32_t g = audio_out_gain_q15();
+    for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
+        int16_t s = sine[(phase >> 8) & 255u];
+        audio_set(block, i, s, s, g);
+        phase += phase_step;
+    }
+    return true;
+}
+
+static bool fill_mp3(uint32_t *block) {
+    uint64_t t0 = time_us_64();
+    size_t n = helix_mp3_read_pcm_frames_s16(&decoder, pcm, AUDIO_BLOCK_FRAMES);
+    decode_us += time_us_64() - t0;
+    decode_frames += n;
+    if (!n) return false;
+    if (n < AUDIO_BLOCK_FRAMES) ++short_reads;
+    int32_t g = audio_out_gain_q15();
+    for (size_t i = 0; i < AUDIO_BLOCK_FRAMES; ++i)
+        audio_set(block, (unsigned)i, i < n ? pcm[2 * i] : 0, i < n ? pcm[2 * i + 1] : 0, g);
+    return true;
+}
+
+static void prefill(void) {
+    uint32_t *b;
+    while ((b = audio_out_acquire()) != NULL) {
+        bool ok = source == SRC_TONE ? fill_tone(b) : fill_mp3(b);
+        if (!ok) break;
+        audio_out_commit();
+    }
+}
+
+bool player_tone(unsigned hz, uint32_t sample_rate) {
+    player_stop();
+    if (hz < 20 || hz > 20000) return false;
+    for (unsigned i = 0; i < 256; ++i) sine[i] = (int16_t)(sinf(6.2831853f * (float)i / 256.0f) * 24000.0f);
+    phase = 0;
+    phase_step = (uint32_t)((uint64_t)hz * 256u * 256u / sample_rate);
+    source = SRC_TONE;
+    snprintf(name, sizeof name, "tone %u Hz", hz);
+    prefill();
+    audio_out_start(sample_rate);
+    printf("[I2S] %s at %lu Hz, volume %u %%\n", name, (unsigned long)sample_rate, audio_out_get_volume());
+    return true;
+}
+
+bool player_mp3(const char *path) {
+    player_stop();
+    if (!sd_fat32_open_read(path)) { printf("[MP3] cannot open %s (run sd; 8.3 names like 08/001.mp3)\n", path); return false; }
+    io.seek = io_seek; io.read = io_read; io.user_data = NULL;
+    uint64_t t0 = time_us_64();
+    int rc = helix_mp3_init(&decoder, &io);
+    if (rc) { printf("[MP3] Helix init failed rc=%d\n", rc); sd_fat32_close_read(); return false; }
+    decoder_open = true;
+    uint32_t rate = helix_mp3_get_sample_rate(&decoder);
+    if (rate < 8000 || rate > 48000) { printf("[MP3] unsupported rate %lu\n", (unsigned long)rate); player_stop(); return false; }
+    source = SRC_MP3;
+    snprintf(name, sizeof name, "%s", path);
+    decode_us = time_us_64() - t0; decode_frames = 0; short_reads = 0;
+    prefill();
+    audio_out_start(rate);
+    printf("[MP3] playing %s: %lu Hz, %lu bit/s, volume %u %%, init %llu us\n", path, (unsigned long)rate,
+           (unsigned long)helix_mp3_get_bitrate(&decoder), audio_out_get_volume(), (unsigned long long)decode_us);
+    return true;
+}
+
+void player_stop(void) {
+    bool was = source != SRC_NONE;
+    audio_out_stop();
+    if (decoder_open) { helix_mp3_deinit(&decoder); sd_fat32_close_read(); decoder_open = false; }
+    if (was) { player_report(); puts("[I2S] stopped"); }
+    source = SRC_NONE;
+    name[0] = 0;
+}
+
+void player_service(void) {
+    uint64_t now = time_us_64();
+    if (last_service_us && source != SRC_NONE) {
+        uint32_t gap = (uint32_t)(now - last_service_us);
+        if (gap > max_gap_us) max_gap_us = gap;
+    }
+    last_service_us = now;
+    if (source == SRC_NONE) return;
+    uint32_t *b = audio_out_acquire();
+    if (!b) return;
+    bool ok = source == SRC_TONE ? fill_tone(b) : fill_mp3(b);
+    if (ok) { audio_out_commit(); return; }
+    // End of file: let the queue drain, then stop.
+    if (!audio_out_queued()) { printf("[MP3] end of %s\n", name); player_stop(); }
+}
+
+bool player_active(void) { return source != SRC_NONE; }
+const char *player_source(void) { return name; }
+uint32_t player_max_gap_us(void) { return max_gap_us; }
+
+void player_report(void) {
+    uint32_t rate = audio_out_rate();
+    double seconds = rate ? (double)audio_out_played() * AUDIO_BLOCK_FRAMES / rate : 0;
+    printf("[I2S] %s: played %.1f s, underruns %lu blocks, queue %u/%u, longest loop gap %lu us",
+           name[0] ? name : "idle", seconds, (unsigned long)audio_out_underruns(), audio_out_queued(), AUDIO_BLOCKS,
+           (unsigned long)max_gap_us);
+    if (source == SRC_MP3 && decode_frames)
+        printf(", decode %.1f %% CPU", 100.0 * (double)decode_us / ((double)decode_frames * 1e6 / rate));
+    puts("");
+    max_gap_us = 0;
+}

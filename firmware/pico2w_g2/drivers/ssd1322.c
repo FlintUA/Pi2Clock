@@ -1,0 +1,145 @@
+#include "ssd1322.h"
+#include <string.h>
+#include "pico/stdlib.h"
+#include "hardware/spi.h"
+#include "oled_font.h"
+#include "board.h"
+
+#define OLED_SPI spi1
+#define PIN_DC G2_PIN_OLED_DC
+#define PIN_CS G2_PIN_OLED_CS
+#define PIN_SD_CS G2_PIN_SD_CS
+
+uint8_t oled_fb[OLED_W * OLED_H / 2];
+
+void ssd1322_pins_idle(void) {
+    gpio_init(PIN_CS); gpio_set_dir(PIN_CS, GPIO_OUT); gpio_put(PIN_CS, 1);
+    gpio_init(PIN_DC); gpio_set_dir(PIN_DC, GPIO_OUT); gpio_put(PIN_DC, 1);
+}
+
+static void begin(bool data) {
+    gpio_put(PIN_SD_CS, 1);      // never talk to both chips at once
+    gpio_put(PIN_DC, data);
+    gpio_put(PIN_CS, 0);
+}
+static void end(void) { gpio_put(PIN_CS, 1); }
+
+static void command(uint8_t cmd, const uint8_t *args, unsigned count) {
+    begin(false);
+    spi_write_blocking(OLED_SPI, &cmd, 1);
+    if (count) {
+        gpio_put(PIN_DC, 1);
+        spi_write_blocking(OLED_SPI, args, count);
+    }
+    end();
+}
+#define CMD(c, ...) do { static const uint8_t a_[] = {__VA_ARGS__}; command((c), a_, sizeof a_); } while (0)
+#define CMD0(c) command((c), NULL, 0)
+
+void ssd1322_init(const int8_t *reset_gpios, unsigned reset_count) {
+    // Optional hardware reset on prototype pins (harmless when RES# uses the RC network).
+    for (unsigned i = 0; i < reset_count; ++i) {
+        gpio_init(reset_gpios[i]); gpio_set_dir(reset_gpios[i], GPIO_OUT); gpio_put(reset_gpios[i], 0);
+    }
+    sleep_ms(10);
+    for (unsigned i = 0; i < reset_count; ++i) gpio_put(reset_gpios[i], 1);
+    sleep_ms(50);
+    // Common init for 256x64 panels (NHD-3.12-25664 / generic "SSD1322 3.12in" modules).
+    CMD(0xFD, 0x12);            // unlock
+    CMD0(0xAE);                 // display off
+    CMD(0xB3, 0x91);            // clock divider / oscillator
+    CMD(0xCA, 0x3F);            // multiplex ratio 64
+    CMD(0xA2, 0x00);            // display offset
+    CMD(0xA1, 0x00);            // start line
+    CMD(0xA0, 0x14, 0x11);      // remap: horizontal increment, nibble remap, dual COM
+    CMD(0xB5, 0x00);            // GPIO off
+    CMD(0xAB, 0x01);            // internal VDD regulator
+    CMD(0xB4, 0xA0, 0xFD);      // display enhancement A
+    CMD(0xC1, 0x9F);            // contrast
+    CMD(0xC7, 0x0F);            // master contrast
+    CMD0(0xB9);                 // default linear grey scale
+    CMD(0xB1, 0xE2);            // phase length
+    CMD(0xD1, 0xA2, 0x20);      // display enhancement B
+    CMD(0xBB, 0x1F);            // pre-charge voltage
+    CMD(0xB6, 0x08);            // second pre-charge period
+    CMD(0xBE, 0x07);            // VCOMH
+    CMD0(0xA6);                 // normal display
+    CMD0(0xA9);                 // exit partial display
+    fb_clear(0);
+    ssd1322_flush();
+    CMD0(0xAF);                 // display on
+}
+
+void ssd1322_flush(void) {
+    // 256 pixels = 64 column addresses of 4 pixels; these panels start at column 0x1C.
+    CMD(0x15, 0x1C, 0x5B);
+    CMD(0x75, 0x00, 0x3F);
+    begin(false);
+    uint8_t write_ram = 0x5C;
+    spi_write_blocking(OLED_SPI, &write_ram, 1);
+    gpio_put(PIN_DC, 1);
+    spi_write_blocking(OLED_SPI, oled_fb, sizeof oled_fb);
+    end();
+}
+
+void ssd1322_contrast(uint8_t value) { command(0xC1, &value, 1); }
+void ssd1322_display(bool on) { CMD0(on ? 0xAF : 0xAE); }
+void ssd1322_invert(bool on) { CMD0(on ? 0xA7 : 0xA6); }
+void ssd1322_all_on(bool on) { CMD0(on ? 0xA5 : 0xA6); }
+void ssd1322_raw(uint8_t cmd, const uint8_t *args, unsigned count) { command(cmd, args, count); }
+
+void ssd1322_flip(bool on) {
+    // Normal: horizontal increment, nibble remap, COM scan up, dual COM (0x14 0x11).
+    // 180 degrees: column address remap instead of nibble remap, COM scan down (0x06 0x11).
+    uint8_t args[2] = {(uint8_t)(on ? 0x06 : 0x14), 0x11};
+    command(0xA0, args, 2);
+}
+
+void fb_clear(uint8_t grey) {
+    grey &= 15u;
+    memset(oled_fb, (grey << 4) | grey, sizeof oled_fb);
+}
+
+void fb_pixel(int x, int y, uint8_t grey) {
+    if (x < 0 || y < 0 || x >= OLED_W || y >= OLED_H) return;
+    uint8_t *p = &oled_fb[y * (OLED_W / 2) + x / 2];
+    grey &= 15u;
+    if (x & 1) *p = (uint8_t)((*p & 0xF0u) | grey);
+    else *p = (uint8_t)((*p & 0x0Fu) | (grey << 4));
+}
+
+void fb_rect(int x, int y, int w, int h, uint8_t grey) {
+    for (int j = y; j < y + h; ++j)
+        for (int i = x; i < x + w; ++i) fb_pixel(i, j, grey);
+}
+
+static int draw_glyph(int x, int y, const uint8_t *px, int w, int h, uint8_t max_grey) {
+    for (int j = 0; j < h; ++j)
+        for (int i = 0; i < w; ++i) {
+            uint8_t v = px[j * w + i];
+            if (v) fb_pixel(x + i, y + j, (uint8_t)((v * max_grey + 7) / 15));
+        }
+    return x + w;
+}
+
+int fb_text_small(int x, int y, const char *text, uint8_t max_grey) {
+    for (; *text; ++text) {
+        char c = *text;
+        if (c < 32 || c > 126) c = '?';
+        x = draw_glyph(x, y, font_small_px[c - 32], FONT_SMALL_W, FONT_SMALL_H, max_grey);
+    }
+    return x;
+}
+
+int fb_text_big(int x, int y, const char *text) {
+    for (; *text; ++text) {
+        const char *hit = strchr(font_big_chars, *text);
+        if (!hit || !*text) { x += FONT_BIG_W; continue; }
+        // A narrower advance for ':' keeps HH:MM:SS within 256 pixels.
+        int w = *text == ':' ? 15 : FONT_BIG_W;
+        int shift = *text == ':' ? -5 : 0;
+        draw_glyph(x + shift, y, font_big_px[hit - font_big_chars], FONT_BIG_W, FONT_BIG_H, 15);
+        x += w;
+    }
+    return x;
+}
