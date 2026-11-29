@@ -16,7 +16,9 @@ void ssd1322_flush(void);                     // whole frame buffer to display R
 void ssd1322_contrast(uint8_t value);         // 0..255 (command 0xC1)
 void ssd1322_display(bool on);
 void ssd1322_invert(bool on);
-void ssd1322_all_on(bool on);                 // 0xA5 / 0xA6: every pixel at full grey, ignores RAM
+void ssd1322_all_on(bool on);
+// Rotate the picture by 180 degrees (remap register 0xA0); takes effect with the next flush.
+void ssd1322_flip(bool on);                 // 0xA5 / 0xA6: every pixel at full grey, ignores RAM
 
 void fb_clear(uint8_t grey);
 void fb_pixel(int x, int y, uint8_t grey);

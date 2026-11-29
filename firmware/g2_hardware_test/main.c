@@ -24,7 +24,7 @@
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 6"
+#define TEST_VERSION "g2-hwtest 7"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
@@ -33,6 +33,7 @@ static const int8_t oled_reset_gpios[] = {5, 6};
 static bool rtc_ok, sd_ok, oled_ready;
 // Shared SPI1 clock after SD initialisation: 4 MHz had no margin on the prototype (sd-stress).
 static unsigned spi_khz = 2000;
+static bool oled_flipped;
 static unsigned i2c_devices;
 static uint8_t sd_tracks[MUSIC_CATALOG_BYTES];
 static unsigned sd_track_count;
@@ -144,7 +145,7 @@ static void show(void) {
 static void help(void) {
     puts("Commands: help | all | scan | rtc | rtc-set YYYY MM DD HH MM SS [weekday 1-7] | sd | sd-diag [kHz] | sd-stress | ls [dir]");
     puts("          oled-init | oled-status | oled-bars | oled-checker | oled-frame | oled-allon | oled-normal");
-    puts("          oled-contrast 0-255 | oled-invert on|off | oled-off | oled-on");
+    puts("          oled-contrast 0-255 | oled-invert on|off | oled-flip on|off | oled-off | oled-on");
     puts("          tone [Hz] | play N|path | stop | vol 0-100 | i2s | spi-khz N");
     puts("          wifi-scan | wifi-join SSID PASSWORD | wifi-load KB/s | wifi | wifi-off  (SSID without spaces)");
 }
@@ -207,7 +208,7 @@ static void handle(char *line) {
     else if (!strcmp(line, "sd-stress")) { sd_stress_run(); sd_ok = false; }
     else if (!strcmp(line, "sd-diag")) { sd_diag_run(arg ? (unsigned)atoi(arg) : 400u); sd_ok = false; if (oled_ready && screen == SCREEN_STATUS) draw_status(); }
     else if (!strcmp(line, "ls")) { if (!sd_ok) puts("[SD] run sd first"); else sd_fat32_list(arg ? arg : ""); }
-    else if (!strcmp(line, "oled-init")) { ssd1322_init(oled_reset_gpios, 2); oled_ready = true; show(); puts("[OLED] initialised"); }
+    else if (!strcmp(line, "oled-init")) { ssd1322_init(oled_reset_gpios, 2); ssd1322_flip(oled_flipped); oled_ready = true; show(); puts("[OLED] initialised"); }
     else if (!strcmp(line, "oled-status")) { screen = SCREEN_STATUS; show(); }
     else if (!strcmp(line, "oled-bars")) { screen = SCREEN_BARS; show(); puts("[OLED] 16 grey bars, black left to white right"); }
     else if (!strcmp(line, "oled-checker")) { screen = SCREEN_CHECKER; show(); puts("[OLED] 8x8 checkerboard"); }
@@ -217,6 +218,8 @@ static void handle(char *line) {
     else if (!strcmp(line, "oled-contrast") && arg) { int v = atoi(arg); if (v < 0) v = 0; if (v > 255) v = 255;
         ssd1322_contrast((uint8_t)v); printf("[OLED] contrast %d\n", v); }
     else if (!strcmp(line, "oled-invert") && arg) { ssd1322_invert(!strcmp(arg, "on")); puts("[OLED] invert"); }
+    else if (!strcmp(line, "oled-flip") && arg) { oled_flipped = !strcmp(arg, "on"); ssd1322_flip(oled_flipped); show();
+        printf("[OLED] picture %s\n", oled_flipped ? "rotated 180 degrees" : "normal"); }
     else if (!strcmp(line, "oled-off")) { ssd1322_display(false); puts("[OLED] display off"); }
     else if (!strcmp(line, "oled-on")) { ssd1322_display(true); puts("[OLED] display on"); }
     else if (line[0]) printf("Unknown: %s (type help)\n", line);
