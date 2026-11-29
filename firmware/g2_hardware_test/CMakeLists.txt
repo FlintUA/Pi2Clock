@@ -27,6 +27,7 @@ add_executable(g2_hardware_test
     wifi_test.c
     mic.c
     bme280.c
+    keys.c
     ${G1}/drivers/sd_spi.c
     ${G1}/drivers/sd_fat32.c
     ${G1}/app/music_catalog.c

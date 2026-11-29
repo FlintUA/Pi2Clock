@@ -22,11 +22,12 @@
 #include "wifi_test.h"
 #include "mic.h"
 #include "bme280.h"
+#include "keys.h"
 
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 9"
+#define TEST_VERSION "g2-hwtest 10"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
@@ -177,7 +178,7 @@ static void help(void) {
     puts("          oled-init | oled-status | oled-bars | oled-checker | oled-frame | oled-allon | oled-normal");
     puts("          oled-contrast 0-255 | oled-invert on|off | oled-flip on|off | oled-off | oled-on");
     puts("          tone [Hz] | play N|path | stop | vol 0-100 | i2s | spi-khz N");
-    puts("          bme | mic [seconds] | mic-stop | oled-cmd HEX [HEX...]");
+    puts("          bme | mic [seconds] | mic-stop | oled-cmd HEX [HEX...] | keys [seconds] | keys-stop");
     puts("          wifi-scan | wifi-join SSID PASSWORD | wifi-load KB/s | wifi | wifi-off  (SSID without spaces)");
 }
 
@@ -228,6 +229,8 @@ static void handle(char *line) {
     else if (!strcmp(line, "i2s")) { player_report(); wifi_test_report(); }
     else if (!strcmp(line, "wifi-scan")) wifi_test_scan();
     else if (!strcmp(line, "bme")) bme_report();
+    else if (!strcmp(line, "keys")) { mic_stop(); keys_start(arg ? (unsigned)atoi(arg) : 60u); }
+    else if (!strcmp(line, "keys-stop")) keys_stop();
     else if (!strcmp(line, "mic")) { screen = SCREEN_STATUS; mic_start(arg ? (unsigned)atoi(arg) : 10u); }
     else if (!strcmp(line, "mic-stop")) mic_stop();
     else if (!strcmp(line, "wifi-join") && arg) {
@@ -284,6 +287,7 @@ int main(void) {
     oled_ready = true;
     audio_out_init();   // I2S: BCLK GP16, LRCLK GP17, DIN GP18
     mic_init();         // INMP441 data GP4 on the same clock
+    keys_init();        // encoders GP12-15/19/20, touch keys GP21/22/26/27/28
     fb_clear(0); fb_text_small(4, 4, "Pi2Clock G2 hardware test", 15); fb_text_small(4, 20, "waiting for USB serial...", 8);
     ssd1322_flush();
 #if LIB_PICO_STDIO_USB
@@ -300,6 +304,7 @@ int main(void) {
         player_service();
         wifi_test_service();
         mic_service();
+        keys_service();
         int c = getchar_timeout_us(player_active() ? 0 : 20000);
         if (c == '\r' || c == '\n') {
             if (len) {
@@ -312,7 +317,8 @@ int main(void) {
             }
         } else if (c >= 32 && c < 127 && len < sizeof line - 1) line[len++] = (char)c;
         if (screen == SCREEN_STATUS && oled_ready && absolute_time_diff_us(next, get_absolute_time()) >= 0) {
-            next = make_timeout_time_ms(mic_active() ? 100 : 1000);
+            next = make_timeout_time_ms(keys_active() ? 250 : mic_active() ? 100 : 1000);
+            if (keys_active()) { keys_draw(); continue; }
             static unsigned bme_tick;
             if (bme280_present() && !mic_active() && ++bme_tick % 5u == 0) bme_ok = bme280_read(&bme_t, &bme_p, &bme_h);
             draw_status();
