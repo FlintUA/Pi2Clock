@@ -34,6 +34,7 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | --- | --- |
 | `help`, `all` | Command list; repeat all checks |
 | `sd-diag [kHz]` | Step-by-step card trace with raw responses: MISO level, CMD0, CMD8, ACMD41 (count of missing answers), OCR, sector 0, partition type. Default 400 kHz; `sd-diag 100` for a slower clock. Read-only |
+| `sd-stress` | Reads LBA 0–15 twenty times at 1, 2, 4, 8 and 12 MHz and compares with a 400 kHz reference: failed reads, sectors with wrong data and wrong bits per clock. Read-only |
 | `scan`, `rtc`, `sd`, `ls [dir]` | I2C scan, RTC report, SD init + FAT32 + listing, list a folder (for example `ls 08`) |
 | `rtc-set YYYY MM DD HH MM SS [weekday]` | Set the DS3231 (weekday 1=Mon … 7=Sun) and clear OSF |
 | `oled-status`, `oled-bars`, `oled-checker`, `oled-frame` | Live status screen; 16 grey bars (black → white); 8×8 checkerboard; 1-pixel frame with corner labels |

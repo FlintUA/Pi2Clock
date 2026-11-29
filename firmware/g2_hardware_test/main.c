@@ -21,7 +21,7 @@
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 2"
+#define TEST_VERSION "g2-hwtest 3"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
@@ -130,7 +130,7 @@ static void show(void) {
 }
 
 static void help(void) {
-    puts("Commands: help | all | scan | rtc | rtc-set YYYY MM DD HH MM SS [weekday 1-7] | sd | sd-diag [kHz] | ls [dir]");
+    puts("Commands: help | all | scan | rtc | rtc-set YYYY MM DD HH MM SS [weekday 1-7] | sd | sd-diag [kHz] | sd-stress | ls [dir]");
     puts("          oled-init | oled-status | oled-bars | oled-checker | oled-frame | oled-allon | oled-normal");
     puts("          oled-contrast 0-255 | oled-invert on|off | oled-off | oled-on");
 }
@@ -167,6 +167,7 @@ static void handle(char *line) {
         rtc_report();
     }
     else if (!strcmp(line, "sd")) sd_report();
+    else if (!strcmp(line, "sd-stress")) { sd_stress_run(); sd_ok = false; }
     else if (!strcmp(line, "sd-diag")) { sd_diag_run(arg ? (unsigned)atoi(arg) : 400u); sd_ok = false; if (oled_ready && screen == SCREEN_STATUS) draw_status(); }
     else if (!strcmp(line, "ls")) { if (!sd_ok) puts("[SD] run sd first"); else sd_fat32_list(arg ? arg : ""); }
     else if (!strcmp(line, "oled-init")) { ssd1322_init(oled_reset_gpios, 2); oled_ready = true; show(); puts("[OLED] initialised"); }

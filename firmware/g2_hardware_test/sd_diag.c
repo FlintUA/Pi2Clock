@@ -141,3 +141,42 @@ void sd_diag_run(unsigned khz) {
                 ptype == 0x07 ? "exFAT/NTFS -> format as FAT32" : ptype == 0x00 ? "empty" : "other -> format as FAT32");
     puts("[SD-DIAG] card answers; if \"sd\" still fails, the file system is the cause");
 }
+
+// Read the same sectors at several SPI clocks and compare with a slow reference read.
+// A one-bit shift (55 AA read as AB 55) means MISO arrives too late for the sampling edge:
+// long or loaded wires, resistor dividers on a 5 V module, or a too high clock.
+#include <string.h>
+#include "sd_spi.h"
+#define STRESS_SECTORS 16
+void sd_stress_run(void) {
+    static uint8_t ref[STRESS_SECTORS][512], buf[512];
+    if (!sd_spi_init_card()) { puts("[SD-STRESS] card init failed; run sd-diag"); return; }
+    spi_set_baudrate(SPI, 400000);
+    for (unsigned s = 0; s < STRESS_SECTORS; ++s)
+        if (!sd_spi_read_sector(s, ref[s])) { printf("[SD-STRESS] reference read of LBA %u failed at 400 kHz\n", s); return; }
+    printf("[SD-STRESS] reference: LBA 0..%u at 400 kHz, LBA0 signature %02X %02X\n", STRESS_SECTORS - 1, ref[0][510], ref[0][511]);
+    static const unsigned khz[] = {1000, 2000, 4000, 8000, 12000};
+    for (unsigned k = 0; k < sizeof khz / sizeof khz[0]; ++k) {
+        spi_set_baudrate(SPI, khz[k] * 1000u);
+        unsigned reads = 0, failed = 0, wrong = 0, bad_bits = 0;
+        for (unsigned pass = 0; pass < 20; ++pass)
+            for (unsigned s = 0; s < STRESS_SECTORS; ++s) {
+                ++reads;
+                if (!sd_spi_read_sector(s, buf)) {
+                    ++failed;
+                    if (!sd_spi_init_card()) { printf("[SD-STRESS] %5u kHz: card lost; stop\n", khz[k]); return; }
+                    spi_set_baudrate(SPI, khz[k] * 1000u);
+                    continue;
+                }
+                if (memcmp(buf, ref[s], 512)) {
+                    ++wrong;
+                    for (int i = 0; i < 512; ++i) bad_bits += (unsigned)__builtin_popcount(buf[i] ^ ref[s][i]);
+                }
+            }
+        printf("[SD-STRESS] %5lu Hz: %u reads, %u failed, %u with wrong data (%u bits)%s\n",
+               (unsigned long)spi_get_baudrate(SPI), reads, failed, wrong, bad_bits,
+               failed || wrong ? "  <- unreliable" : "  OK");
+    }
+    spi_set_baudrate(SPI, 4000000);
+    puts("[SD-STRESS] done; the drivers use 4 MHz");
+}
