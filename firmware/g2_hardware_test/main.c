@@ -23,11 +23,12 @@
 #include "mic.h"
 #include "bme280.h"
 #include "keys.h"
+#include "leds.h"
 
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 12"
+#define TEST_VERSION "g2-hwtest 13"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
@@ -179,13 +180,14 @@ static void help(void) {
     puts("          oled-contrast 0-255 | oled-invert on|off | oled-flip on|off | oled-off | oled-on");
     puts("          tone [Hz] | play N|path | stop | vol 0-100 | i2s | spi-khz N");
     puts("          bme | mic [seconds] | mic-stop | oled-cmd HEX [HEX...] | keys [seconds] | keys-stop | keys-invert on|off");
+    puts("          led-test | led R G B | led-n 1-4 R G B | led-off | led-bright 0-100 | led-fx rainbow|pulse|off");
     puts("          wifi-scan | wifi-join SSID PASSWORD | wifi-load KB/s | wifi | wifi-off  (SSID without spaces)");
 }
 
 static void run_all(void) {
     printf("\n=== Pi2Clock G2 hardware test (%s) ===\n", TEST_VERSION);
     puts("Pins: I2C0 GP0/GP1 (DS3231) | SPI1 SCK GP10, MOSI GP11, MISO GP8 | SD CS GP9 | OLED CS GP7, D/C GP3");
-    puts("      I2S MAX98357A: BCLK GP16, LRCLK GP17, DIN GP18 (64 BCLK/frame) | INMP441 SD GP4 | SPI after SD init: 2 MHz");
+    puts("      WS2812 x4: GP2 via 74AHCT125 | I2S MAX98357A: BCLK GP16, LRCLK GP17, DIN GP18 (64 BCLK/frame) | INMP441 SD GP4 | SPI after SD init: 2 MHz");
     i2c_scan();
     rtc_report();
     bme_report();
@@ -231,6 +233,14 @@ static void handle(char *line) {
     else if (!strcmp(line, "bme")) bme_report();
     else if (!strcmp(line, "keys")) { mic_stop(); keys_start(arg ? (unsigned)atoi(arg) : 60u); }
     else if (!strcmp(line, "keys-stop")) keys_stop();
+    else if (!strcmp(line, "led-test")) leds_test_start();
+    else if (!strcmp(line, "led") && arg) { unsigned r, g, b; if (sscanf(arg, "%u %u %u", &r, &g, &b) == 3) {
+        leds_effect("off"); leds_fill((uint8_t)r, (uint8_t)g, (uint8_t)b); leds_show(); printf("[LED] all %u %u %u\n", r, g, b); } }
+    else if (!strcmp(line, "led-n") && arg) { unsigned n, r, g, b; if (sscanf(arg, "%u %u %u %u", &n, &r, &g, &b) == 4 && n >= 1 && n <= LED_COUNT) {
+        leds_set(n - 1, (uint8_t)r, (uint8_t)g, (uint8_t)b); leds_show(); printf("[LED] LED%u %u %u %u\n", n, r, g, b); } }
+    else if (!strcmp(line, "led-off")) leds_effect("off");
+    else if (!strcmp(line, "led-bright") && arg) { leds_brightness((unsigned)atoi(arg)); leds_show(); printf("[LED] brightness %u %%\n", leds_get_brightness()); }
+    else if (!strcmp(line, "led-fx") && arg) leds_effect(arg);
     else if (!strcmp(line, "keys-invert") && arg) keys_invert(!strcmp(arg, "on"));
     else if (!strcmp(line, "mic")) { screen = SCREEN_STATUS; mic_start(arg ? (unsigned)atoi(arg) : 10u); }
     else if (!strcmp(line, "mic-stop")) mic_stop();
@@ -288,7 +298,8 @@ int main(void) {
     oled_ready = true;
     audio_out_init();   // I2S: BCLK GP16, LRCLK GP17, DIN GP18
     mic_init();         // INMP441 data GP4 on the same clock
-    keys_init();        // encoders GP12-15/19/20, touch keys GP21/22/26/27/28
+    keys_init();        // encoders GP12-15/19/20, touch keys GP21/22/26/27/28 or MCP23017
+    leds_init();        // 4 x WS2812 on GP2 via 74AHCT125
     fb_clear(0); fb_text_small(4, 4, "Pi2Clock G2 hardware test", 15); fb_text_small(4, 20, "waiting for USB serial...", 8);
     ssd1322_flush();
 #if LIB_PICO_STDIO_USB
@@ -306,6 +317,7 @@ int main(void) {
         wifi_test_service();
         mic_service();
         keys_service();
+        leds_service();
         int c = getchar_timeout_us(player_active() ? 0 : 20000);
         if (c == '\r' || c == '\n') {
             if (len) {

@@ -28,6 +28,7 @@ add_executable(g2_hardware_test
     mic.c
     bme280.c
     keys.c
+    leds.c
     ${G1}/drivers/sd_spi.c
     ${G1}/drivers/sd_fat32.c
     ${G1}/app/music_catalog.c
@@ -37,6 +38,7 @@ target_include_directories(g2_hardware_test PRIVATE
 target_compile_options(g2_hardware_test PRIVATE -Wall -Wextra)
 pico_generate_pio_header(g2_hardware_test ${CMAKE_CURRENT_LIST_DIR}/i2s_out.pio)
 pico_generate_pio_header(g2_hardware_test ${CMAKE_CURRENT_LIST_DIR}/i2s_in.pio)
+pico_generate_pio_header(g2_hardware_test ${CMAKE_CURRENT_LIST_DIR}/ws2812.pio)
 # Helix MP3 decoder: the same pinned checkout as G1 (third_party/Helix-MP3-Decoder).
 set(G2_HELIX_PATH "${CMAKE_CURRENT_LIST_DIR}/../../third_party/Helix-MP3-Decoder" CACHE PATH "Helix-MP3-Decoder checkout")
 if(NOT EXISTS "${G2_HELIX_PATH}/src/helix_mp3.h")
