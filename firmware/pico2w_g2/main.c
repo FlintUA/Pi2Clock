@@ -82,11 +82,7 @@ static void refresh_climate(uint64_t now) {
 }
 
 static bool muted;
-static void show_volume(void) {
-    char b[24];
-    snprintf(b, sizeof b, "%u %%", audio_out_get_volume());
-    ui_overlay("Volume", muted ? "Muted" : b, 1500);
-}
+static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)audio_out_get_volume(), 1500); }
 
 static void handle_input(const input_event_t *e) {
     if (e->type == INPUT_TURN) {

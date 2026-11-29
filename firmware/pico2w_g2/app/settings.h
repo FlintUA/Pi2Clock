@@ -2,7 +2,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-// G2 settings in the last 4 KiB Flash sector (schema G2S1, CRC32). Saved on request only.
+// G2 settings in two Flash sectors (A/B, 6th and 5th from the end, as G1; schema G2S2 with
+// sequence number and CRC32). Saved on request only. The last sector is never used (RP2350-E10).
 typedef struct {
     char wifi_ssid[33];
     char wifi_password[65];

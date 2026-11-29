@@ -6,6 +6,7 @@
 
 static char overlay_top[40], overlay_bottom[40];
 static uint64_t overlay_until_ms;
+static int overlay_volume = -2;   // -2: text overlay, -1: muted, 0..100: bar
 
 static const char *weekday_name(uint8_t d) {
     static const char *const n[] = {"", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
@@ -23,6 +24,12 @@ void ui_overlay(const char *top, const char *bottom, uint32_t ms) {
     snprintf(overlay_top, sizeof overlay_top, "%s", top ? top : "");
     snprintf(overlay_bottom, sizeof overlay_bottom, "%s", bottom ? bottom : "");
     overlay_until_ms = to_ms_since_boot(get_absolute_time()) + ms;
+    overlay_volume = -2;
+}
+
+void ui_overlay_volume(int percent, uint32_t ms) {
+    ui_overlay("Volume", "", ms);
+    overlay_volume = percent < 0 ? -1 : percent > 100 ? 100 : percent;
 }
 
 bool ui_overlay_active(uint64_t now_ms) { return overlay_until_ms && now_ms < overlay_until_ms; }
@@ -38,6 +45,19 @@ void ui_clock(const ui_clock_t *v) {
     char line[48];
     uint64_t now = to_ms_since_boot(get_absolute_time());
     fb_clear(0);
+    if (ui_overlay_active(now) && overlay_volume >= -1) {
+        // Volume: label, a bar with 10 % ticks, the number (or "Muted") below.
+        fb_text_small((OLED_W - text_width_small("Volume")) / 2, 2, "Volume", 12);
+        int x0 = 28, w = OLED_W - 2 * x0;
+        fb_rect(x0, 20, w, 1, 6); fb_rect(x0, 38, w, 1, 6); fb_rect(x0, 20, 1, 19, 6); fb_rect(x0 + w - 1, 20, 1, 19, 6);
+        for (int t = 1; t < 10; ++t) fb_rect(x0 + w * t / 10, 36, 1, 2, 4);
+        if (overlay_volume > 0) fb_rect(x0 + 2, 22, (w - 4) * overlay_volume / 100, 15, 15);
+        char b[16];
+        if (overlay_volume < 0) snprintf(b, sizeof b, "Muted"); else snprintf(b, sizeof b, "%d %%", overlay_volume);
+        fb_text_small((OLED_W - text_width_small(b)) / 2, 46, b, 15);
+        ssd1322_flush();
+        return;
+    }
     if (ui_overlay_active(now)) {
         // Overlay: large first line, small second line, centred.
         fb_text_small((OLED_W - text_width_small(overlay_top)) / 2, 14, overlay_top, 15);

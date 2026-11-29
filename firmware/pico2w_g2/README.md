@@ -12,14 +12,14 @@ Result: `C:\pico_clock_compile\g2-firmware\pi2clock_g2.uf2`. Needs `third_party\
 
 ## What version 0.1 does
 
-0.1.0 was tested on the prototype on 2026-11-29 (time, Wi-Fi/NTP, keys, MP3, LEDs, settings after a power cycle all worked). 0.1.1: encoders use a full-step state machine (a step counts only after the complete detent; a slight turn back is ignored — the TIMER encoder was too sensitive and the VOLUME encoder skipped), mute shows "Muted", air pressure on the clock screen, the start-up text is printed whenever a terminal opens the USB port.
+0.1.0 was tested on the prototype on 2026-11-29 (time, Wi-Fi/NTP, keys, MP3, LEDs, settings after a power cycle all worked). 0.1.1: encoders use a full-step state machine (a step counts only after the complete detent; a slight turn back is ignored — the TIMER encoder was too sensitive and the VOLUME encoder skipped), mute shows "Muted", air pressure on the clock screen, the start-up text is printed whenever a terminal opens the USB port. 0.1.2: the settings moved out of the last Flash sector, which the RP2350 bootrom erases on every UF2 copy (RP2350-E10 workaround block at `0x10ffff00`; G1 reserves that sector for the same reason) — 0.1.0/0.1.1 lost their settings on every UF2 update; volume overlay with a bar.
 
 - **Clock screen** on the OLED: large hours and minutes, seconds, weekday and date, indoor temperature, humidity and air pressure (BME280), Wi-Fi/NTP state. "Time not set" while the DS3231 oscillator-stop flag is set.
 - **Time:** local Europe/Berlin time in the DS3231 (as G1). With Wi-Fi configured the shared `network_time` module synchronises by NTP (hourly) and corrects the RTC when it is off by more than one second. The radio is initialised before any audio.
 - **Inputs:** encoders in the GPIO interrupt with a full-step state machine; touch keys on the MCP23017 (Full) or directly on GPIO (Base), detected at start; touch polarity auto (all five idle HIGH = active-low modules), normal or inverted. VOLUME encoder: volume; VOLUME press: mute/unmute; ALARM long press: play/stop `music/001.mp3`; other keys show their name on the screen.
 - **Audio:** MP3 from the card through Helix and PIO I2S (64 BCLK/frame) at the file's sample rate; software volume.
 - **WS2812:** off; colour and brightness cap by command.
-- **Settings in Flash** (last 4 KiB sector, schema `G2S1` with CRC32): Wi-Fi network, volume, OLED orientation and contrast, touch polarity, LED brightness. Saved by `wifi`, `wifi-forget` and `save`.
+- **Settings in Flash** (A/B sectors 6 and 5 from the end, as G1; schema `G2S2` with sequence number and CRC32): Wi-Fi network, volume, OLED orientation and contrast, touch polarity, LED brightness. Saved by `wifi`, `wifi-forget` and `save`.
 
 ## USB commands
 

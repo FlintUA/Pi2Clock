@@ -6,10 +6,16 @@
 #include "hardware/flash.h"
 #include "hardware/sync.h"
 
-#define SETTINGS_OFFSET (PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE)
-#define SETTINGS_MAGIC 0x31533247u   // "G2S1"
+// Flash map at the end of the 4 MiB chip, the same as G1 (4 KiB sectors):
+//   -6, -5: G2 settings A/B slots (the newer valid record wins, writes alternate)
+//   -4:     unused by G2 (G1 keeps its legacy record there)
+//   -3, -2: Pico SDK BTstack flash banks, reserved for Bluetooth
+//   -1:     RP2350-E10 UF2 workaround: the bootrom ERASES it on every UF2 copy. 0.1.0/0.1.1
+//           kept the settings there, so every UF2 update reset them.
+#define SLOT_OFFSET(i) (PICO_FLASH_SIZE_BYTES - (6u - (i)) * FLASH_SECTOR_SIZE)
+#define SETTINGS_MAGIC 0x32533247u   // "G2S2": record with a sequence number
 
-typedef struct { uint32_t magic, size, crc; g2_settings_t data; } record_t;
+typedef struct { uint32_t magic, size, sequence, crc; g2_settings_t data; } record_t;
 _Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE * 2, "settings record must stay small");
 
 static uint32_t crc32(const void *p, size_t n) {
@@ -17,6 +23,12 @@ static uint32_t crc32(const void *p, size_t n) {
     while (n--) { c ^= *b++; for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & -(c & 1u)); }
     return ~c;
 }
+static uint32_t record_crc(const record_t *r) { return crc32(&r->sequence, sizeof r->sequence) ^ crc32(&r->data, sizeof r->data); }
+static const record_t *slot(unsigned i) { return (const record_t *)(XIP_BASE + SLOT_OFFSET(i)); }
+static bool valid(const record_t *r) { return r->magic == SETTINGS_MAGIC && r->size == sizeof(g2_settings_t) && r->crc == record_crc(r); }
+
+static int newest = -1;     // slot holding the loaded record
+static uint32_t sequence;
 
 void settings_defaults(g2_settings_t *s) {
     memset(s, 0, sizeof *s);
@@ -24,32 +36,35 @@ void settings_defaults(g2_settings_t *s) {
 }
 
 bool settings_load(g2_settings_t *s) {
-    const record_t *r = (const record_t *)(XIP_BASE + SETTINGS_OFFSET);
-    if (r->magic != SETTINGS_MAGIC || r->size != sizeof(g2_settings_t) || r->crc != crc32(&r->data, sizeof r->data)) {
-        settings_defaults(s);
-        return false;
-    }
-    *s = r->data;
+    newest = -1; sequence = 0;
+    for (unsigned i = 0; i < 2; ++i)
+        if (valid(slot(i)) && (newest < 0 || (int32_t)(slot(i)->sequence - sequence) > 0)) { newest = (int)i; sequence = slot(i)->sequence; }
+    if (newest < 0) { settings_defaults(s); return false; }
+    *s = slot((unsigned)newest)->data;
     s->wifi_ssid[sizeof s->wifi_ssid - 1] = 0; s->wifi_password[sizeof s->wifi_password - 1] = 0;
     return true;
 }
 
 static uint8_t page[FLASH_PAGE_SIZE * 2];
+static uint32_t target;
 static void write_flash(void *arg) {
     (void)arg;
-    flash_range_erase(SETTINGS_OFFSET, FLASH_SECTOR_SIZE);
-    flash_range_program(SETTINGS_OFFSET, page, sizeof page);
+    flash_range_erase(target, FLASH_SECTOR_SIZE);
+    flash_range_program(target, page, sizeof page);
 }
 
 bool settings_save(const g2_settings_t *s) {
-    record_t r = {SETTINGS_MAGIC, sizeof(g2_settings_t), crc32(s, sizeof *s), *s};
+    unsigned to = newest == 0 ? 1u : 0u;      // never erase the slot holding the current record
+    record_t r = {SETTINGS_MAGIC, sizeof(g2_settings_t), sequence + 1u, 0, *s};
+    r.crc = record_crc(&r);
     memset(page, 0xFF, sizeof page);
     memcpy(page, &r, sizeof r);
+    target = SLOT_OFFSET(to);
     // flash_safe_execute pauses the other core and interrupts (radio) while Flash is written.
     int rc = flash_safe_execute(write_flash, NULL, 500);
     if (rc != PICO_OK) { printf("[SETTINGS] save failed (%d)\n", rc); return false; }
-    const record_t *check = (const record_t *)(XIP_BASE + SETTINGS_OFFSET);
-    bool ok = memcmp(check, &r, sizeof r) == 0;
-    puts(ok ? "[SETTINGS] saved" : "[SETTINGS] verify failed");
+    bool ok = memcmp(slot(to), &r, sizeof r) == 0;
+    if (ok) { newest = (int)to; sequence = r.sequence; }
+    printf("[SETTINGS] %s (slot %c, #%lu)\n", ok ? "saved" : "verify failed", ok ? 'A' + to : '?', (unsigned long)r.sequence);
     return ok;
 }
