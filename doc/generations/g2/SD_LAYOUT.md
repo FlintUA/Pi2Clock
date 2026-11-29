@@ -5,7 +5,7 @@
 ## 1. Format and limits
 
 - FAT32, one file system, ASCII `snake_case` names, short unique `track_id`s; artist and title as UTF-8 inside JSON. Test 8/16/32 GB A1/U1 cards from reliable makers first.
-- The G1 driver `firmware/pico2w_c/drivers/sd_fat32.c` reads 8.3 names only and is read-only. **G2 needs** FatFs with long file names (or an equivalent proven driver), nested folders, safe writes and no SD access during an unfinished SPI transaction with the OLED.
+- The G1 driver `firmware/common/drivers/sd_fat32.c` reads 8.3 names only and is read-only. **G2 needs** FatFs with long file names (or an equivalent proven driver), nested folders, safe writes and no SD access during an unfinished SPI transaction with the OLED.
 - One `/PI2CLOCK/` folder in the card root. Files are identified by **path and manifest**, not by DFPlayer numbers.
 - Schema `g2-sd-1`; change only with a migration. On first start check integrity and never delete unknown user files.
 

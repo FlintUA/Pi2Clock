@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.13)
 
 # Pi2Clock G2 hardware test: SSD1322 OLED, SPI microSD and DS3231 on the G2 prototype.
-# Standalone program; reuses the G1 SD/FAT32 drivers from ../pico2w_c unchanged.
+# Standalone program; uses the shared SD/FAT32 drivers from ../common.
 if (NOT DEFINED PICO_SDK_PATH)
     if (DEFINED ENV{PICO_SDK_PATH})
         set(PICO_SDK_PATH "$ENV{PICO_SDK_PATH}")
@@ -16,7 +16,7 @@ project(g2_hardware_test C CXX ASM)
 set(CMAKE_C_STANDARD 11)
 pico_sdk_init()
 
-set(G1 "${CMAKE_CURRENT_LIST_DIR}/../pico2w_c")
+set(COMMON "${CMAKE_CURRENT_LIST_DIR}/../common")
 add_executable(g2_hardware_test
     main.c
     ssd1322.c
@@ -29,12 +29,12 @@ add_executable(g2_hardware_test
     bme280.c
     keys.c
     leds.c
-    ${G1}/drivers/sd_spi.c
-    ${G1}/drivers/sd_fat32.c
-    ${G1}/app/music_catalog.c
+    ${COMMON}/drivers/sd_spi.c
+    ${COMMON}/drivers/sd_fat32.c
+    ${COMMON}/app/music_catalog.c
 )
 target_include_directories(g2_hardware_test PRIVATE
-    ${CMAKE_CURRENT_LIST_DIR} ${G1}/drivers ${G1}/app)
+    ${CMAKE_CURRENT_LIST_DIR} ${COMMON}/drivers ${COMMON}/app)
 target_compile_options(g2_hardware_test PRIVATE -Wall -Wextra)
 pico_generate_pio_header(g2_hardware_test ${CMAKE_CURRENT_LIST_DIR}/i2s_out.pio)
 pico_generate_pio_header(g2_hardware_test ${CMAKE_CURRENT_LIST_DIR}/i2s_in.pio)

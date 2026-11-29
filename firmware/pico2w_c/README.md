@@ -16,10 +16,13 @@ Firmware of the current clock generation, [G1](../../doc/generations/G1.md): Ras
 | Path | Content |
 | --- | --- |
 | `main.c` | Main loop, LCD screens and menus, USB commands, glue between audio, Bluetooth and Wi-Fi |
-| `app/` | Pure application logic, host-tested: countdown and timer editor, timer warning, alarm engine (weekdays, snooze), birthdays, music playlist/sleep/catalog/retry, civil time and DST |
+| `app/` | `device_identity.h` (G1 model, build prefix, OTA target) |
+| `../common/app/` | Shared with G2 since 2026-11-29 — pure application logic, host-tested: countdown and timer editor, timer warning, alarm engine (weekdays, snooze), birthdays, music playlist/sleep/catalog/retry, civil time and DST |
 | `audio/` | DFPlayer command queue, speech planner, output router, PCM ring buffer (16,384 frames), Helix MP3 decoding with resampling |
-| `drivers/` | LCD1602 over PCF8574, DS1302, DFPlayer UART, encoders and buttons, SD over SPI, read-only FAT32 |
-| `services/` | Flash settings (v18), Bluetooth device catalog, Wi-Fi/NTP, phone web server and access control, Wi-Fi profiles and scan, OTA image/boot/upload, `phone_web/index.html` |
+| `drivers/` | LCD1602 over PCF8574, DS1302, DFPlayer UART, encoders and buttons |
+| `../common/drivers/` | Shared: SD over SPI, read-only FAT32 |
+| `services/` | Flash settings (v18), Bluetooth device catalog, phone web server and access control, Wi-Fi profiles, OTA web glue, `phone_web/index.html` |
+| `../common/services/` | Shared: Wi-Fi/NTP, Wi-Fi scan, OTA layout/image/boot/upload |
 | `ota/partitions.json` | A/B partition table |
 | `tests/` | Host tests (C and Node.js), registered with CTest |
 
@@ -35,7 +38,7 @@ The A2DP source is generated at configure time from the Pico SDK's BTstack `a2dp
 | `CLOCK_ENABLE_PHONE_WEB` | `-PhoneWeb` (needs Wi-Fi) | OFF | Browser page, Phone Control menu, 48 KiB lwIP heap |
 | `CLOCK_ENABLE_OTA_AB`, `CLOCK_OTA_SEQUENCE`, `CLOCK_OTA_TRIAL` | `-OtaAb -OtaSequence N -OtaTrial` | OFF | A/B image for browser updates |
 | `CLOCK_WEB_GZIP` | — | ON | Page stored gzip-compressed |
-| `CLOCK_SIZE_OPTIMIZE_APP` | — | ON | `-Os` for `main.c`, `app/`, `services/` (except `phone_web.c`); audio, SD, drivers, A2DP stay `-O3` |
+| `CLOCK_SIZE_OPTIMIZE_APP` | — | ON | `-Os` for `main.c`, `app/`, `services/`, `../common/app/`, `../common/services/` (except `phone_web.c`); audio, SD, drivers, A2DP stay `-O3` |
 | `CLOCK_A2DP_MAX_BITPOOL` | — | 53 | Highest SBC bitpool offered to speakers |
 
 The installed clock uses `-Mp3 -PhoneWeb -OtaAb`. The clock's own sources build with `-Wall -Wextra` without warnings.

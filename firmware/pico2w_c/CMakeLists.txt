@@ -18,25 +18,28 @@ set(CMAKE_CXX_STANDARD 17)
 
 pico_sdk_init()
 
+# Hardware-neutral modules shared with G2 live in firmware/common (moved 2026-11-29).
+get_filename_component(CLOCK_COMMON "${CMAKE_CURRENT_LIST_DIR}/../common" ABSOLUTE)
+
 # Common clock target; optional radio and decoder profiles are configured below.
 add_executable(speaking_clock_c
     main.c
     drivers/ds1302.c
     drivers/lcd1602_i2c.c
-    app/countdown.c
-    app/timer_controls.c
-    app/timer_warning.c
-    app/music_catalog.c
-    app/music_playlist.c
-    app/music_retry.c
-    app/music_sleep.c
-    app/birthday.c
-    app/alarm_engine.c
-    app/clock_time.c
+    ${CLOCK_COMMON}/app/countdown.c
+    ${CLOCK_COMMON}/app/timer_controls.c
+    ${CLOCK_COMMON}/app/timer_warning.c
+    ${CLOCK_COMMON}/app/music_catalog.c
+    ${CLOCK_COMMON}/app/music_playlist.c
+    ${CLOCK_COMMON}/app/music_retry.c
+    ${CLOCK_COMMON}/app/music_sleep.c
+    ${CLOCK_COMMON}/app/birthday.c
+    ${CLOCK_COMMON}/app/alarm_engine.c
+    ${CLOCK_COMMON}/app/clock_time.c
     drivers/controls.c
     drivers/dfplayer.c
-    drivers/sd_spi.c
-    drivers/sd_fat32.c
+    ${CLOCK_COMMON}/drivers/sd_spi.c
+    ${CLOCK_COMMON}/drivers/sd_fat32.c
     audio/queue.c
     audio/router.c
     audio/speech.c
@@ -50,6 +53,9 @@ target_include_directories(speaking_clock_c PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/app
     ${CMAKE_CURRENT_LIST_DIR}/audio
     ${CMAKE_CURRENT_LIST_DIR}/services
+    ${CLOCK_COMMON}/app
+    ${CLOCK_COMMON}/drivers
+    ${CLOCK_COMMON}/services
 )
 # Use the full 4 KiB SCRATCH_Y bank for the main stack.
 target_compile_definitions(speaking_clock_c PRIVATE PICO_STACK_SIZE=0x1000)
@@ -77,7 +83,7 @@ if(CLOCK_ENABLE_WIFI)
     if(NOT EXISTS "${PICO_EXAMPLES_PATH}/pico_w/wifi/lwipopts_examples_common.h")
         message(FATAL_ERROR "Set PICO_EXAMPLES_PATH for network configuration")
     endif()
-    target_sources(speaking_clock_c PRIVATE services/network_time.c)
+    target_sources(speaking_clock_c PRIVATE ${CLOCK_COMMON}/services/network_time.c)
     target_include_directories(speaking_clock_c PRIVATE "${PICO_EXAMPLES_PATH}/pico_w/wifi")
     target_link_libraries(speaking_clock_c PRIVATE pico_cyw43_arch_lwip_threadsafe_background)
     target_compile_definitions(speaking_clock_c PRIVATE CLOCK_ENABLE_WIFI=1)
@@ -111,7 +117,7 @@ if(CLOCK_ENABLE_PHONE_WEB)
     pico_add_library(clock_phone_web_content NOFLAG)
     target_include_directories(clock_phone_web_content INTERFACE "${_web_dir}")
     add_dependencies(speaking_clock_c clock_phone_web_fsdata)
-    target_sources(speaking_clock_c PRIVATE services/phone_web.c services/phone_bluetooth.c services/phone_network.c services/phone_wifi.c services/wifi_scan.c services/phone_access.c services/phone_overview.c services/phone_control.c "${_phone_dhcp}/dhcpserver.c")
+    target_sources(speaking_clock_c PRIVATE services/phone_web.c services/phone_bluetooth.c services/phone_network.c services/phone_wifi.c ${CLOCK_COMMON}/services/wifi_scan.c services/phone_access.c services/phone_overview.c services/phone_control.c "${_phone_dhcp}/dhcpserver.c")
     target_include_directories(speaking_clock_c PRIVATE "${_phone_dhcp}")
     target_link_libraries(speaking_clock_c PRIVATE pico_lwip_http pico_rand clock_phone_web_content)
     target_compile_definitions(speaking_clock_c PRIVATE CLOCK_ENABLE_PHONE_WEB=1)
@@ -206,7 +212,8 @@ if(CLOCK_ENABLE_OTA_AB)
     endif()
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/ota_slot_guard.ld" "ASSERT(__flash_binary_end <= 0x10180000, \"OTA application exceeds 1536 KiB slot\");\n")
     target_link_options(speaking_clock_c PRIVATE "LINKER:-T,${CMAKE_CURRENT_BINARY_DIR}/ota_slot_guard.ld")
-    target_sources(speaking_clock_c PRIVATE services/ota_layout.c services/ota_boot.c services/ota_upload.c services/ota_image.c services/phone_ota.c)
+    target_sources(speaking_clock_c PRIVATE ${CLOCK_COMMON}/services/ota_layout.c ${CLOCK_COMMON}/services/ota_boot.c
+        ${CLOCK_COMMON}/services/ota_upload.c ${CLOCK_COMMON}/services/ota_image.c services/phone_ota.c)
     target_link_libraries(speaking_clock_c PRIVATE pico_sha256)
     target_compile_definitions(speaking_clock_c PRIVATE CLOCK_ENABLE_OTA_AB=1 CLOCK_OTA_SEQUENCE=${CLOCK_OTA_SEQUENCE})
     if(CLOCK_OTA_TRIAL)
@@ -266,7 +273,9 @@ if(CLOCK_SIZE_OPTIMIZE_APP)
     file(GLOB _clock_size_sources CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_LIST_DIR}/main.c"
         "${CMAKE_CURRENT_LIST_DIR}/app/*.c"
-        "${CMAKE_CURRENT_LIST_DIR}/services/*.c")
+        "${CMAKE_CURRENT_LIST_DIR}/services/*.c"
+        "${CLOCK_COMMON}/app/*.c"
+        "${CLOCK_COMMON}/services/*.c")
     # The HTTP server builds its JSON in the same network/Bluetooth context that paces A2DP
     # packets; keep it at the faster default optimisation.
     list(REMOVE_ITEM _clock_size_sources "${CMAKE_CURRENT_LIST_DIR}/services/phone_web.c")
@@ -277,7 +286,8 @@ endif()
 file(GLOB _clock_own_sources CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_LIST_DIR}/main.c" "${CMAKE_CURRENT_LIST_DIR}/app/*.c"
     "${CMAKE_CURRENT_LIST_DIR}/audio/*.c" "${CMAKE_CURRENT_LIST_DIR}/drivers/*.c"
-    "${CMAKE_CURRENT_LIST_DIR}/services/*.c")
+    "${CMAKE_CURRENT_LIST_DIR}/services/*.c"
+    "${CLOCK_COMMON}/app/*.c" "${CLOCK_COMMON}/drivers/*.c" "${CLOCK_COMMON}/services/*.c")
 set_property(SOURCE ${_clock_own_sources} APPEND PROPERTY COMPILE_OPTIONS
     -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation)
 

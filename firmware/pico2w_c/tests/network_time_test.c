@@ -2,7 +2,7 @@
 #ifdef _MSC_VER
 #include <stdlib.h>
 #endif
-#include "../services/network_time.c"
+#include "../../common/services/network_time.c"
 
 int cyw43_state;
 static uint64_t test_now;

@@ -4,7 +4,7 @@
 clock_test_powman_t clock_test_powman;
 static uint32_t clock_test_sequence=7;
 #define CLOCK_OTA_SEQUENCE clock_test_sequence
-#include "../services/ota_boot.c"
+#include "../../common/services/ota_boot.c"
 char *clock_test_end=(char *)0x10010000u;
 static int current,fail_table,buy_error;static bool trial;
 static unsigned buys,reboots,last_index;static uint32_t reboot_target;

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Shared modules (2026-11-29): hardware-neutral modules moved from `firmware/pico2w_c` to `firmware/common` without code changes (alarm engine, birthdays, civil time, countdown, timer controls/warning, music catalog/playlist/retry/sleep, SD over SPI, FAT32, Wi-Fi/NTP, Wi-Fi scan, OTA layout/image/boot/upload). G1 build compared before/after: identical code and data in all 18 modules. Decision: G1 stays as it is (maintenance), G2 becomes a separate program using `firmware/common` ([FIRMWARE_PLAN.md](doc/generations/g2/FIRMWARE_PLAN.md)).
 - G2 hardware test version 13 (2026-11-29): four WS2812 on GP2 through a 74AHCT125 buffer (`led-test`, `led R G B`, `led-n`, `led-off`, `led-bright`, `led-fx rainbow|pulse|off`), software brightness cap (default 20 %).
 - G2 hardware test version 12 (2026-11-29): fixed a test-firmware bug where both encoder switches were read as MCP23017 GPA0 (the ALARM key) instead of their own GPIO pins; added `keys-invert on|off` for TTP223 modules that idle HIGH and go LOW on touch, and a GPIOA-change counter to tell a missing INTA line from inputs that never change.
 - G2 hardware test version 11 (2026-11-29): touch keys read through an MCP23017 at 0x20 (Full variant) instead of direct GPIOs — GPA0-GPA4 inputs, INTA open-drain interrupt on GP21 plus a 20 ms polling fallback; counts INTA interrupts, GPIOA reads, I2C errors and cross-talk (a key reading pressed while another is held). The prototype's touch keys are wired this way, which is why version 10 read 0 presses on all five despite touching them.

@@ -30,4 +30,4 @@ The connected external SD module is rated for 3.3 V: VCC -> 3V3(OUT), pin 36; GN
 
 This table documents signal connections. A complete RTC, LCD and DFPlayer power schematic still requires comparison with the installed modules. GP6 provides active-high PWM for a separate LCD illumination LED through a transistor or MOSFET switching stage. The LED uses a current-limiting resistor and a common ground with the Pico. The user confirmed that switching and brightness adjustment work without audible interference. See [hardware test evidence](HARDWARE_TEST_EVIDENCE.md#external-lcd-illumination-acceptance).
 
-Sources: [controls.c](../firmware/pico2w_c/drivers/controls.c), [main.c](../firmware/pico2w_c/main.c), [sd_spi.c](../firmware/pico2w_c/drivers/sd_spi.c), [dfplayer.c](../firmware/pico2w_c/drivers/dfplayer.c).
+Sources: [controls.c](../firmware/pico2w_c/drivers/controls.c), [main.c](../firmware/pico2w_c/main.c), [sd_spi.c](../firmware/common/drivers/sd_spi.c), [dfplayer.c](../firmware/pico2w_c/drivers/dfplayer.c).
