@@ -8,7 +8,7 @@ Standalone bring-up program for the G2 prototype Pico 2 W: SSD1322 256×64 OLED 
 | SPI1 (shared) | SCK GP10, MOSI GP11, MISO GP8 (SD only) |
 | microSD | CS GP9 |
 | SSD1322 | CS GP7, D/C GP3, RES# RC reset (prototype: GP6) |
-| MAX98357A | BCLK GP16, LRCLK GP17, DIN GP18 |
+| MAX98357A | BCLK GP16, LRCLK GP17, DIN GP18, VIN **5 V** (not 3.3 V, see below), SD/GAIN open |
 
 RES# should use the RC power-on reset. The program additionally pulses GP5 (documented fallback) and GP6 (used by an earlier draft) low for 10 ms at start-up and on `oled-init`, so a display wired to either still resets. Nothing else may be connected to GP5/GP6 while this test runs. The SSD1322 module must be configured for **4-wire SPI** (BS0/BS1 jumpers or resistors on the module); the display cannot be read back, so a module left in parallel mode simply stays dark.
 
@@ -56,5 +56,5 @@ The MAX98357A mixes left and right when its SD pin is left open (internal pull-u
 
 - Display dark after start: 4-wire SPI mode of the module, 12 V/VCC supply of the module, CS GP7, D/C GP3, RES#. `oled-allon` lighting the panel means power and reset work but RAM writes do not reach it (SPI wiring or mode).
 - Picture shifted or mirrored: the column start (`0x1C`) or remap (`0xA0 0x14 0x11`) of this module differs; report what `oled-frame` shows.
-- SD fails only while the display is connected: shared-bus problem (OLED CS not idle high, missing pull-up on MISO, long wires).
+- SD fails only while the display is connected: shared-bus problem (OLED CS not idle high, missing pull-up on MISO, long wires) **or the OLED module powered from the 3.3 V rail instead of 5 V** — on the first prototype (2026-11-29) this alone caused `sd-stress` failures well below 4 MHz, a hot SD card (50-60 °C) and steady I2S crackling at every tone frequency/volume; moving the OLED's own power to 5 V fixed all three at once. Check the OLED supply before assuming a signal-integrity or clock-margin problem.
 - `[I2C] none`: SDA/SCL swapped, no pull-ups, module not powered.
