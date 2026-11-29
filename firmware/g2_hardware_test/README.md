@@ -58,7 +58,7 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | `oled-cmd HEX [HEX...]` | Send a raw SSD1322 command with parameters (diagnosis), then redraw |
 | `bme` | BME280/BMP280 (0x76/0x77, chip ID 0x60 = BME280, 0x58 = BMP280 without humidity): temperature, pressure, humidity; also on the status screen, refreshed every 5 s |
 | `mic [s]`, `mic-stop` | INMP441 level meter (data GP4, shared BCLK GP16 / LRCLK GP17, L/R to GND): RMS and peak dBFS every 0.5 s and an OLED bar; also works during `play` |
-| `keys [s]`, `keys-stop` | Encoders (TIMER CLK GP13 DT GP12 SW GP19, VOLUME CLK GP15 DT GP14 SW GP20; decoded in the GPIO interrupt with the G1 detent rule) and TTP223 keys (GP21 ALARM, GP22 MODE, GP26 MINUS, GP27 SETTINGS/PLUS, GP28 TIMER_MODE; active high, pull-downs): events, long presses (>= 900 ms), invalid encoder transitions, rejected bounces, live OLED screen; default 60 s |
+| `keys [s]`, `keys-stop` | Encoders (TIMER CLK GP13 DT GP12 SW GP19, VOLUME CLK GP15 DT GP14 SW GP20; decoded in the GPIO interrupt with the G1 detent rule) and TTP223 keys: events, long presses (>= 900 ms), invalid encoder transitions, rejected bounces, live OLED screen; default 60 s. Base variant: GP21 ALARM, GP22 MODE, GP26 MINUS, GP27 SETTINGS/PLUS, GP28 TIMER_MODE (active high, pull-downs). With an MCP23017 at 0x20 (Full variant) the touch keys are read from GPA0-GPA4 (no internal pull-ups, interrupt on change, INTA open-drain on GP21 with pull-up, falling-edge interrupt plus 20 ms polling fallback); the summary counts INTA interrupts, GPIOA reads and I2C errors, and touch keys pressed while another is held (cross-talk) |
 
 ## Audio test
 

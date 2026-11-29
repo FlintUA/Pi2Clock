@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 hardware test version 11 (2026-11-29): touch keys read through an MCP23017 at 0x20 (Full variant) instead of direct GPIOs — GPA0-GPA4 inputs, INTA open-drain interrupt on GP21 plus a 20 ms polling fallback; counts INTA interrupts, GPIOA reads, I2C errors and cross-talk (a key reading pressed while another is held). The prototype's touch keys are wired this way, which is why version 10 read 0 presses on all five despite touching them.
 - G2 firmware plan (2026-11-29): one source tree for G1 and G2 with board profiles (`CLOCK_BOARD=G1|G2`), G1 refactored step by step with a G1 OTA and user acceptance check per step; see [doc/generations/g2/FIRMWARE_PLAN.md](doc/generations/g2/FIRMWARE_PLAN.md).
 - G2 hardware test version 10 (2026-11-29): encoders (TIMER, VOLUME; GPIO-interrupt decode with the G1 detent rule) and TTP223 touch keys (ALARM, MODE, MINUS, SETTINGS/PLUS, TIMER_MODE), `keys [s]`/`keys-stop` with event log, long-press marking, invalid-transition and bounce counts, live OLED screen.
 - G2 hardware test version 9 (2026-11-29): the INMP441 right-slot warning now only counts real signal (ignores held bits), fixing a false positive with a single microphone wired.
