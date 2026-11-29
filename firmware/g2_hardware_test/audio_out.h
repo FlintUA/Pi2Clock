@@ -11,8 +11,10 @@ void audio_out_init(void);
 void audio_out_stop(void);                      // stop and empty the queue
 void audio_out_start(uint32_t sample_rate);     // start playing what is queued (prefill first)
 bool audio_out_running(void);
+uint32_t audio_out_generation(void);   // increments on every start (the microphone re-synchronises)
 uint32_t audio_out_rate(void);
-// Next free block (stereo frames packed as left<<16 | right), or NULL if the queue is full.
+// Next free block: AUDIO_BLOCK_FRAMES stereo frames, two 32-bit words each (left, right; 16-bit
+// sample in the upper half). Fill with audio_set(). NULL if the queue is full.
 uint32_t *audio_out_acquire(void);
 void audio_out_commit(void);
 unsigned audio_out_queued(void);
@@ -20,8 +22,9 @@ uint32_t audio_out_underruns(void);   // blocks replaced by silence since start
 uint32_t audio_out_played(void);      // blocks played since start
 void audio_out_volume(unsigned percent);
 unsigned audio_out_get_volume(void);
-static inline uint32_t audio_pack(int16_t left, int16_t right, int32_t gain_q15) {
+static inline void audio_set(uint32_t *block, unsigned frame, int16_t left, int16_t right, int32_t gain_q15) {
     int32_t l = ((int32_t)left * gain_q15) >> 15, r = ((int32_t)right * gain_q15) >> 15;
-    return ((uint32_t)(uint16_t)l << 16) | (uint16_t)r;
+    block[2 * frame] = (uint32_t)(uint16_t)l << 16;
+    block[2 * frame + 1] = (uint32_t)(uint16_t)r << 16;
 }
 int32_t audio_out_gain_q15(void);

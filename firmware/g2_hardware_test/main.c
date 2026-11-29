@@ -20,11 +20,13 @@
 #include "audio_out.h"
 #include "player.h"
 #include "wifi_test.h"
+#include "mic.h"
+#include "bme280.h"
 
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 7"
+#define TEST_VERSION "g2-hwtest 8"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
@@ -34,6 +36,7 @@ static bool rtc_ok, sd_ok, oled_ready;
 // Shared SPI1 clock after SD initialisation: 4 MHz had no margin on the prototype (sd-stress).
 static unsigned spi_khz = 2000;
 static bool oled_flipped;
+static float bme_t, bme_p, bme_h; static bool bme_ok;
 static unsigned i2c_devices;
 static uint8_t sd_tracks[MUSIC_CATALOG_BYTES];
 static unsigned sd_track_count;
@@ -72,6 +75,14 @@ static void rtc_report(void) {
     if (ds3231_temperature(&temp)) printf("[RTC] temperature %d.%02d C\n", temp / 100, abs(temp % 100));
 }
 
+static void bme_report(void) {
+    if (!bme280_present() && !bme280_init()) return;
+    bme_ok = bme280_read(&bme_t, &bme_p, &bme_h);
+    if (!bme_ok) { puts("[BME] read failed"); return; }
+    if (bme280_has_humidity()) printf("[BME] %.2f C  %.2f hPa  %.1f %%RH\n", bme_t, bme_p, bme_h);
+    else printf("[BME] %.2f C  %.2f hPa  (BMP280: no humidity)\n", bme_t, bme_p);
+}
+
 static void sd_report(void) {
     gpio_put(SD_CS, 1);
     sd_ok = sd_spi_init_card() && sd_spi_probe_fat();
@@ -100,16 +111,35 @@ static void draw_status(void) {
     } else snprintf(line, sizeof line, "RTC not responding");
     fb_text_small(0, 37, line, 15);
     int temp;
-    if (have_time && ds3231_temperature(&temp)) {
+    if (bme_ok && !mic_active()) {
+        if (bme280_has_humidity()) snprintf(line, sizeof line, "%.1fC %.0f%%", bme_t, bme_h);
+        else snprintf(line, sizeof line, "%.1fC", bme_t);
+        fb_text_small(OLED_W - 7 * (int)strlen(line), 37, line, 12);
+    } else if (have_time && ds3231_temperature(&temp)) {
         snprintf(line, sizeof line, "%d.%dC", temp / 100, abs(temp % 100) / 10);
         fb_text_small(OLED_W - 7 * (int)strlen(line), 37, line, 9);
+    }
+    if (mic_active()) {
+        float db = mic_level_dbfs();
+        snprintf(line, sizeof line, "MIC %5.1f dB", db);
+        int w = (int)((db + 90.0f) * 1.6f);          // -90..0 dBFS -> 0..144 px
+        if (w < 0) w = 0;
+        if (w > 144) w = 144;
+        fb_rect(98, 53, w, 9, 15);
+        float pk = mic_peak_dbfs();
+        int px = 98 + (int)((pk + 90.0f) * 1.6f);
+        if (px > 98 && px < 243) fb_rect(px, 51, 2, 13, 8);
+        fb_text_small(0, 51, line, 15);
+        ssd1322_flush();
+        return;
     }
     if (player_active()) snprintf(line, sizeof line, "%s vol %u%%%s", player_source(), audio_out_get_volume(),
                                   wifi_test_connected() ? " WiFi" : "");
     else if (sd_ok) snprintf(line, sizeof line, "SD OK  %s/", sd_music_dir);
     else snprintf(line, sizeof line, "SD FAILED");
     fb_text_small(0, 51, line, sd_ok ? 10 : 15);
-    fb_text_small(OLED_W - 7 * (int)strlen(TEST_VERSION), 51, TEST_VERSION, 4);
+    if (bme_ok) { snprintf(line, sizeof line, "%.0fhPa", bme_p); fb_text_small(OLED_W - 7 * (int)strlen(line), 51, line, 8); }
+    else fb_text_small(OLED_W - 7 * (int)strlen(TEST_VERSION), 51, TEST_VERSION, 4);
     ssd1322_flush();
 }
 
@@ -147,15 +177,17 @@ static void help(void) {
     puts("          oled-init | oled-status | oled-bars | oled-checker | oled-frame | oled-allon | oled-normal");
     puts("          oled-contrast 0-255 | oled-invert on|off | oled-flip on|off | oled-off | oled-on");
     puts("          tone [Hz] | play N|path | stop | vol 0-100 | i2s | spi-khz N");
+    puts("          bme | mic [seconds] | mic-stop");
     puts("          wifi-scan | wifi-join SSID PASSWORD | wifi-load KB/s | wifi | wifi-off  (SSID without spaces)");
 }
 
 static void run_all(void) {
     printf("\n=== Pi2Clock G2 hardware test (%s) ===\n", TEST_VERSION);
     puts("Pins: I2C0 GP0/GP1 (DS3231) | SPI1 SCK GP10, MOSI GP11, MISO GP8 | SD CS GP9 | OLED CS GP7, D/C GP3");
-    puts("      I2S MAX98357A: BCLK GP16, LRCLK GP17, DIN GP18 | SPI bus after SD init: 2 MHz");
+    puts("      I2S MAX98357A: BCLK GP16, LRCLK GP17, DIN GP18 (64 BCLK/frame) | INMP441 SD GP4 | SPI after SD init: 2 MHz");
     i2c_scan();
     rtc_report();
+    bme_report();
     sd_report();
     if (!sd_ok) puts("[SD] run sd-diag for a step-by-step trace (sd-diag 100 for a slower clock)");
     printf("[OLED] status screen%s\n", oled_ready ? "" : " (not initialised)");
@@ -195,6 +227,9 @@ static void handle(char *line) {
     else if (!strcmp(line, "vol") && arg) { audio_out_volume((unsigned)atoi(arg)); printf("[I2S] volume %u %% (applies to new blocks)\n", audio_out_get_volume()); }
     else if (!strcmp(line, "i2s")) { player_report(); wifi_test_report(); }
     else if (!strcmp(line, "wifi-scan")) wifi_test_scan();
+    else if (!strcmp(line, "bme")) bme_report();
+    else if (!strcmp(line, "mic")) { screen = SCREEN_STATUS; mic_start(arg ? (unsigned)atoi(arg) : 10u); }
+    else if (!strcmp(line, "mic-stop")) mic_stop();
     else if (!strcmp(line, "wifi-join") && arg) {
         char *pass = strchr(arg, ' ');
         if (pass) *pass++ = 0;
@@ -239,6 +274,7 @@ int main(void) {
     ssd1322_init(oled_reset_gpios, 2);
     oled_ready = true;
     audio_out_init();   // I2S: BCLK GP16, LRCLK GP17, DIN GP18
+    mic_init();         // INMP441 data GP4 on the same clock
     fb_clear(0); fb_text_small(4, 4, "Pi2Clock G2 hardware test", 15); fb_text_small(4, 20, "waiting for USB serial...", 8);
     ssd1322_flush();
 #if LIB_PICO_STDIO_USB
@@ -254,6 +290,7 @@ int main(void) {
     for (;;) {
         player_service();
         wifi_test_service();
+        mic_service();
         int c = getchar_timeout_us(player_active() ? 0 : 20000);
         if (c == '\r' || c == '\n') {
             if (len) {
@@ -266,7 +303,9 @@ int main(void) {
             }
         } else if (c >= 32 && c < 127 && len < sizeof line - 1) line[len++] = (char)c;
         if (screen == SCREEN_STATUS && oled_ready && absolute_time_diff_us(next, get_absolute_time()) >= 0) {
-            next = make_timeout_time_ms(1000);
+            next = make_timeout_time_ms(mic_active() ? 100 : 1000);
+            static unsigned bme_tick;
+            if (bme280_present() && !mic_active() && ++bme_tick % 5u == 0) bme_ok = bme280_read(&bme_t, &bme_p, &bme_h);
             draw_status();
             static unsigned ticks;
             if (player_active() && ++ticks % 10u == 0) { player_report(); if (wifi_test_connected()) wifi_test_report(); }

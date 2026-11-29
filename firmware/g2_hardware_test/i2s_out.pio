@@ -1,6 +1,7 @@
 ; I2S transmitter for the MAX98357A (G2: BCLK GP16, LRCLK GP17 = BCLK+1, DIN GP18).
-; Standard pico-extras audio_i2s program: 16-bit left + 16-bit right per 32-bit word,
-; MSB first, data changes on the falling BCLK edge, one BCLK delay after LRCLK (I2S).
+; pico-extras audio_i2s program widened to 32-bit slots: 64 BCLK per stereo frame (the INMP441
+; on the shared clock needs 64 x fs). One 32-bit FIFO word per channel, 16-bit audio in the
+; upper half. MSB first, data changes on the falling BCLK edge, one BCLK delay after LRCLK (I2S).
 .program i2s_out
 .side_set 2
                     ;        /--- LRCLK
@@ -9,13 +10,13 @@ bitloop1:           ;        ||
     out pins, 1       side 0b10
     jmp x-- bitloop1  side 0b11
     out pins, 1       side 0b00
-    set x, 14         side 0b01
+    set x, 30         side 0b01
 bitloop0:
     out pins, 1       side 0b00
     jmp x-- bitloop0  side 0b01
     out pins, 1       side 0b10
 public entry_point:
-    set x, 14         side 0b11
+    set x, 30         side 0b11
 
 % c-sdk {
 #include "hardware/clocks.h"
@@ -35,8 +36,8 @@ static inline void i2s_out_program_init(PIO pio, uint sm, uint offset, uint data
     pio_sm_exec(pio, sm, pio_encode_jmp(offset + i2s_out_offset_entry_point));
 }
 static inline void i2s_out_set_rate(PIO pio, uint sm, uint32_t sample_rate) {
-    // Two PIO cycles per bit, 32 bits per stereo frame.
-    float div = (float)clock_get_hz(clk_sys) / (float)(sample_rate * 64u);
+    // Two PIO cycles per bit, 64 bits per stereo frame.
+    float div = (float)clock_get_hz(clk_sys) / (float)(sample_rate * 128u);
     pio_sm_set_clkdiv(pio, sm, div);
 }
 %}

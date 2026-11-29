@@ -25,7 +25,7 @@ static bool fill_tone(uint32_t *block) {
     int32_t g = audio_out_gain_q15();
     for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
         int16_t s = sine[(phase >> 8) & 255u];
-        block[i] = audio_pack(s, s, g);
+        audio_set(block, i, s, s, g);
         phase += phase_step;
     }
     return true;
@@ -40,7 +40,7 @@ static bool fill_mp3(uint32_t *block) {
     if (n < AUDIO_BLOCK_FRAMES) ++short_reads;
     int32_t g = audio_out_gain_q15();
     for (size_t i = 0; i < AUDIO_BLOCK_FRAMES; ++i)
-        block[i] = i < n ? audio_pack(pcm[2 * i], pcm[2 * i + 1], g) : 0;
+        audio_set(block, (unsigned)i, i < n ? pcm[2 * i] : 0, i < n ? pcm[2 * i + 1] : 0, g);
     return true;
 }
 
