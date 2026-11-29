@@ -7,7 +7,7 @@
 typedef struct {
     bool rtc_ok, rtc_osf;              // DS3231 answered; oscillator-stop flag (time not trusted)
     ds1302_datetime_t local;           // local time (Europe/Berlin), weekday 1 = Monday
-    bool climate; float celsius, humidity; bool humidity_valid;
+    bool climate; float celsius, humidity, hpa; bool humidity_valid;
     const char *network;               // short network/NTP state text
     const char *playing;               // file name or NULL
 } ui_clock_t;

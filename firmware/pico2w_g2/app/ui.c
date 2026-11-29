@@ -63,5 +63,9 @@ void ui_clock(const ui_clock_t *v) {
     else if (v->rtc_osf) snprintf(line, sizeof line, "Time not set");
     else snprintf(line, sizeof line, "%s", v->network ? v->network : "");
     fb_text_small(0, 51, line, 7);
+    if (v->climate && v->hpa > 300.0f) {
+        snprintf(line, sizeof line, "%.0f hPa", v->hpa);
+        fb_text_small(OLED_W - text_width_small(line), 51, line, 8);
+    }
     ssd1322_flush();
 }

@@ -7,6 +7,9 @@
 #include <string.h>
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
+#if LIB_PICO_STDIO_USB
+#include "pico/stdio_usb.h"
+#endif
 #include "hardware/i2c.h"
 #include "hardware/spi.h"
 #include "board.h"
@@ -74,21 +77,22 @@ static void update_network_text(uint64_t now) {
 static void refresh_climate(uint64_t now) {
     if (!bme280_present() || (last_climate_ms && now - last_climate_ms < 5000u)) return;
     last_climate_ms = now;
-    float p;
-    view.climate = bme280_read(&view.celsius, &p, &view.humidity);
+    view.climate = bme280_read(&view.celsius, &view.hpa, &view.humidity);
     view.humidity_valid = view.climate && bme280_has_humidity();
 }
 
+static bool muted;
 static void show_volume(void) {
     char b[24];
     snprintf(b, sizeof b, "%u %%", audio_out_get_volume());
-    ui_overlay("Volume", b, 1500);
+    ui_overlay("Volume", muted ? "Muted" : b, 1500);
 }
 
 static void handle_input(const input_event_t *e) {
     if (e->type == INPUT_TURN) {
         printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
         if (e->key == KEY_VOLUME_ENC) {
+            muted = false;
             int v = (int)audio_out_get_volume() + e->steps * 2;
             audio_out_volume((unsigned)(v < 0 ? 0 : v > 100 ? 100 : v));
             settings.volume = (uint8_t)audio_out_get_volume();
@@ -101,8 +105,8 @@ static void handle_input(const input_event_t *e) {
     printf("[INPUT] %s released after %lu ms%s\n", inputs_key_name(e->key), (unsigned long)e->held_ms, hold ? " (long)" : "");
     if (e->key == KEY_VOLUME_ENC && !hold) {      // mute toggle until G2 has a sound setting
         static unsigned before;
-        if (audio_out_get_volume()) { before = audio_out_get_volume(); audio_out_volume(0); }
-        else audio_out_volume(before ? before : 30u);
+        if (!muted) { before = audio_out_get_volume(); audio_out_volume(0); muted = true; }
+        else { audio_out_volume(before ? before : 30u); muted = false; }
         show_volume();
         return;
     }
@@ -112,6 +116,18 @@ static void handle_input(const input_event_t *e) {
         return;
     }
     ui_overlay(inputs_key_name(e->key), hold ? "long press" : "short press", 800);
+}
+
+static bool settings_loaded;
+// The start-up text is printed whenever a terminal opens the USB port, so it is never missed
+// (0.1.0 printed it once, 1.5 s after reset, before the terminal had reconnected).
+static void banner(void) {
+    printf("\n=== %s %s (%s %s) ===\n", CLOCK_DEVICE_MODEL, G2_FIRMWARE_VERSION, __DATE__, __TIME__);
+    printf("[SETTINGS] %s\n", settings_loaded ? "loaded from Flash" : "defaults (nothing saved yet)");
+    printf("[RADIO] %s\n", radio_ok ? "ready" : "unavailable; clock continues offline");
+    printf("[INPUT] touch keys %s, polarity %s\n", inputs_mcp_present() ? "on MCP23017" : "on GPIO",
+           inputs_touch_inverted() ? "inverted" : "normal");
+    printf("[SD] %s\n", sd_ok ? "FAT32 ready (2 MHz)" : "not ready");
 }
 
 static void help(void) {
@@ -238,15 +254,19 @@ int main(void) {
     leds_brightness(settings.led_brightness);
     sd_start();
 
-    sleep_ms(1500);   // time to open the USB terminal
-    printf("\n=== %s %s (%s) ===\n", CLOCK_DEVICE_MODEL, G2_FIRMWARE_VERSION, __DATE__);
-    printf("[SETTINGS] %s\n", loaded ? "loaded from Flash" : "defaults (nothing saved yet)");
-    printf("[RADIO] %s\n", radio_ok ? "ready" : "unavailable; clock continues offline");
-    help();
+    settings_loaded = loaded;
 
     uint64_t next_frame = 0;
     for (;;) {
         uint64_t now = to_ms_since_boot(get_absolute_time());
+        static bool terminal;
+#if LIB_PICO_STDIO_USB
+        bool connected = stdio_usb_connected();
+#else
+        bool connected = true;
+#endif
+        if (connected && !terminal) { sleep_ms(100); banner(); help(); }
+        terminal = connected;
         poll_serial();
         input_event_t ev;
         while (inputs_poll(&ev)) handle_input(&ev);
