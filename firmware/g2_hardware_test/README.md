@@ -49,7 +49,7 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | `oled-status`, `oled-bars`, `oled-checker`, `oled-frame` | Live status screen; 16 grey bars (black → white); 8×8 checkerboard; 1-pixel frame with corner labels |
 | `oled-allon`, `oled-normal` | All pixels on regardless of RAM (checks the panel without the RAM path); back to normal |
 | `oled-contrast 0-255`, `oled-invert on\|off`, `oled-off`, `oled-on`, `oled-init` | Brightness, inversion, display off/on, repeat initialisation |
-| `oled-flip on\|off` | Rotate the picture by 180 degrees (SSD1322 remap `0xA0 0x06 0x11` instead of `0x14 0x11`) |
+| `oled-flip on\|off` | Rotate the picture by 180 degrees (SSD1322 remap `0xA0 0x06 0x11` instead of `0x14 0x11`). **Known bug (2026-11-29):** the command runs and acknowledges without error, but the picture on the prototype does not actually rotate; not yet root-caused |
 
 ## Audio test
 
