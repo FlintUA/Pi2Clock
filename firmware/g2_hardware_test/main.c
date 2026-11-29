@@ -26,7 +26,7 @@
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 8"
+#define TEST_VERSION "g2-hwtest 9"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.

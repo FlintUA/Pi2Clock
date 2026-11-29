@@ -113,7 +113,10 @@ void mic_service(void) {
             sum_sq += (double)s * s; ++count;
             int32_t a = s < 0 ? -s : s;
             if (a > peak) peak = a;
-            if (buf[b][i + 1]) ++right_nonzero;            // right slot should stay empty (L/R = GND)
+            // Right slot should stay empty (L/R = GND). A floating line keeps the last bit for a while,
+            // so only count a real signal (above about -60 dBFS), not single held bits.
+            int32_t r = (int32_t)buf[b][i + 1] >> 8;
+            if (r > 8192 || r < -8192) ++right_nonzero;
         }
         uint32_t irq = save_and_disable_interrupts();
         ready_mask &= ~(1u << b);
