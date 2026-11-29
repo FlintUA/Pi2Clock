@@ -177,7 +177,7 @@ static void help(void) {
     puts("          oled-init | oled-status | oled-bars | oled-checker | oled-frame | oled-allon | oled-normal");
     puts("          oled-contrast 0-255 | oled-invert on|off | oled-flip on|off | oled-off | oled-on");
     puts("          tone [Hz] | play N|path | stop | vol 0-100 | i2s | spi-khz N");
-    puts("          bme | mic [seconds] | mic-stop");
+    puts("          bme | mic [seconds] | mic-stop | oled-cmd HEX [HEX...]");
     puts("          wifi-scan | wifi-join SSID PASSWORD | wifi-load KB/s | wifi | wifi-off  (SSID without spaces)");
 }
 
@@ -255,6 +255,15 @@ static void handle(char *line) {
     else if (!strcmp(line, "oled-invert") && arg) { ssd1322_invert(!strcmp(arg, "on")); puts("[OLED] invert"); }
     else if (!strcmp(line, "oled-flip") && arg) { oled_flipped = !strcmp(arg, "on"); ssd1322_flip(oled_flipped); show();
         printf("[OLED] picture %s\n", oled_flipped ? "rotated 180 degrees" : "normal"); }
+    else if (!strcmp(line, "oled-cmd") && arg) {
+        // oled-cmd A0 06 11: first hex byte = command, the rest = parameters (D/C high).
+        unsigned v[5]; int n = sscanf(arg, "%x %x %x %x %x", &v[0], &v[1], &v[2], &v[3], &v[4]);
+        if (n < 1) { puts("[OLED] usage: oled-cmd A0 06 11"); return; }
+        uint8_t a[4]; for (int i = 1; i < n; ++i) a[i - 1] = (uint8_t)v[i];
+        ssd1322_raw((uint8_t)v[0], a, (unsigned)(n - 1));
+        show();
+        printf("[OLED] sent %02X with %d parameter byte(s), frame redrawn\n", v[0], n - 1);
+    }
     else if (!strcmp(line, "oled-off")) { ssd1322_display(false); puts("[OLED] display off"); }
     else if (!strcmp(line, "oled-on")) { ssd1322_display(true); puts("[OLED] display on"); }
     else if (line[0]) printf("Unknown: %s (type help)\n", line);

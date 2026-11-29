@@ -85,6 +85,8 @@ void ssd1322_contrast(uint8_t value) { command(0xC1, &value, 1); }
 void ssd1322_display(bool on) { CMD0(on ? 0xAF : 0xAE); }
 void ssd1322_invert(bool on) { CMD0(on ? 0xA7 : 0xA6); }
 void ssd1322_all_on(bool on) { CMD0(on ? 0xA5 : 0xA6); }
+void ssd1322_raw(uint8_t cmd, const uint8_t *args, unsigned count) { command(cmd, args, count); }
+
 void ssd1322_flip(bool on) {
     // Normal: horizontal increment, nibble remap, COM scan up, dual COM (0x14 0x11).
     // 180 degrees: column address remap instead of nibble remap, COM scan down (0x06 0x11).

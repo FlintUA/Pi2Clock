@@ -18,7 +18,9 @@ void ssd1322_display(bool on);
 void ssd1322_invert(bool on);
 void ssd1322_all_on(bool on);
 // Rotate the picture by 180 degrees (remap register 0xA0); takes effect with the next flush.
-void ssd1322_flip(bool on);                 // 0xA5 / 0xA6: every pixel at full grey, ignores RAM
+void ssd1322_flip(bool on);
+// Raw command with up to 4 parameter bytes (diagnosis, for example A0 06 11).
+void ssd1322_raw(uint8_t cmd, const uint8_t *args, unsigned count);                 // 0xA5 / 0xA6: every pixel at full grey, ignores RAM
 
 void fb_clear(uint8_t grey);
 void fb_pixel(int x, int y, uint8_t grey);
