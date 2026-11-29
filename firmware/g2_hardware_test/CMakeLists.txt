@@ -21,6 +21,7 @@ add_executable(g2_hardware_test
     main.c
     ssd1322.c
     ds3231.c
+    sd_diag.c
     ${G1}/drivers/sd_spi.c
     ${G1}/drivers/sd_fat32.c
     ${G1}/app/music_catalog.c
