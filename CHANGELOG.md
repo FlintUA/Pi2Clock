@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 hardware test version 8 (2026-11-29): BME280/BMP280 (temperature, pressure, humidity, `bme`) and an INMP441 level meter (`mic`/`mic-stop`, RMS/peak dBFS, OLED bar, works during playback); I2S output widened to 32-bit slots (64 BCLK/frame) for the shared microphone clock; `oled-cmd` added to send a raw SSD1322 command for the flip diagnosis.
 - Bug: G2 hardware test `oled-flip` (version 7) acknowledges on the console without error, but the picture on the prototype does not actually rotate (user report 2026-11-29); not yet root-caused. See [firmware/g2_hardware_test/README.md](firmware/g2_hardware_test/README.md#oled-test).
 - G2 hardware test versions 6/7 (2026-11-29): Wi-Fi load confirmed on the prototype — MP3 playback through I2S stayed clean (0 underruns) during HTTP page loads and UDP broadcast at 50/200 KB/s, with the only gap (742 ms) at the first `wifi-scan` (radio init). `oled-flip` (180° rotation) was also tested; see the bug entry above. See [doc/generations/G2.md](doc/generations/G2.md).
 - G2 hardware test version 6 (2026-11-29): Wi-Fi load during audio playback (scan, join, 64 KB HTTP page, UDP broadcast load), reported with the I2S statistics.

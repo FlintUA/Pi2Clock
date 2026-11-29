@@ -9,6 +9,8 @@ Standalone bring-up program for the G2 prototype Pico 2 W: SSD1322 256×64 OLED 
 | microSD | CS GP9 |
 | SSD1322 | CS GP7, D/C GP3, RES# RC reset (prototype: GP6) |
 | MAX98357A | BCLK GP16, LRCLK GP17, DIN GP18, VIN **5 V** (not 3.3 V, see below), SD/GAIN open |
+| BME280/BMP280 | SDA GP0, SCL GP1 (shared with DS3231), 3.3 V |
+| INMP441 | SD GP4, SCK GP16, WS GP17 (shared BCLK/LRCLK with MAX98357A), L/R GND, 3.3 V |
 
 RES# should use the RC power-on reset. The program additionally pulses GP5 (documented fallback) and GP6 (used by an earlier draft) low for 10 ms at start-up and on `oled-init`, so a display wired to either still resets. Nothing else may be connected to GP5/GP6 while this test runs. The SSD1322 module must be configured for **4-wire SPI** (BS0/BS1 jumpers or resistors on the module); the display cannot be read back, so a module left in parallel mode simply stays dark.
 
@@ -50,10 +52,13 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | `oled-allon`, `oled-normal` | All pixels on regardless of RAM (checks the panel without the RAM path); back to normal |
 | `oled-contrast 0-255`, `oled-invert on\|off`, `oled-off`, `oled-on`, `oled-init` | Brightness, inversion, display off/on, repeat initialisation |
 | `oled-flip on\|off` | Rotate the picture by 180 degrees (SSD1322 remap `0xA0 0x06 0x11` instead of `0x14 0x11`). **Known bug (2026-11-29):** the command runs and acknowledges without error, but the picture on the prototype does not actually rotate; not yet root-caused |
+| `oled-cmd HEX [HEX...]` | Send a raw SSD1322 command with parameters (diagnosis), then redraw |
+| `bme` | BME280/BMP280 (0x76/0x77, chip ID 0x60 = BME280, 0x58 = BMP280 without humidity): temperature, pressure, humidity; also on the status screen, refreshed every 5 s |
+| `mic [s]`, `mic-stop` | INMP441 level meter (data GP4, shared BCLK GP16 / LRCLK GP17, L/R to GND): RMS and peak dBFS every 0.5 s and an OLED bar; also works during `play` |
 
 ## Audio test
 
-The output is a DMA-fed queue of 6 blocks × 1024 stereo frames (about 139 ms at 44.1 kHz). The main loop decodes into free blocks; if the queue runs empty the DMA plays a silent block and counts an underrun. The OLED status screen keeps updating once per second during playback (an 8 KB frame takes about 33 ms at 2 MHz), so the test also shows whether display and card share the bus without audible gaps. Expected: `underruns 0`, the longest loop gap well below 139 ms. Wi-Fi/Bluetooth load is not part of this version. Version 6 adds Wi-Fi load (cyw43 + lwIP in background mode); the `[WIFI]` report follows the `[I2S]` report every 10 s while playing.
+The output is a DMA-fed queue of 6 blocks × 1024 stereo frames (about 139 ms at 44.1 kHz). The main loop decodes into free blocks; if the queue runs empty the DMA plays a silent block and counts an underrun. The OLED status screen keeps updating once per second during playback (an 8 KB frame takes about 33 ms at 2 MHz), so the test also shows whether display and card share the bus without audible gaps. Expected: `underruns 0`, the longest loop gap well below 139 ms. Wi-Fi/Bluetooth load is not part of this version. Version 6 adds Wi-Fi load (cyw43 + lwIP in background mode); the `[WIFI]` report follows the `[I2S]` report every 10 s while playing. Since version 8 the I2S output uses 32-bit slots (64 BCLK per frame), required by the INMP441 on the shared clock.
 
 The MAX98357A mixes left and right when its SD pin is left open (internal pull-up) and uses 9 dB gain with GAIN open; start with a low volume.
 
