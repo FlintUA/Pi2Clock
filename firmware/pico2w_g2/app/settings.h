@@ -12,6 +12,8 @@ typedef struct {
     uint8_t oled_contrast;   // SSD1322 0xC1 value
     uint8_t touch_polarity;  // touch_polarity_t: 0 auto, 1 normal, 2 inverted
     uint8_t led_brightness;  // 0..100
+    // Added in 0.2 (records from 0.1.2 are shorter; missing fields take their defaults).
+    uint32_t timer_s[2];     // set durations of T1 and T2
 } g2_settings_t;
 
 void settings_defaults(g2_settings_t *s);

@@ -20,6 +20,7 @@ add_executable(pi2clock_g2
     main.c
     app/player.c
     app/settings.c
+    app/timers.c
     app/ui.c
     drivers/audio_out.c
     drivers/bme280.c
@@ -29,6 +30,7 @@ add_executable(pi2clock_g2
     drivers/ssd1322.c
     ${COMMON}/app/clock_time.c
     ${COMMON}/app/music_catalog.c
+    ${COMMON}/app/timer_controls.c
     ${COMMON}/drivers/sd_spi.c
     ${COMMON}/drivers/sd_fat32.c
     ${COMMON}/services/network_time.c

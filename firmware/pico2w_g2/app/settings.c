@@ -1,6 +1,7 @@
 #include "settings.h"
 #include <stdio.h>
 #include <string.h>
+#include <stddef.h>
 #include "pico/stdlib.h"
 #include "pico/flash.h"
 #include "hardware/flash.h"
@@ -17,15 +18,19 @@
 
 typedef struct { uint32_t magic, size, sequence, crc; g2_settings_t data; } record_t;
 _Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE * 2, "settings record must stay small");
+_Static_assert(offsetof(g2_settings_t, timer_s) >= 103u, "0.1.2 fields (103 bytes) must keep their offsets");
 
 static uint32_t crc32(const void *p, size_t n) {
     const uint8_t *b = p; uint32_t c = 0xFFFFFFFFu;
     while (n--) { c ^= *b++; for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & -(c & 1u)); }
     return ~c;
 }
-static uint32_t record_crc(const record_t *r) { return crc32(&r->sequence, sizeof r->sequence) ^ crc32(&r->data, sizeof r->data); }
+// The CRC covers the stored size, so a shorter record from an older version stays readable.
+static uint32_t record_crc(const record_t *r) { return crc32(&r->sequence, sizeof r->sequence) ^ crc32(&r->data, r->size); }
 static const record_t *slot(unsigned i) { return (const record_t *)(XIP_BASE + SLOT_OFFSET(i)); }
-static bool valid(const record_t *r) { return r->magic == SETTINGS_MAGIC && r->size == sizeof(g2_settings_t) && r->crc == record_crc(r); }
+static bool valid(const record_t *r) {
+    return r->magic == SETTINGS_MAGIC && r->size >= 103u && r->size <= sizeof(g2_settings_t) && r->crc == record_crc(r);
+}
 
 static int newest = -1;     // slot holding the loaded record
 static uint32_t sequence;
@@ -33,6 +38,7 @@ static uint32_t sequence;
 void settings_defaults(g2_settings_t *s) {
     memset(s, 0, sizeof *s);
     s->volume = 30; s->oled_flip = 1; s->oled_contrast = 0x9F; s->touch_polarity = 0; s->led_brightness = 20;
+    s->timer_s[0] = 5u * 60u; s->timer_s[1] = 15u * 60u;
 }
 
 bool settings_load(g2_settings_t *s) {
@@ -40,7 +46,8 @@ bool settings_load(g2_settings_t *s) {
     for (unsigned i = 0; i < 2; ++i)
         if (valid(slot(i)) && (newest < 0 || (int32_t)(slot(i)->sequence - sequence) > 0)) { newest = (int)i; sequence = slot(i)->sequence; }
     if (newest < 0) { settings_defaults(s); return false; }
-    *s = slot((unsigned)newest)->data;
+    settings_defaults(s);
+    memcpy(s, &slot((unsigned)newest)->data, slot((unsigned)newest)->size);
     s->wifi_ssid[sizeof s->wifi_ssid - 1] = 0; s->wifi_password[sizeof s->wifi_password - 1] = 0;
     return true;
 }

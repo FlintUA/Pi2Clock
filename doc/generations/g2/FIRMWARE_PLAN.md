@@ -17,7 +17,7 @@ firmware/
 ```
 
 - **G1** changes only where a shared module changes; then the G1 host tests and build must stay green. G1 keeps its version line and OTA sequence.
-- **G2** writes its own top level (screens, menus, event handling, audio routing) for the UI concept and three timers instead of carrying over the 16×2 LCD logic.
+- **G2** writes its own top level (screens, menus, event handling, audio routing) for the UI concept and two timers instead of carrying over the 16×2 LCD logic.
 - **Shared later, when G2 needs it:** modules still in `pico2w_c` that G2 will reuse are moved to `common` at that time, again without code changes and with the same check: phone web services and access control, Bluetooth A2DP source and device catalog, PCM ring and MP3 decoding, settings store parts. A module moves only when both programs use it.
 
 ## Step 1 (done 2026-11-29): `firmware/common`
@@ -41,7 +41,7 @@ Flashing for development: BOOTSEL/UF2 on the prototype. A/B OTA is added once th
 
 ## Next steps
 
-3. Alarms, birthdays and three timers on the shared engines; speech for time and timers from the G1 numbered folders as a first voice; music player.
+3. Two timers (0.2), alarms and birthdays (0.3) on the shared engines; speech for time and timers from the G1 numbered folders as a first voice; music player.
 4. Settings in Flash (G2 schema), phone web page and its services (moved to `common` first), A/B OTA.
 5. Bluetooth A2DP (moved to `common` first), audio routing local/Bluetooth.
 6. G2 card layout: FatFs with long names, manifests, music catalog, voice packs ([SD_LAYOUT.md](SD_LAYOUT.md)).

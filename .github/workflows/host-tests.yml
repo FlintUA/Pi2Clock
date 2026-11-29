@@ -22,3 +22,8 @@ jobs:
         run: cmake --build build/host-tests --config Debug
       - name: Test
         run: ctest --test-dir build/host-tests -C Debug --output-on-failure
+      - name: G2 host tests
+        run: |
+          cmake -S firmware/pico2w_g2/tests -B build/g2-host-tests -DCMAKE_BUILD_TYPE=Debug
+          cmake --build build/g2-host-tests --config Debug
+          ctest --test-dir build/g2-host-tests -C Debug --output-on-failure

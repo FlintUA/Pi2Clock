@@ -46,7 +46,9 @@ The CSV in this folder was cleaned from the original: stray closing quotation ma
 
 Russian needs agreement of `час/часа/часов` and `минута/минуты/минут`; clock time uses the masculine "один час", a duration after "на" uses "одну минуту". German uses `ein Uhr` for 01:00 and the standard 24-hour reading otherwise; colloquial forms like *halb drei* are optional.
 
-### Three timers
+### Two timers
+
+Since 2026-11-29 G2 has two timers; the T3 row below is kept as a grammar example for long durations.
 
 | Event | RU | DE |
 | --- | --- | --- |

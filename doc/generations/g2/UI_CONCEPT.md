@@ -48,9 +48,21 @@ The current context is always visible on the OLED, every nested page has a clear
 
 **Volume:** applied immediately while rotating; a press only ends the mode; bar and number on the OLED; separate levels for the built-in speaker and Bluetooth (as in G1); predictable exit by long press or timeout (about 5 s, to be tested). Quick volume access during playback should stay available through a touch key.
 
-## Three independent timers
+## Two independent timers
 
-**TIMERS_OVERVIEW** shows all running timers at once when two or three run; the one with the least remaining time is large, the others compact; a finished but unacknowledged timer has top priority.
+**Decision 2026-11-29:** two timers, not three (two are needed far more often). Controls, approved the same day and implemented in G2 0.2:
+
+| Control | Action |
+| --- | --- |
+| TIMER_MODE short | Switch T1 / T2 and show the timer view |
+| TIMER_MODE long | Precise H:M:S editor for the selected stopped timer (TIMER encoder or SETTINGS = next field / confirm, MINUS = back, TIMER_MODE = cancel) |
+| TIMER encoder rotate | Duration of the selected timer while it is stopped (minutes, G1 acceleration); a running or paused timer is never changed |
+| TIMER encoder press / long press | Start, pause, resume / stop and reset to the set duration |
+| Any key while a finished timer is shown | Acknowledges that timer only; the key does nothing else |
+
+The timer view returns to the clock after 10 s without input (MINUS returns at once); running timers appear in the bottom line of the clock screen.
+
+*Original text (three timers):* **TIMERS_OVERVIEW** shows all running timers at once when two or three run; the one with the least remaining time is large, the others compact; a finished but unacknowledged timer has top priority.
 
 ```text
 TIMERS        3 ACTIVE

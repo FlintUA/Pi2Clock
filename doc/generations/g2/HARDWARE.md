@@ -410,7 +410,7 @@ Individual key backlights, if ever wanted, through a LED driver or MCP23017 outp
 - [ ] Both encoders: direction, switch, bounce, long presses.
 - [ ] All five TTP223: active HIGH, momentary mode, through the panel material.
 - [ ] Four RGB LEDs: colours, brightness, no false touches while they blink.
-- [ ] Three timers, five alarms, date, offline stability (after the G2 functions exist).
+- [ ] Two timers, five alarms, date, offline stability (after the G2 functions exist).
 - [ ] NTP, time zone, DST, optional RTC, wrong time without network, power loss.
 - [ ] Maximum volume and 5 V current without dips, heat, speaker connector.
 - [ ] With LiPo: charge, discharge, USB → battery → USB transitions on an oscilloscope, protection cut-off, no back-feeding.
@@ -421,5 +421,5 @@ Individual key backlights, if ever wanted, through a LED driver or MCP23017 outp
 - The BS0/BS1 jumpers and levels of the SSD1322 board are not measured.
 - The `SD/MODE` state of the purple MAX98357A breakout is not measured.
 - Enclosure dimensions, the microphone chamber and the panel LEDs are designed separately.
-- Three timers are a G2 requirement; G1 has one countdown and five alarms.
+- Two timers (decided 2026-11-29, originally three) are a G2 requirement; G1 has one countdown and five alarms.
 - G2 takes over G1's NTP, browser control, Bluetooth A2DP and A/B OTA only after implementation and a resource check.

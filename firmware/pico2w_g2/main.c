@@ -27,6 +27,8 @@
 #include "player.h"
 #include "settings.h"
 #include "ui.h"
+#include "timers.h"
+#include "timer_controls.h"
 
 static g2_settings_t settings;
 static bool radio_ok, sd_ok;
@@ -84,34 +86,177 @@ static void refresh_climate(uint64_t now) {
 static bool muted;
 static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)audio_out_get_volume(), 1500); }
 
-static void handle_input(const input_event_t *e) {
-    if (e->type == INPUT_TURN) {
-        printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
-        if (e->key == KEY_VOLUME_ENC) {
-            muted = false;
-            int v = (int)audio_out_get_volume() + e->steps * 2;
-            audio_out_volume((unsigned)(v < 0 ? 0 : v > 100 ? 100 : v));
-            settings.volume = (uint8_t)audio_out_get_volume();
-            show_volume();
-        } else ui_overlay("Timer encoder", e->steps > 0 ? "clockwise" : "counter-clockwise", 800);
+// ---- Two timers (decision 2026-11-29) ----------------------------------------------------
+// Screens: the clock (home), the timer view (after any timer action, back home after 10 s),
+// the precise H:M:S editor, and the finished-timer notice, which has priority. While a notice
+// is shown, the first key press only acknowledges it (its release is swallowed too).
+static g2_timer_t timers[G2_TIMER_COUNT];
+static unsigned selected;                       // T1 = 0, T2 = 1
+static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT } screen = SCREEN_HOME;
+static uint64_t screen_until_ms;                // timer view returns home after inactivity
+static timer_editor_t editor;
+static timer_acceleration_t accel;
+static const char *timer_hint;
+static int swallow_release = -1;                // key whose release belongs to an acknowledgement
+static bool alert_owner;                        // the player plays the timer signal
+static uint64_t alert_started_ms;
+#define TIMER_VIEW_MS 10000u
+#define ALERT_MAX_MS 60000u                     // the sound stops after a minute; screen and LEDs stay
+
+static int finished_index(void) {               // oldest unacknowledged finished timer, or -1
+    int best = -1;
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
+        if (timers[i].state == G2_TIMER_FINISHED && (best < 0 || timers[i].finished_ms < timers[best].finished_ms)) best = (int)i;
+    return best;
+}
+
+static void show_timers(const char *hint) {
+    if (screen != SCREEN_EDIT) screen = SCREEN_TIMERS;
+    timer_hint = hint;
+    screen_until_ms = to_ms_since_boot(get_absolute_time()) + TIMER_VIEW_MS;
+}
+
+static void save_timer_durations(void) {
+    bool changed = false;
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
+        if (settings.timer_s[i] != timers[i].duration_s) { settings.timer_s[i] = timers[i].duration_s; changed = true; }
+    if (changed) settings_save(&settings);
+}
+
+static void alert_update(uint64_t now) {
+    int f = finished_index();
+    if (f >= 0 && !alert_owner) {
+        // A finishing timer stops music (it does not resume, as decided for G1 timers).
+        player_alert((unsigned)f + 1u);          // T1: groups of one beep, T2: groups of two
+        alert_owner = true; alert_started_ms = now;
+    } else if (alert_owner && (f < 0 || now - alert_started_ms >= ALERT_MAX_MS)) {
+        if (player_alerting()) player_stop();
+        if (f < 0) alert_owner = false;
+    }
+    // LEDs: finished = orange groups of N pulses (UI_CONCEPT signal dictionary); running = dim own LED.
+    static uint64_t next_led;
+    if (now < next_led) return;
+    next_led = now + 50u;
+    leds_fill(0, 0, 0);
+    if (f >= 0) {
+        unsigned slot = 300u, n = (unsigned)f + 1u, period = n * slot + 1000u;
+        unsigned p = (unsigned)((now - timers[f].finished_ms) % period);
+        if (p < n * slot && p % slot < 150u) leds_fill(255, 110, 0);
+    } else {
+        for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) {
+            if (timers[i].state == G2_TIMER_RUNNING) leds_set(i, 0, 40, 60);
+            else if (timers[i].state == G2_TIMER_PAUSED) leds_set(i, 60, 40, 0);
+        }
+    }
+    leds_show();
+}
+
+static void timers_service(uint64_t now) {
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
+        if (g2_timer_service(&timers[i], now))
+            printf("[TIMER] T%u finished (%lu s)\n", i + 1, (unsigned long)timers[i].started_s);
+    alert_update(now);
+}
+
+static void handle_timer_input(const input_event_t *e, bool hold) {
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    g2_timer_t *t = &timers[selected];
+    if (screen == SCREEN_EDIT) {
+        if (e->type == INPUT_TURN) { timer_editor_rotate(&editor, e->steps > 0 ? 1 : -1); return; }
+        if (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) {
+            uint32_t s;
+            if (timer_editor_confirm(&editor, &s)) {
+                g2_timer_set_duration(t, s);
+                save_timer_durations();
+                screen = SCREEN_TIMERS;
+                show_timers("set");
+            }
+        } else if (e->key == KEY_MINUS) { if (timer_editor_back(&editor)) { screen = SCREEN_TIMERS; show_timers("cancelled"); } }
+        else if (e->key == KEY_TIMER_MODE) { screen = SCREEN_TIMERS; show_timers("cancelled"); }
         return;
     }
-    if (e->type == INPUT_PRESS) { printf("[INPUT] %s pressed\n", inputs_key_name(e->key)); return; }
-    bool hold = e->held_ms >= INPUT_LONG_PRESS_MS;
-    printf("[INPUT] %s released after %lu ms%s\n", inputs_key_name(e->key), (unsigned long)e->held_ms, hold ? " (long)" : "");
-    if (e->key == KEY_VOLUME_ENC && !hold) {      // mute toggle until G2 has a sound setting
+    if (e->type == INPUT_TURN) {
+        if (t->state != G2_TIMER_STOPPED) { show_timers("stop the timer to change it"); return; }
+        unsigned step;
+        uint32_t s = t->duration_s;
+        for (int n = 0; n < (e->steps < 0 ? -e->steps : e->steps); ++n)
+            s = timer_quick_adjust(&accel, s, e->steps > 0 ? 1 : -1, now, &step);
+        if (s) g2_timer_set_duration(t, s);
+        show_timers(NULL);
+        return;
+    }
+    if (e->key == KEY_TIMER_ENC) {
+        if (hold) { g2_timer_reset(t); show_timers("reset"); printf("[TIMER] T%u reset\n", selected + 1); return; }
+        bool was_stopped = t->state == G2_TIMER_STOPPED;
+        if (g2_timer_toggle(t, now)) {
+            if (was_stopped) save_timer_durations();
+            printf("[TIMER] T%u %s\n", selected + 1, t->state == G2_TIMER_RUNNING ? (was_stopped ? "started" : "resumed") : "paused");
+        }
+        show_timers(NULL);
+    } else if (e->key == KEY_TIMER_MODE) {
+        if (hold) {
+            if (t->state != G2_TIMER_STOPPED) { show_timers("stop the timer to edit it"); return; }
+            timer_editor_open(&editor, t->duration_s);
+            screen = SCREEN_EDIT;
+        } else { selected ^= 1u; show_timers(NULL); }
+    }
+}
+
+static void handle_input(const input_event_t *e) {
+    if (e->type == INPUT_TURN) printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
+    else if (e->type == INPUT_PRESS) printf("[INPUT] %s pressed\n", inputs_key_name(e->key));
+    else printf("[INPUT] %s released after %lu ms%s\n", inputs_key_name(e->key), (unsigned long)e->held_ms,
+                e->held_ms >= INPUT_LONG_PRESS_MS ? " (long)" : "");
+    // A finished timer: the first key press acknowledges it and does nothing else.
+    int f = finished_index();
+    if (e->type == INPUT_PRESS && f >= 0) {
+        g2_timer_acknowledge(&timers[f]);
+        swallow_release = e->key;
+        printf("[TIMER] T%d acknowledged\n", f + 1);
+        if (finished_index() < 0 && alert_owner) { player_stop(); alert_owner = false; }
+        return;
+    }
+    if (e->type == INPUT_RELEASE && swallow_release == (int)e->key) { swallow_release = -1; return; }
+    if (e->type == INPUT_PRESS) return;           // actions happen on release (short/long known)
+    bool hold = e->type == INPUT_RELEASE && e->held_ms >= INPUT_LONG_PRESS_MS;
+
+    if (e->type == INPUT_TURN && e->key == KEY_VOLUME_ENC) {
+        muted = false;
+        int v = (int)audio_out_get_volume() + e->steps * 2;
+        audio_out_volume((unsigned)(v < 0 ? 0 : v > 100 ? 100 : v));
+        settings.volume = (uint8_t)audio_out_get_volume();
+        show_volume();
+        return;
+    }
+    if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
+    if (e->key == KEY_VOLUME_ENC && !hold) {       // mute toggle until G2 has a sound setting
         static unsigned before;
         if (!muted) { before = audio_out_get_volume(); audio_out_volume(0); muted = true; }
         else { audio_out_volume(before ? before : 30u); muted = false; }
         show_volume();
         return;
     }
-    if (e->key == KEY_ALARM && hold) {            // skeleton: start/stop music 1 from the card
-        if (player_active()) player_stop();
-        else if (sd_ok) player_mp3("music/001.mp3");
+    if (e->key == KEY_MINUS && screen == SCREEN_TIMERS) { screen = SCREEN_HOME; return; }   // back to the clock
+    if (e->key == KEY_ALARM && hold) {             // until 0.3: start/stop music 1 from the card
+        if (player_active() && !player_alerting()) player_stop();
+        else if (sd_ok && !player_active()) player_mp3("music/001.mp3");
         return;
     }
     ui_overlay(inputs_key_name(e->key), hold ? "long press" : "short press", 800);
+}
+
+static void draw(uint64_t now) {
+    int f = finished_index();
+    if (f >= 0) {
+        unsigned more = 0;
+        for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) if ((int)i != f && timers[i].state == G2_TIMER_FINISHED) ++more;
+        ui_timer_finished((unsigned)f, timers[f].started_s, more, (now / 500u) % 2u == 0);
+        return;
+    }
+    if (ui_overlay_active(now) || screen == SCREEN_HOME) { ui_clock(&view); return; }
+    if (screen == SCREEN_EDIT) { ui_timer_editor(selected, &editor); return; }
+    if (now >= screen_until_ms) { screen = SCREEN_HOME; ui_clock(&view); return; }
+    ui_timers(view.timers, selected, timer_hint);
 }
 
 static bool settings_loaded;
@@ -129,7 +274,7 @@ static void banner(void) {
 static void help(void) {
     puts("Commands: help | status | time | rtc-set YYYY MM DD HH MM SS | ntp");
     puts("          wifi SSID PASSWORD | wifi-forget | save");
-    puts("          play N|path | stop | vol 0-100 | sd");
+    puts("          play N|path | stop | vol 0-100 | sd | timer 1|2 start|pause|reset|set SECONDS");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
 
@@ -183,6 +328,19 @@ static void handle(char *line) {
         settings_save(&settings);
     } else if (!strcmp(line, "save")) settings_save(&settings);
     else if (!strcmp(line, "sd")) sd_start();
+    else if (!strcmp(line, "timer") && arg) {
+        // timer N start|pause|reset|set SECONDS
+        unsigned n = (unsigned)atoi(arg); char *cmd = strchr(arg, ' ');
+        if (n < 1 || n > G2_TIMER_COUNT || !cmd) { puts("[TIMER] usage: timer 1|2 start|pause|reset|set SECONDS"); return; }
+        g2_timer_t *t = &timers[n - 1]; ++cmd;
+        uint64_t now = to_ms_since_boot(get_absolute_time());
+        bool ok = !strncmp(cmd, "start", 5) ? (t->state == G2_TIMER_PAUSED ? g2_timer_resume(t, now) : g2_timer_start(t, now)) :
+                  !strncmp(cmd, "pause", 5) ? g2_timer_pause(t, now) :
+                  !strncmp(cmd, "reset", 5) ? (g2_timer_reset(t), true) :
+                  !strncmp(cmd, "set ", 4) ? g2_timer_set_duration(t, (uint32_t)atoi(cmd + 4)) : false;
+        selected = n - 1; show_timers(NULL);
+        printf("[TIMER] T%u %s: %s, %lu s left\n", n, cmd, ok ? "OK" : "refused", (unsigned long)g2_timer_remaining_s(t, now));
+    }
     else if (!strcmp(line, "play") && arg) {
         char path[32];
         if (isdigit((unsigned char)arg[0])) snprintf(path, sizeof path, "music/%03d.mp3", atoi(arg));
@@ -249,6 +407,7 @@ int main(void) {
     leds_init();
     leds_brightness(settings.led_brightness);
     sd_start();
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) g2_timer_init(&timers[i], settings.timer_s[i]);
 
     settings_loaded = loaded;
 
@@ -267,18 +426,21 @@ int main(void) {
         input_event_t ev;
         while (inputs_poll(&ev)) handle_input(&ev);
         player_service();
+        timers_service(now);
         if (radio_ok) {
             ds1302_datetime_t local;
             if (network_time_service(now, true, true, &local)) network_time_applied(apply_network_time(&local));
         }
         if (now >= next_frame) {
-            next_frame = now + (ui_overlay_active(now) ? 100u : 250u);
+            next_frame = now + (ui_overlay_active(now) || screen != SCREEN_HOME || finished_index() >= 0 ? 100u : 250u);
             view.rtc_ok = rtc_read_local(&view.local, &view.rtc_osf);
             refresh_climate(now);
             update_network_text(now);
             view.network = network_text;
-            view.playing = player_active() ? player_source() : NULL;
-            ui_clock(&view);
+            view.playing = player_active() && !player_alerting() ? player_source() : NULL;
+            for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
+                view.timers[i] = (ui_timer_t){timers[i].state, g2_timer_remaining_s(&timers[i], now), timers[i].started_s, timers[i].duration_s};
+            draw(now);
         }
     }
 }
