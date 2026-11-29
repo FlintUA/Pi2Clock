@@ -14,6 +14,7 @@ Standalone bring-up program for the G2 prototype Pico 2 W: SSD1322 256×64 OLED 
 | Encoder TIMER | CLK GP13, DT GP12, SW GP19, COM GND |
 | Encoder VOLUME | CLK GP15, DT GP14, SW GP20, COM GND |
 | TTP223 keys | ALARM GP21, MODE GP22, MINUS GP26, SETTINGS/PLUS GP27, TIMER_MODE GP28; VCC 3.3 V, GND; active high |
+| WS2812 x4 | data GP2 -> 74AHCT125 1A, 1Y -> 330 Ohm -> LED1 DIN, 5 V |
 
 RES# should use the RC power-on reset. The program additionally pulses GP5 (documented fallback) and GP6 (used by an earlier draft) low for 10 ms at start-up and on `oled-init`, so a display wired to either still resets. Nothing else may be connected to GP5/GP6 while this test runs. The SSD1322 module must be configured for **4-wire SPI** (BS0/BS1 jumpers or resistors on the module); the display cannot be read back, so a module left in parallel mode simply stays dark.
 
@@ -58,7 +59,11 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | `oled-cmd HEX [HEX...]` | Send a raw SSD1322 command with parameters (diagnosis), then redraw |
 | `bme` | BME280/BMP280 (0x76/0x77, chip ID 0x60 = BME280, 0x58 = BMP280 without humidity): temperature, pressure, humidity; also on the status screen, refreshed every 5 s |
 | `mic [s]`, `mic-stop` | INMP441 level meter (data GP4, shared BCLK GP16 / LRCLK GP17, L/R to GND): RMS and peak dBFS every 0.5 s and an OLED bar; also works during `play` |
-| `keys [s]`, `keys-stop` | Encoders (TIMER CLK GP13 DT GP12 SW GP19, VOLUME CLK GP15 DT GP14 SW GP20; decoded in the GPIO interrupt with the G1 detent rule) and TTP223 keys: events, long presses (>= 900 ms), invalid encoder transitions, rejected bounces, live OLED screen; default 60 s. Base variant: GP21 ALARM, GP22 MODE, GP26 MINUS, GP27 SETTINGS/PLUS, GP28 TIMER_MODE (active high, pull-downs). With an MCP23017 at 0x20 (Full variant) the touch keys are read from GPA0-GPA4 (no internal pull-ups, interrupt on change, INTA open-drain on GP21 with pull-up, falling-edge interrupt plus 20 ms polling fallback); the summary counts INTA interrupts, GPIOA reads and I2C errors, and touch keys pressed while another is held (cross-talk) |
+| `keys [s]`, `keys-stop` | Encoders (TIMER CLK GP13 DT GP12 SW GP19, VOLUME CLK GP15 DT GP14 SW GP20; decoded in the GPIO interrupt with the G1 detent rule) and TTP223 keys: events, long presses (>= 900 ms), invalid encoder transitions, rejected bounces, live OLED screen; default 60 s. Base variant: GP21 ALARM, GP22 MODE, GP26 MINUS, GP27 SETTINGS/PLUS, GP28 TIMER_MODE (active high, pull-downs). With an MCP23017 at 0x20 (Full variant) the touch keys are read from GPA0-GPA4 (no internal pull-ups, interrupt on change, INTA open-drain on GP21 with pull-up, falling-edge interrupt plus 20 ms polling fallback); the summary counts INTA interrupts, GPIOA reads, GPIOA changes and I2C errors, and touch keys pressed while another is held (cross-talk) |
+| `keys-invert on\|off` | Touch keys report LOW as touched instead of HIGH (version 12); the prototype's TTP223 modules idle HIGH and go LOW on touch (measured by the user), opposite of the firmware's original assumption |
+| `led-test` | Each WS2812 red, green, blue in turn (printed), then all white, then a chase |
+| `led R G B`, `led-n 1-4 R G B`, `led-off` | Static colours, all four LEDs or one LED, off |
+| `led-bright 0-100`, `led-fx rainbow\|pulse\|off` | Software brightness cap (default 20 %); effects |
 
 ## Audio test
 
