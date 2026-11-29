@@ -275,6 +275,7 @@ static void help(void) {
     puts("Commands: help | status | time | rtc-set YYYY MM DD HH MM SS | ntp");
     puts("          wifi SSID PASSWORD | wifi-forget | save");
     puts("          play N|path | stop | vol 0-100 | sd | timer 1|2 start|pause|reset|set SECONDS");
+    puts("          (timer set works on a stopped timer; reset a paused one first)");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
 
@@ -339,7 +340,9 @@ static void handle(char *line) {
                   !strncmp(cmd, "reset", 5) ? (g2_timer_reset(t), true) :
                   !strncmp(cmd, "set ", 4) ? g2_timer_set_duration(t, (uint32_t)atoi(cmd + 4)) : false;
         selected = n - 1; show_timers(NULL);
-        printf("[TIMER] T%u %s: %s, %lu s left\n", n, cmd, ok ? "OK" : "refused", (unsigned long)g2_timer_remaining_s(t, now));
+        const char *why = ok || strncmp(cmd, "set ", 4) || t->state == G2_TIMER_STOPPED ? "" :
+                          " (set needs a stopped timer: timer N reset first)";
+        printf("[TIMER] T%u %s: %s%s, %lu s left\n", n, cmd, ok ? "OK" : "refused", why, (unsigned long)g2_timer_remaining_s(t, now));
     }
     else if (!strcmp(line, "play") && arg) {
         char path[32];

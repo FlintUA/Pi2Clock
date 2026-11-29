@@ -93,9 +93,13 @@ void ui_clock(const ui_clock_t *v) {
     else if (v->rtc_osf) snprintf(line, sizeof line, "Time not set");
     else snprintf(line, sizeof line, "%s", v->network ? v->network : "");
     fb_text_small(0, 51, line, timers_line[0] ? 15 : 7);
-    if (v->climate && v->hpa > 300.0f && !timers_line[0]) {
+    // Pressure stays at the bottom right whenever it fits beside the left text
+    // (0.2.0 hid it while a timer ran).
+    int left_w = text_width_small(line);
+    if (v->climate && v->hpa > 300.0f) {
         snprintf(line, sizeof line, "%.0f hPa", v->hpa);
-        fb_text_small(OLED_W - text_width_small(line), 51, line, 8);
+        int w = text_width_small(line);
+        if (left_w + text_width_small(" ") <= OLED_W - w) fb_text_small(OLED_W - w, 51, line, 8);
     }
     ssd1322_flush();
 }
