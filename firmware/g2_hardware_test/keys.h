@@ -10,3 +10,4 @@ void keys_stop(void);
 bool keys_active(void);
 void keys_service(void);             // call every main-loop pass
 void keys_draw(void);                // live OLED screen
+void keys_invert(bool on);           // touch keys report LOW as touched (TTP223 active-low mode)

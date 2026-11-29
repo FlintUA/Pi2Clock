@@ -15,7 +15,7 @@ typedef struct {
 
 static enc_t encs[] = {{.name = "TIMER", .clk = 13, .dt = 12}, {.name = "VOLUME", .clk = 15, .dt = 14}};
 static key_t keys[] = {
-    {.name = "TIMER-ENC", .pin = 19}, {.name = "VOLUME-ENC", .pin = 20},
+    {.name = "TIMER-ENC", .pin = 19, .mcp_bit = -1}, {.name = "VOLUME-ENC", .pin = 20, .mcp_bit = -1},   // direct GPIO, never MCP
     {.name = "ALARM", .pin = 21, .active_high = true, .mcp_bit = -1}, {.name = "MODE", .pin = 22, .active_high = true, .mcp_bit = -1},
     {.name = "MINUS", .pin = 26, .active_high = true, .mcp_bit = -1}, {.name = "SETTINGS", .pin = 27, .active_high = true, .mcp_bit = -1},
     {.name = "TIMER_MODE", .pin = 28, .active_high = true, .mcp_bit = -1},
@@ -34,7 +34,8 @@ static uint8_t enc_state(const enc_t *e) { return (uint8_t)(gpio_get(e->dt) << 1
 static bool mcp_present;
 static uint8_t mcp_gpioa;
 static volatile bool mcp_int_flag;
-static uint32_t mcp_interrupts, mcp_reads, mcp_errors;
+static uint32_t mcp_interrupts, mcp_reads, mcp_errors, mcp_changes;
+static bool mcp_inverted;   // TTP223 modules that idle HIGH (jumper A closed or such a batch)
 static uint64_t mcp_last_read_ms;
 
 static bool mcp_write(uint8_t reg, uint8_t v) {
@@ -59,7 +60,7 @@ static bool mcp_init(void) {
     return ok;
 }
 static bool key_raw(const key_t *k) {
-    if (k->mcp_bit >= 0) return (mcp_gpioa >> k->mcp_bit) & 1u;
+    if (k->mcp_bit >= 0) return ((mcp_gpioa >> k->mcp_bit) & 1u) != mcp_inverted;
     return gpio_get(k->pin) == k->active_high;
 }
 static void mcp_service(uint64_t now) {
@@ -68,7 +69,7 @@ static void mcp_service(uint64_t now) {
     if (!due) return;
     if (mcp_int_flag) { mcp_int_flag = false; ++mcp_interrupts; }
     uint8_t v;
-    if (mcp_read(0x12, &v)) { mcp_gpioa = v; ++mcp_reads; } else ++mcp_errors;
+    if (mcp_read(0x12, &v)) { if ((v ^ mcp_gpioa) & 0x1F) ++mcp_changes; mcp_gpioa = v; ++mcp_reads; } else ++mcp_errors;
     mcp_last_read_ms = now;
 }
 
@@ -113,7 +114,15 @@ void keys_init(void) {
 
 void keys_start(unsigned seconds) {
     uint64_t now = to_ms_since_boot(get_absolute_time());
-    if (mcp_present) { mcp_service(now + 1000u); mcp_interrupts = mcp_reads = mcp_errors = 0; }
+    if (mcp_present) {
+        mcp_service(now + 1000u);
+        mcp_interrupts = mcp_reads = mcp_errors = mcp_changes = 0;
+        printf("[KEYS] MCP23017 GPIOA=0x%02X (GPA0-4 = ALARM MODE MINUS SETTINGS TIMER_MODE), touch polarity %s\n",
+               mcp_gpioa, mcp_inverted ? "inverted (touch = LOW)" : "normal (touch = HIGH)");
+        if (!mcp_inverted && (mcp_gpioa & 0x1F) == 0x1F)
+            puts("[KEYS] all five touch inputs are HIGH without touching: the TTP223 modules are in active-low mode "
+                 "(jumper A closed or such a batch). Use 'keys-invert on' or open jumper A on each module.");
+    }
     for (unsigned i = 0; i < ENC_N; ++i) { encs[i].detents = encs[i].shown = 0; encs[i].edges = encs[i].invalid = 0; encs[i].prev = enc_state(&encs[i]); }
     for (unsigned i = 0; i < KEY_N; ++i) {
         keys[i].raw = keys[i].stable = key_raw(&keys[i]);
@@ -147,12 +156,14 @@ void keys_stop(void) {
     printf("[KEYS]   touch keys pressed while another was held: %lu%s\n", (unsigned long)overlaps,
            overlaps ? "  <- cross-talk between neighbouring sensors (spacing, ground between pads, sensitivity)" : "");
     if (mcp_present)
-        printf("[KEYS]   MCP23017: %lu INTA interrupts, %lu GPIOA reads, %lu I2C errors%s\n", (unsigned long)mcp_interrupts,
-               (unsigned long)mcp_reads, (unsigned long)mcp_errors,
-               mcp_interrupts ? "" : "  <- no interrupts seen: check INTA -> GP21 (polling fallback was used)");
+        printf("[KEYS]   MCP23017: %lu GPIOA changes, %lu INTA interrupts, %lu reads, %lu I2C errors%s\n",
+               (unsigned long)mcp_changes, (unsigned long)mcp_interrupts, (unsigned long)mcp_reads, (unsigned long)mcp_errors,
+               mcp_changes && !mcp_interrupts ? "  <- inputs changed but INTA never fired: check INTA (pin 20) -> GP21" :
+               !mcp_changes ? "  <- the touch inputs never changed" : "");
 }
 
 bool keys_active(void) { return active; }
+void keys_invert(bool on) { mcp_inverted = on; printf("[KEYS] touch polarity %s\n", on ? "inverted (touch = LOW)" : "normal (touch = HIGH)"); }
 
 void keys_service(void) {
     if (!active) return;

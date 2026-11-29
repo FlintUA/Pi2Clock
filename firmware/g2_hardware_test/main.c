@@ -27,7 +27,7 @@
 #define I2C_SDA 0
 #define I2C_SCL 1
 #define SD_CS 9
-#define TEST_VERSION "g2-hwtest 11"
+#define TEST_VERSION "g2-hwtest 12"
 
 // RES# should use the RC reset (doc/generations/g2/HARDWARE.md). The documented fallback is
 // GP5; an earlier draft used GP6. Pulse both: nothing else is wired to them on this prototype.
@@ -178,7 +178,7 @@ static void help(void) {
     puts("          oled-init | oled-status | oled-bars | oled-checker | oled-frame | oled-allon | oled-normal");
     puts("          oled-contrast 0-255 | oled-invert on|off | oled-flip on|off | oled-off | oled-on");
     puts("          tone [Hz] | play N|path | stop | vol 0-100 | i2s | spi-khz N");
-    puts("          bme | mic [seconds] | mic-stop | oled-cmd HEX [HEX...] | keys [seconds] | keys-stop");
+    puts("          bme | mic [seconds] | mic-stop | oled-cmd HEX [HEX...] | keys [seconds] | keys-stop | keys-invert on|off");
     puts("          wifi-scan | wifi-join SSID PASSWORD | wifi-load KB/s | wifi | wifi-off  (SSID without spaces)");
 }
 
@@ -231,6 +231,7 @@ static void handle(char *line) {
     else if (!strcmp(line, "bme")) bme_report();
     else if (!strcmp(line, "keys")) { mic_stop(); keys_start(arg ? (unsigned)atoi(arg) : 60u); }
     else if (!strcmp(line, "keys-stop")) keys_stop();
+    else if (!strcmp(line, "keys-invert") && arg) keys_invert(!strcmp(arg, "on"));
     else if (!strcmp(line, "mic")) { screen = SCREEN_STATUS; mic_start(arg ? (unsigned)atoi(arg) : 10u); }
     else if (!strcmp(line, "mic-stop")) mic_stop();
     else if (!strcmp(line, "wifi-join") && arg) {
