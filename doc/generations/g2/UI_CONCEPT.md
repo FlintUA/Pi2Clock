@@ -77,6 +77,34 @@ T1
 - Several timers finishing together are announced one after another.
 - The finished message names the timer number and its **initial** duration: «Первый таймер на 14 минут завершён» ("The first timer of 14 minutes has finished"); store `initial_duration` separately from `remaining_duration` ([VOICE.md](VOICE.md#three-timers)).
 
+## Alarms and birthdays
+
+**Decisions 2026-11-29**, implemented in G2 0.3. The schedule is the shared G1 engine (`firmware/common/app/alarm_engine`, `birthday`): five alarms with weekdays and SIGNAL / MUSIC (track N of `music/`) / RANDOM, 15 annual birthdays saved once per year.
+
+| Where | Control | Action |
+| --- | --- | --- |
+| Clock | ALARM short | Alarm list (five alarms and an *Alarm volume* row; four rows visible). With snoozes pending: cancel all snoozes (as G1) |
+| Clock | ALARM long | Music (placeholder until the player screen exists) |
+| Clock | MINUS long | Show the next alarm or snooze |
+| List | TIMER encoder rotate / press | Choose a row / open the editor (on the volume row: the volume screen) |
+| List | SETTINGS | Switch the selected alarm on/off (on the volume row: fade-in on/off) |
+| List | MINUS, ALARM, 10 s without input | Back to the clock |
+| Editor | TIMER encoder rotate / press | Change the field / next field; the last field saves |
+| Editor | MINUS / TIMER_MODE | Previous field (cancel from the first) / cancel without saving |
+| Editor | SETTINGS in the sound or track field | Listen / stop listening |
+| Volume screen | TIMER encoder rotate / press, SETTINGS | Alarm volume (the signal plays at that level) / save, fade-in on/off (the preview restarts with the fade-in) |
+| Ringing | ALARM / TIMER_MODE / volume encoder | Stop / snooze 3 minutes / volume of this ring; other keys do nothing |
+
+- Editor fields: ON/OFF → hour → minute → days (Daily, Mon-Fri, Sat-Sun, Custom; Custom continues with the seven single days, at least one must stay on) → sound → track (MUSIC only). Opening the editor proposes ON; nothing is applied until the last field is confirmed.
+- **Ringing:** OLED `ALARM N` with the time, all four LEDs flash white once per second. Without a reaction the alarm stops after **5 minutes** and leaves a **missed** mark (LED 4 steady yellow, bottom line of the clock "Missed alarm N HH:MM"); the next key press acknowledges it and does nothing else.
+- **Snooze:** 3 minutes (as G1), RAM only; LED 4 breathes yellow and the clock's date line shows `Zz 07:03`. A random track is kept for the repeat. Editing or disabling an alarm cancels its snooze and missed mark.
+- **Volume:** a separate alarm volume (default 50 %) with an optional **10 s fade-in** (from −30 dB, off by default; to be tuned by ear). Alarms ring at that volume even when the music is muted.
+- **Priority:** an alarm rings over every screen (an open editor keeps its draft) and while timers run — G1 deferred alarms during the countdown, which two timers could delay for long. Music stops. A timer finishing during the alarm is shown and signalled after it. A newly due alarm replaces one that is still ringing.
+- A MUSIC alarm whose file is missing, or RANDOM without tracks, rings with the signal; a track that ends starts again.
+- The clock's date line shows the next alarm (`A 07:00`, or `A Mo 07:00` when it is more than a day away).
+
+**Birthdays:** at the set minute, once per year: OLED `HAPPY BIRTHDAY`, `Birthday N  DD.MM.` and, with a birth year, `turns N`; LEDs a slow rainbow wave; the melody `birthday.mp3` from the card root or the built-in *Happy Birthday* tune (public-domain melody), played once when no alarm or timer signal is sounding. Any key acknowledges (one date per press); the notice ends by itself after 30 minutes. In 0.3 the dates are set over USB (`bday N DD.MM HH:MM [YYYY]`); a SETTINGS menu follows with the other settings.
+
 ## Touch keys
 
 The five TTP223 give one-touch access to important actions; they do not replace the encoder logic. Preliminary mapping (not approved):
@@ -191,7 +219,8 @@ For a user who is away from the clock or not looking at it, the clock can send a
 | Rotate = choose/change, press = enter/confirm | Main concept |
 | Five TTP223 instead of five mechanical buttons | Preferred |
 | Four WS2812 for silent notifications | Planned |
-| Three timers shown together, nearest large | Planned |
+| Three timers shown together, nearest large | **Superseded (2026-11-29): two timers** |
+| Alarm controls, 5-minute ring, 3-minute snooze, alarm volume with fade-in | **Approved 2026-11-29, G2 0.3** |
 | OLED SSD1322 3.12" 256×64 | Two modules ordered |
 | MAX98357A | Module available |
 | Final touch-key mapping | Open |

@@ -7,7 +7,11 @@
 #include "sd_fat32.h"
 #include "helix_mp3.h"
 
-static enum { SRC_NONE, SRC_TONE, SRC_MP3, SRC_ALERT } source;
+static enum { SRC_NONE, SRC_TONE, SRC_MP3, SRC_ALERT, SRC_PATTERN } source;
+static const player_note_t *notes;
+static unsigned note_count, note_index;
+static uint32_t note_pos, note_len;          // samples into / length of the current note
+static bool notes_loop;
 static uint32_t alert_pos, alert_period, alert_beeps;   // in samples
 static char name[32];
 static int16_t sine[256];
@@ -41,6 +45,36 @@ static bool fill_tone(uint32_t *block) {
     return true;
 }
 
+static void note_begin(void) {
+    note_pos = 0;
+    note_len = (uint32_t)notes[note_index].ms * 441u / 10u;
+    phase_step = (uint32_t)((uint64_t)notes[note_index].hz * 256u * 256u / 44100u);
+}
+
+// Note sequence (alarm signal, birthday melody): 5 ms attack, 30 ms release, silence for hz 0.
+static bool fill_pattern(uint32_t *block) {
+    if (note_index >= note_count) return false;
+    int32_t g = audio_out_gain_q15();
+    for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
+        int16_t s = 0;
+        if (note_index < note_count) {
+            if (notes[note_index].hz) {
+                uint32_t attack = 220u, release = 1323u, left = note_len - note_pos;
+                int32_t env = note_pos < attack ? (int32_t)(note_pos * 1000u / attack) :
+                              left < release ? (int32_t)(left * 1000u / release) : 1000;
+                s = (int16_t)((int32_t)sine[(phase >> 8) & 255u] * env / 1000);
+                phase += phase_step;
+            }
+            if (++note_pos >= note_len) {
+                if (++note_index >= note_count && notes_loop) note_index = 0;
+                if (note_index < note_count) note_begin();
+            }
+        }
+        audio_set(block, i, s, s, g);
+    }
+    return true;
+}
+
 static bool fill_mp3(uint32_t *block) {
     uint64_t t0 = time_us_64();
     size_t n = helix_mp3_read_pcm_frames_s16(&decoder, pcm, AUDIO_BLOCK_FRAMES);
@@ -57,7 +91,7 @@ static bool fill_mp3(uint32_t *block) {
 static void prefill(void) {
     uint32_t *b;
     while ((b = audio_out_acquire()) != NULL) {
-        bool ok = source == SRC_MP3 ? fill_mp3(b) : fill_tone(b);
+        bool ok = source == SRC_MP3 ? fill_mp3(b) : source == SRC_PATTERN ? fill_pattern(b) : fill_tone(b);
         if (!ok) break;
         audio_out_commit();
     }
@@ -93,6 +127,20 @@ bool player_alert(unsigned beeps) {
     return true;
 }
 bool player_alerting(void) { return source == SRC_ALERT; }
+
+bool player_pattern(const player_note_t *seq, unsigned count, bool loop, const char *label) {
+    player_stop();
+    if (!seq || !count) return false;
+    for (unsigned i = 0; i < 256; ++i) sine[i] = (int16_t)(sinf(6.2831853f * (float)i / 256.0f) * 24000.0f);
+    notes = seq; note_count = count; note_index = 0; notes_loop = loop; phase = 0;
+    note_begin();
+    source = SRC_PATTERN;
+    snprintf(name, sizeof name, "%s", label ? label : "pattern");
+    prefill();
+    audio_out_start(44100u);
+    return true;
+}
+bool player_pattern_playing(void) { return source == SRC_PATTERN; }
 
 bool player_mp3(const char *path) {
     player_stop();
@@ -133,10 +181,10 @@ void player_service(void) {
     if (source == SRC_NONE) return;
     uint32_t *b = audio_out_acquire();
     if (!b) return;
-    bool ok = source == SRC_MP3 ? fill_mp3(b) : fill_tone(b);
+    bool ok = source == SRC_MP3 ? fill_mp3(b) : source == SRC_PATTERN ? fill_pattern(b) : fill_tone(b);
     if (ok) { audio_out_commit(); return; }
     // End of file: let the queue drain, then stop.
-    if (!audio_out_queued()) { printf("[MP3] end of %s\n", name); player_stop(); }
+    if (!audio_out_queued()) { printf("[I2S] end of %s\n", name); player_stop(); }
 }
 
 bool player_active(void) { return source != SRC_NONE; }

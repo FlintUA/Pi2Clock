@@ -29,3 +29,5 @@ uint32_t sd_fat32_tell(void);
 // Idle-only full directory scan; no decoder/file cursor may be active.
 // Numeric IDs 001..255 in /08, excludes empty/deleted/non-MP3/directory entries.
 bool sd_fat32_music_catalog(uint8_t tracks[32]);
+// The same for another folder (G2 keeps music in "music").
+bool sd_fat32_music_catalog_in(const char *folder, uint8_t tracks[32]);

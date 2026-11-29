@@ -8,6 +8,10 @@ bool player_mp3(const char *path);                     // 8.3 path, for example 
 // Timer/alarm signal: groups of `beeps` short 880 Hz tones, then a pause, repeated until stopped.
 bool player_alert(unsigned beeps);
 bool player_alerting(void);
+// Note sequence at 44.1 kHz (hz 0 = rest); the table must stay valid while it plays.
+typedef struct { uint16_t hz, ms; } player_note_t;
+bool player_pattern(const player_note_t *notes, unsigned count, bool loop, const char *label);
+bool player_pattern_playing(void);
 void player_stop(void);
 void player_service(void);                             // call often from the main loop
 bool player_active(void);

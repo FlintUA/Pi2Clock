@@ -1,6 +1,7 @@
-// Pi2Clock G2 firmware, skeleton (version 0.1). Clock on the OLED from the DS3231, NTP over
-// Wi-Fi (shared network_time module), keys and encoders, MP3 from the card through I2S,
-// WS2812, settings in Flash, USB serial commands. See doc/generations/g2/FIRMWARE_PLAN.md.
+// Pi2Clock G2 firmware. Clock on the OLED from the DS3231, NTP over Wi-Fi (shared network_time
+// module), keys and encoders, MP3 from the card through I2S, WS2812, settings in Flash, two
+// timers (0.2), alarms and birthdays (0.3), USB serial commands.
+// See doc/generations/g2/FIRMWARE_PLAN.md and UI_CONCEPT.md.
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +30,9 @@
 #include "ui.h"
 #include "timers.h"
 #include "timer_controls.h"
+#include "alarms.h"
+#include "birthday.h"
+#include "music_catalog.h"
 
 static g2_settings_t settings;
 static bool radio_ok, sd_ok;
@@ -83,8 +87,56 @@ static void refresh_climate(uint64_t now) {
     view.humidity_valid = view.climate && bme280_has_humidity();
 }
 
+// The music volume is settings.volume; muting does not change it. Alarms have their own volume
+// (settings.alarm_volume, optional 10 s fade-in) and ring even while muted. apply_volume()
+// derives the output gain from the current owner every loop.
 static bool muted;
-static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)audio_out_get_volume(), 1500); }
+static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME } screen = SCREEN_HOME;
+static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)settings.volume, 1500); }
+
+// ---- Alarms and birthdays (0.3, scheme approved 2026-11-29), state --------------------------
+static g2_alarms_t alarms;
+static g2_alarm_editor_t alarm_editor;
+static unsigned alarm_selected;                 // 0..4 alarms, 5 = alarm volume row
+static const char *alarm_hint;
+static bool alarm_preview;                      // the editor or the volume screen plays the sound
+static uint64_t preview_started_ms;
+static unsigned volume_draft;
+static bool ramp_draft;
+static int ring_volume = -1;                    // changed with the volume encoder (this ring only)
+static uint8_t ring_choice[CLOCK_ALARM_COUNT];  // track of the occurrence (0 = signal), kept through snooze
+static uint8_t random_previous[CLOCK_ALARM_COUNT];
+static uint8_t music_tracks[MUSIC_CATALOG_BYTES];
+static unsigned music_max;                      // highest track number in music/
+static uint16_t birthday_mask;                  // birthday notices not yet acknowledged
+static uint64_t birthday_since_ms;
+static bool birthday_melody_pending, birthday_melody_playing;
+static void leds_update(uint64_t now, int finished);
+
+static const player_note_t alarm_signal[] = {{784, 120}, {0, 60}, {1047, 120}, {0, 60}, {1319, 220}, {0, 600}};
+// "Happy Birthday to You": the melody of "Good Morning to All" (1893, public domain), 3/4.
+enum { N_G4 = 392, N_A4 = 440, N_B4 = 494, N_C5 = 523, N_D5 = 587, N_E5 = 659, N_F5 = 698, N_G5 = 784 };
+static const player_note_t birthday_melody[] = {
+    {N_G4, 300}, {N_G4, 100}, {N_A4, 400}, {N_G4, 400}, {N_C5, 400}, {N_B4, 800}, {0, 150},
+    {N_G4, 300}, {N_G4, 100}, {N_A4, 400}, {N_G4, 400}, {N_D5, 400}, {N_C5, 800}, {0, 150},
+    {N_G4, 300}, {N_G4, 100}, {N_G5, 400}, {N_E5, 400}, {N_C5, 400}, {N_B4, 400}, {N_A4, 800}, {0, 150},
+    {N_F5, 300}, {N_F5, 100}, {N_E5, 400}, {N_C5, 400}, {N_D5, 400}, {N_C5, 1200}};
+#define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
+
+static bool audio_reserved(void) { return alarms.ringing >= 0 || birthday_melody_playing || alarm_preview; }
+
+static void apply_volume(uint64_t now) {
+    unsigned v;
+    if (alarms.ringing >= 0)
+        v = ring_volume >= 0 ? (unsigned)ring_volume :
+            g2_alarm_ramp_volume(settings.alarm_volume, settings.alarm_ramp, now - alarms.ring_started_ms);
+    else if (alarm_preview) {
+        bool vol_screen = screen == SCREEN_ALARM_VOLUME;
+        v = g2_alarm_ramp_volume(vol_screen ? volume_draft : settings.alarm_volume, vol_screen ? ramp_draft : settings.alarm_ramp,
+                                 now - preview_started_ms);
+    } else v = muted ? 0u : settings.volume;
+    if (v != audio_out_get_volume()) audio_out_volume(v);
+}
 
 // ---- Two timers (decision 2026-11-29) ----------------------------------------------------
 // Screens: the clock (home), the timer view (after any timer action, back home after 10 s),
@@ -92,7 +144,6 @@ static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)audio_out_ge
 // is shown, the first key press only acknowledges it (its release is swallowed too).
 static g2_timer_t timers[G2_TIMER_COUNT];
 static unsigned selected;                       // T1 = 0, T2 = 1
-static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT } screen = SCREEN_HOME;
 static uint64_t screen_until_ms;                // timer view returns home after inactivity
 static timer_editor_t editor;
 static timer_acceleration_t accel;
@@ -125,7 +176,7 @@ static void save_timer_durations(void) {
 
 static void alert_update(uint64_t now) {
     int f = finished_index();
-    if (f >= 0 && !alert_owner) {
+    if (f >= 0 && !alert_owner && !audio_reserved()) {
         // A finishing timer stops music (it does not resume, as decided for G1 timers).
         player_alert((unsigned)f + 1u);          // T1: groups of one beep, T2: groups of two
         alert_owner = true; alert_started_ms = now;
@@ -133,20 +184,39 @@ static void alert_update(uint64_t now) {
         if (player_alerting()) player_stop();
         if (f < 0) alert_owner = false;
     }
-    // LEDs: finished = orange groups of N pulses (UI_CONCEPT signal dictionary); running = dim own LED.
+    leds_update(now, f);
+}
+
+// LEDs (UI_CONCEPT signal dictionary), highest priority first: alarm ringing (all white, once
+// per second), finished timer (orange groups of N), birthday (rainbow wave); otherwise LEDs 1-2
+// show running/paused timers and LED 4 a snoozed (breathing) or missed (steady) alarm in yellow.
+static void leds_update(uint64_t now, int f) {
     static uint64_t next_led;
     if (now < next_led) return;
     next_led = now + 50u;
     leds_fill(0, 0, 0);
-    if (f >= 0) {
+    if (alarms.ringing >= 0) {
+        if ((now - alarms.ring_started_ms) % 1000u < 300u) leds_fill(255, 255, 255);
+    } else if (f >= 0) {
         unsigned slot = 300u, n = (unsigned)f + 1u, period = n * slot + 1000u;
         unsigned p = (unsigned)((now - timers[f].finished_ms) % period);
         if (p < n * slot && p % slot < 150u) leds_fill(255, 110, 0);
+    } else if (birthday_mask) {
+        for (unsigned i = 0; i < LED_COUNT; ++i) {
+            unsigned h = (unsigned)(now / 12u + i * 64u) % 768u, k = h % 256u;   // slow colour wheel
+            if (h < 256u) leds_set(i, (uint8_t)(255u - k), (uint8_t)k, 0);
+            else if (h < 512u) leds_set(i, 0, (uint8_t)(255u - k), (uint8_t)k);
+            else leds_set(i, (uint8_t)k, 0, (uint8_t)(255u - k));
+        }
     } else {
         for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) {
             if (timers[i].state == G2_TIMER_RUNNING) leds_set(i, 0, 40, 60);
             else if (timers[i].state == G2_TIMER_PAUSED) leds_set(i, 60, 40, 0);
         }
+        if (g2_alarms_next_snooze(&alarms) >= 0) {
+            unsigned p = (unsigned)(now % 3000u), b = p < 1500u ? p : 3000u - p;   // breathing, 3 s
+            leds_set(3, (uint8_t)(20u + 180u * b / 1500u), (uint8_t)(14u + 126u * b / 1500u), 0);
+        } else if (alarms.missed_mask) leds_set(3, 200, 140, 0);
     }
     leds_show();
 }
@@ -202,11 +272,269 @@ static void handle_timer_input(const input_event_t *e, bool hold) {
     }
 }
 
+// ---- Alarms and birthdays: sound, service, input ---------------------------------------------
+static void scan_music(void) {
+    memset(music_tracks, 0, sizeof music_tracks);
+    music_max = 0;
+    if (sd_ok && sd_fat32_music_catalog_in("music", music_tracks))
+        for (unsigned n = 1; n <= 255u; ++n) if (music_tracks[n / 8u] & (1u << (n % 8u))) music_max = n;
+    printf("[ALARM] music/: %u tracks, highest %u\n", music_catalog_count(music_tracks), music_max);
+}
+static bool track_present(unsigned n) { return n && n <= 255u && (music_tracks[n / 8u] & (1u << (n % 8u))); }
+static uint32_t random32(void) { return (uint32_t)time_us_64() * 2654435761u; }
+
+// The track (0 = signal) or the signal; a missing file falls back to the signal.
+static void play_alarm_sound(unsigned track) {
+    char path[24];
+    if (track && sd_ok) {
+        snprintf(path, sizeof path, "music/%03u.mp3", track);
+        if (player_mp3(path)) return;
+    }
+    player_pattern(alarm_signal, COUNT_OF(alarm_signal), true, "alarm signal");
+}
+
+static void ring_begin(uint64_t now) {
+    unsigned i = (unsigned)alarms.ringing;
+    const alarm_entry_t *a = &settings.alarms[i];
+    if (!alarms.ring_from_snooze) {
+        if (a->sound == ALARM_SOUND_MUSIC) ring_choice[i] = track_present(a->track) ? a->track : 0;
+        else if (a->sound == ALARM_SOUND_RANDOM) {
+            ring_choice[i] = music_catalog_pick(music_tracks, random32(), random_previous[i]);
+            if (ring_choice[i]) random_previous[i] = ring_choice[i];
+        } else ring_choice[i] = 0;
+    }
+    if (birthday_melody_playing) { birthday_melody_playing = false; birthday_melody_pending = true; }   // again later
+    alarm_preview = false; alert_owner = false; ring_volume = -1;
+    player_stop();
+    apply_volume(now);
+    play_alarm_sound(ring_choice[i]);
+    printf("[ALARM] %u ringing %02u:%02u%s (%s), volume %u %%%s\n", i + 1, alarms.ring_hour, alarms.ring_minute,
+           alarms.ring_from_snooze ? " after snooze" : "", alarm_sound_name(a->sound), settings.alarm_volume,
+           settings.alarm_ramp ? " with fade-in" : "");
+}
+
+static const ds1302_datetime_t *trusted_local(void) { return view.rtc_ok && !view.rtc_osf ? &view.local : NULL; }
+
+static void alarms_service(uint64_t now) {
+    g2_alarm_event_t ev = g2_alarms_service(&alarms, settings.alarms, trusted_local(), now);
+    if (ev == G2_ALARM_RING) ring_begin(now);
+    else if (ev == G2_ALARM_MISSED) {
+        player_stop();
+        printf("[ALARM] %d not stopped within 5 min: missed\n", g2_alarms_first_missed(&alarms) + 1);
+    }
+    if (alarms.ringing >= 0 && !player_active()) play_alarm_sound(ring_choice[alarms.ringing]);   // the track ended
+    if (alarm_preview && !player_active()) alarm_preview = false;
+
+    const ds1302_datetime_t *local = trusted_local();
+    static unsigned checked_minute = 0xFFFFu;      // birthdays: checked once per clock minute
+    if (local && checked_minute != local->hour * 60u + local->minute) {
+        checked_minute = local->hour * 60u + local->minute;
+        uint16_t m = birthday_claim(settings.birthdays, local);   // once per year (last_year is saved)
+        if (m) {
+            birthday_mask |= m; birthday_since_ms = now; birthday_melody_pending = true;
+            for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) if (m & (1u << i)) printf("[BIRTHDAY] %u today\n", i + 1);
+            settings_save(&settings);
+        }
+    }
+    if (birthday_mask && birthday_wait_expired(birthday_since_ms, now)) {
+        puts("[BIRTHDAY] notice ended after 30 min");
+        birthday_mask = 0; birthday_melody_pending = false;
+        if (birthday_melody_playing) { player_stop(); birthday_melody_playing = false; }
+    }
+    if (birthday_melody_pending && !audio_reserved() && finished_index() < 0) {
+        birthday_melody_pending = false;
+        player_stop();
+        apply_volume(now);
+        birthday_melody_playing = (sd_ok && player_mp3("birthday.mp3")) ||
+                                  player_pattern(birthday_melody, COUNT_OF(birthday_melody), false, "birthday melody");
+    }
+    if (birthday_melody_playing && !player_active()) birthday_melody_playing = false;
+}
+
+static void preview_stop(void) {
+    if (!alarm_preview) return;
+    alarm_preview = false;
+    player_stop();
+}
+
+static void preview_start(const alarm_entry_t *a) {
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    player_stop();
+    alarm_preview = true; preview_started_ms = now;
+    apply_volume(now);
+    unsigned track = 0;
+    if (a && a->sound == ALARM_SOUND_MUSIC) track = a->track;
+    else if (a && a->sound == ALARM_SOUND_RANDOM) track = music_catalog_pick(music_tracks, random32(), 0);
+    play_alarm_sound(track);
+}
+
+static void open_alarms(const char *hint) {
+    screen = SCREEN_ALARMS;
+    alarm_hint = hint;
+    screen_until_ms = to_ms_since_boot(get_absolute_time()) + TIMER_VIEW_MS;
+}
+
+static void ringing_input(const input_event_t *e) {
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    if (e->type == INPUT_TURN) {
+        if (e->key == KEY_VOLUME_ENC) {
+            int v = (ring_volume >= 0 ? ring_volume : (int)audio_out_get_volume()) + e->steps * 2;
+            ring_volume = v < 0 ? 0 : v > 100 ? 100 : v;
+        }
+        return;
+    }
+    if (e->type != INPUT_PRESS) return;
+    unsigned i = (unsigned)alarms.ringing;
+    if (e->key == KEY_ALARM) {
+        g2_alarms_stop(&alarms);
+        player_stop();
+        swallow_release = e->key;
+        printf("[ALARM] %u stopped\n", i + 1);
+    } else if (e->key == KEY_TIMER_MODE) {
+        g2_alarms_snooze(&alarms, now, trusted_local());
+        player_stop();
+        swallow_release = e->key;
+        printf("[ALARM] %u snoozed until %02u:%02u\n", i + 1, alarms.snooze[i].hour, alarms.snooze[i].minute);
+    }
+}
+
+static void save_alarm(unsigned i, const alarm_entry_t *a) {
+    settings.alarms[i] = *a;
+    g2_alarms_forget(&alarms, i);      // editing or disabling cancels its snooze and missed mark
+    settings_save(&settings);
+    char days[8];
+    printf("[ALARM] %u %s %02u:%02u %s %s %u\n", i + 1, a->enabled ? "ON" : "off", a->hour, a->minute,
+           g2_alarm_days_text(a->weekdays, days), alarm_sound_name(a->sound), a->track);
+}
+
+// Alarm list, editor and volume screen. Returns false for keys the caller handles.
+static bool alarm_screen_input(const input_event_t *e) {
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    int steps = e->type == INPUT_TURN && e->key == KEY_TIMER_ENC ? e->steps : 0;
+    bool rel = e->type == INPUT_RELEASE;
+    screen_until_ms = now + TIMER_VIEW_MS;
+    if (screen == SCREEN_ALARMS) {
+        if (steps) {
+            int n = (int)alarm_selected + steps, rows = (int)CLOCK_ALARM_COUNT + 1;
+            alarm_selected = (unsigned)(((n % rows) + rows) % rows);
+            alarm_hint = NULL;
+            return true;
+        }
+        if (!rel) return e->type == INPUT_TURN;
+        if (e->key == KEY_TIMER_ENC) {
+            if (alarm_selected < CLOCK_ALARM_COUNT) {
+                g2_alarm_editor_open(&alarm_editor, alarm_selected, &settings.alarms[alarm_selected]);
+                alarm_hint = NULL;
+                screen = SCREEN_ALARM_EDIT;
+            } else {
+                volume_draft = settings.alarm_volume; ramp_draft = settings.alarm_ramp;
+                screen = SCREEN_ALARM_VOLUME;
+                preview_start(NULL);
+            }
+        } else if (e->key == KEY_SETTINGS) {
+            if (alarm_selected < CLOCK_ALARM_COUNT) {
+                alarm_entry_t a = settings.alarms[alarm_selected];
+                a.enabled = !a.enabled;
+                save_alarm(alarm_selected, &a);
+                alarm_hint = a.enabled ? "switched on" : "switched off";
+            } else {
+                settings.alarm_ramp = !settings.alarm_ramp;
+                settings_save(&settings);
+                alarm_hint = settings.alarm_ramp ? "fade-in on" : "fade-in off";
+            }
+        } else if (e->key == KEY_MINUS || e->key == KEY_ALARM) screen = SCREEN_HOME;
+        else return e->key == KEY_TIMER_MODE ? false : true;
+        return true;
+    }
+    if (screen == SCREEN_ALARM_EDIT) {
+        g2_alarm_editor_t *ed = &alarm_editor;
+        if (steps) {
+            for (int n = 0; n < (steps < 0 ? -steps : steps); ++n) g2_alarm_editor_rotate(ed, steps, music_max);
+            alarm_hint = NULL;
+            if (alarm_preview) preview_start(&ed->draft);   // hear the new choice
+            return true;
+        }
+        if (!rel) return true;
+        bool sound_field = ed->field == G2_AE_SOUND || ed->field == G2_AE_TRACK;
+        if (e->key == KEY_TIMER_ENC) {
+            preview_stop();
+            g2_alarm_editor_result_t r = g2_alarm_editor_next(ed);
+            alarm_hint = NULL;
+            if (r == G2_AE_SAVE) { save_alarm(ed->slot, &ed->draft); open_alarms("saved"); }
+            else if (r == G2_AE_REFUSED) alarm_hint = "choose at least one day";
+        } else if (e->key == KEY_SETTINGS && sound_field) {
+            if (alarm_preview) preview_stop(); else preview_start(&ed->draft);
+        } else if (e->key == KEY_MINUS) {
+            preview_stop();
+            alarm_hint = NULL;
+            if (g2_alarm_editor_back(ed) == G2_AE_CANCEL) open_alarms("cancelled");
+        } else if (e->key == KEY_TIMER_MODE) { preview_stop(); open_alarms("cancelled"); }
+        return true;
+    }
+    // SCREEN_ALARM_VOLUME: the signal plays at the edited volume (with the fade-in when on)
+    if (steps) {
+        int v = (int)volume_draft + steps * 2;
+        volume_draft = (unsigned)(v < 0 ? 0 : v > 100 ? 100 : v);
+        return true;
+    }
+    if (!rel) return true;
+    if (e->key == KEY_SETTINGS) { ramp_draft = !ramp_draft; preview_start(NULL); }
+    else if (e->key == KEY_TIMER_ENC) {
+        preview_stop();
+        settings.alarm_volume = (uint8_t)volume_draft; settings.alarm_ramp = ramp_draft;
+        settings_save(&settings);
+        printf("[ALARM] volume %u %%, fade-in %s\n", volume_draft, ramp_draft ? "on" : "off");
+        open_alarms("saved");
+    } else if (e->key == KEY_MINUS || e->key == KEY_TIMER_MODE) { preview_stop(); open_alarms("cancelled"); }
+    return true;
+}
+
+static void show_next_alarm(void) {
+    char top[32], bottom[40];
+    ds1302_datetime_t next;
+    static const char *const wd[] = {"", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+    int z = g2_alarms_next_snooze(&alarms);
+    const ds1302_datetime_t *local = trusted_local();
+    int n = local ? alarm_next_occurrence(settings.alarms, local, &next) : -1;
+    snprintf(top, sizeof top, "Next alarm");
+    if (z >= 0) snprintf(bottom, sizeof bottom, "Snoozed %d: %02u:%02u", z + 1, alarms.snooze[z].hour, alarms.snooze[z].minute);
+    else if (n >= 0) snprintf(bottom, sizeof bottom, "%s %02u.%02u. %02u:%02u  (alarm %d)", wd[next.weekday % 8u], next.day, next.month,
+                              next.hour, next.minute, n + 1);
+    else snprintf(bottom, sizeof bottom, local ? "None enabled" : "Clock time not set");
+    ui_overlay(top, bottom, 3000);
+    printf("[ALARM] next: %s\n", bottom);
+}
+
+// Clock screen texts: next alarm or snooze in the date line, missed alarm in the bottom line.
+static void update_alarm_view(void) {
+    static char alarm_text[16], notice[48];
+    static const char *const wd[] = {"", "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
+    int z = g2_alarms_next_snooze(&alarms);
+    view.alarm_snoozed = z >= 0;
+    alarm_text[0] = 0;
+    ds1302_datetime_t next;
+    uint64_t a, b;
+    const ds1302_datetime_t *local = trusted_local();
+    if (z >= 0) snprintf(alarm_text, sizeof alarm_text, "Zz %02u:%02u", alarms.snooze[z].hour, alarms.snooze[z].minute);
+    else if (local && alarm_next_occurrence(settings.alarms, local, &next) >= 0) {
+        bool soon = clock_datetime_to_utc(local, &a) && clock_datetime_to_utc(&next, &b) && b - a < 86400u;
+        if (soon) snprintf(alarm_text, sizeof alarm_text, "A %02u:%02u", next.hour, next.minute);
+        else snprintf(alarm_text, sizeof alarm_text, "A %s %02u:%02u", wd[next.weekday % 8u], next.hour, next.minute);
+    }
+    view.alarm_text = alarm_text;
+    int m = g2_alarms_first_missed(&alarms);
+    if (m >= 0) snprintf(notice, sizeof notice, "Missed alarm %d %02u:%02u - touch a key", m + 1,
+                         alarms.missed_hour[m], alarms.missed_minute[m]);
+    view.notice = m >= 0 ? notice : NULL;
+}
+
 static void handle_input(const input_event_t *e) {
     if (e->type == INPUT_TURN) printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
     else if (e->type == INPUT_PRESS) printf("[INPUT] %s pressed\n", inputs_key_name(e->key));
     else printf("[INPUT] %s released after %lu ms%s\n", inputs_key_name(e->key), (unsigned long)e->held_ms,
                 e->held_ms >= INPUT_LONG_PRESS_MS ? " (long)" : "");
+    // A ringing alarm takes every key: ALARM stops, TIMER_MODE snoozes, the volume encoder works.
+    if (alarms.ringing >= 0) { ringing_input(e); return; }
     // A finished timer: the first key press acknowledges it and does nothing else.
     int f = finished_index();
     if (e->type == INPUT_PRESS && f >= 0) {
@@ -216,29 +544,53 @@ static void handle_input(const input_event_t *e) {
         if (finished_index() < 0 && alert_owner) { player_stop(); alert_owner = false; }
         return;
     }
+    // A birthday notice, then a missed alarm: the same, one press per notice.
+    if (e->type == INPUT_PRESS && birthday_mask) {
+        unsigned i = 0;
+        while (!(birthday_mask & (1u << i))) ++i;
+        birthday_mask &= (uint16_t)~(1u << i);
+        swallow_release = e->key;
+        printf("[BIRTHDAY] %u acknowledged\n", i + 1);
+        if (!birthday_mask) {
+            birthday_melody_pending = false;
+            if (birthday_melody_playing) { player_stop(); birthday_melody_playing = false; }
+        }
+        return;
+    }
+    if (e->type == INPUT_PRESS && alarms.missed_mask) {
+        g2_alarms_acknowledge_missed(&alarms);
+        swallow_release = e->key;
+        puts("[ALARM] missed alarm acknowledged");
+        return;
+    }
     if (e->type == INPUT_RELEASE && swallow_release == (int)e->key) { swallow_release = -1; return; }
     if (e->type == INPUT_PRESS) return;           // actions happen on release (short/long known)
     bool hold = e->type == INPUT_RELEASE && e->held_ms >= INPUT_LONG_PRESS_MS;
 
     if (e->type == INPUT_TURN && e->key == KEY_VOLUME_ENC) {
         muted = false;
-        int v = (int)audio_out_get_volume() + e->steps * 2;
-        audio_out_volume((unsigned)(v < 0 ? 0 : v > 100 ? 100 : v));
-        settings.volume = (uint8_t)audio_out_get_volume();
+        int v = (int)settings.volume + e->steps * 2;
+        settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
         show_volume();
         return;
     }
+    if (screen >= SCREEN_ALARMS && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
-    if (e->key == KEY_VOLUME_ENC && !hold) {       // mute toggle until G2 has a sound setting
-        static unsigned before;
-        if (!muted) { before = audio_out_get_volume(); audio_out_volume(0); muted = true; }
-        else { audio_out_volume(before ? before : 30u); muted = false; }
+    if (e->key == KEY_VOLUME_ENC && !hold) {       // mute toggle (music, timers; alarms still ring)
+        muted = !muted;
         show_volume();
         return;
     }
     if (e->key == KEY_MINUS && screen == SCREEN_TIMERS) { screen = SCREEN_HOME; return; }   // back to the clock
-    if (e->key == KEY_ALARM && hold) {             // until 0.3: start/stop music 1 from the card
-        if (player_active() && !player_alerting()) player_stop();
+    if (e->key == KEY_MINUS && hold) { show_next_alarm(); return; }
+    if (e->key == KEY_ALARM && !hold) {            // alarm list; with snoozes pending: cancel them (as G1)
+        unsigned n = g2_alarms_cancel_snoozes(&alarms);
+        if (n) { ui_overlay("Snooze cancelled", n > 1 ? "all alarms" : "", 1500); printf("[ALARM] %u snooze(s) cancelled\n", n); }
+        else open_alarms(NULL);
+        return;
+    }
+    if (e->key == KEY_ALARM && hold) {             // until the player screen exists: start/stop music 1
+        if (player_active() && !player_alerting() && !audio_reserved()) player_stop();
         else if (sd_ok && !player_active()) player_mp3("music/001.mp3");
         return;
     }
@@ -246,6 +598,11 @@ static void handle_input(const input_event_t *e) {
 }
 
 static void draw(uint64_t now) {
+    if (alarms.ringing >= 0) {
+        ui_alarm_ringing((unsigned)alarms.ringing, alarms.ring_hour, alarms.ring_minute, audio_out_get_volume(),
+                         (now - alarms.ring_started_ms) % 1000u < 300u);
+        return;
+    }
     int f = finished_index();
     if (f >= 0) {
         unsigned more = 0;
@@ -253,9 +610,21 @@ static void draw(uint64_t now) {
         ui_timer_finished((unsigned)f, timers[f].started_s, more, (now / 500u) % 2u == 0);
         return;
     }
+    if (birthday_mask) {
+        unsigned i = 0, more = 0;
+        while (!(birthday_mask & (1u << i))) ++i;
+        for (unsigned k = i + 1; k < CLOCK_BIRTHDAY_COUNT; ++k) if (birthday_mask & (1u << k)) ++more;
+        const birthday_t *b = &settings.birthdays[i];
+        unsigned age = b->birth_year && view.local.year > b->birth_year ? view.local.year - b->birth_year : 0;
+        ui_birthday(i, b, age, more);
+        return;
+    }
     if (ui_overlay_active(now) || screen == SCREEN_HOME) { ui_clock(&view); return; }
     if (screen == SCREEN_EDIT) { ui_timer_editor(selected, &editor); return; }
+    if (screen == SCREEN_ALARM_EDIT) { ui_alarm_editor(&alarm_editor, alarm_preview, alarm_hint); return; }
+    if (screen == SCREEN_ALARM_VOLUME) { ui_alarm_volume(volume_draft, ramp_draft); return; }
     if (now >= screen_until_ms) { screen = SCREEN_HOME; ui_clock(&view); return; }
+    if (screen == SCREEN_ALARMS) { ui_alarm_list(settings.alarms, alarm_selected, settings.alarm_volume, settings.alarm_ramp, alarm_hint); return; }
     ui_timers(view.timers, selected, timer_hint);
 }
 
@@ -276,6 +645,9 @@ static void help(void) {
     puts("          wifi SSID PASSWORD | wifi-forget | save");
     puts("          play N|path | stop | vol 0-100 | sd | timer 1|2 start|pause|reset|set SECONDS");
     puts("          (timer set works on a stopped timer; reset a paused one first)");
+    puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
+    puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
+    puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
 
@@ -283,7 +655,9 @@ static void status(void) {
     printf("[STATUS] %s %s (%s %s), radio %s, SD %s, MCP23017 %s, BME280 %s, touch %s\n",
            CLOCK_DEVICE_MODEL, G2_FIRMWARE_VERSION, __DATE__, __TIME__, radio_ok ? "on" : "off", sd_ok ? "FAT32" : "not ready",
            inputs_mcp_present() ? "yes" : "no", bme280_present() ? "yes" : "no", inputs_touch_inverted() ? "inverted" : "normal");
-    printf("[STATUS] volume %u %%, OLED %s, Wi-Fi \"%s\" (%s)\n", audio_out_get_volume(), settings.oled_flip ? "flipped" : "normal",
+    printf("[STATUS] alarm volume %u %%, fade-in %s, ringing %d, missed mask 0x%02x\n", settings.alarm_volume,
+           settings.alarm_ramp ? "on" : "off", alarms.ringing + 1, alarms.missed_mask);
+    printf("[STATUS] volume %u %%%s, OLED %s, Wi-Fi \"%s\" (%s)\n", settings.volume, muted ? " (muted)" : "", settings.oled_flip ? "flipped" : "normal",
            settings.wifi_ssid, network_text);
     network_time_status();
 }
@@ -293,6 +667,83 @@ static void sd_start(void) {
     sd_ok = sd_spi_ensure_fat32();
     spi_set_baudrate(spi1, G2_SPI_HZ);    // the SD driver initialises at 4 MHz; the prototype needs 2 MHz
     printf("[SD] %s\n", sd_ok ? "FAT32 ready (2 MHz)" : "not ready");
+    scan_music();
+}
+
+static void list_alarms(void) {
+    char days[8];
+    for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) {
+        const alarm_entry_t *a = &settings.alarms[i];
+        printf("[ALARM] %u %-3s %02u:%02u %-7s %s", i + 1, a->enabled ? "ON" : "off", a->hour, a->minute,
+               g2_alarm_days_text(a->weekdays, days), alarm_sound_name(a->sound));
+        if (a->sound == ALARM_SOUND_MUSIC) printf(" %u%s", a->track, track_present(a->track) ? "" : " (file missing: signal)");
+        if (alarms.snooze[i].pending) printf(", snoozed until %02u:%02u", alarms.snooze[i].hour, alarms.snooze[i].minute);
+        puts("");
+    }
+    printf("[ALARM] volume %u %%, fade-in %s, %u tracks in music/\n", settings.alarm_volume, settings.alarm_ramp ? "on" : "off",
+           music_catalog_count(music_tracks));
+}
+
+// alarm N on|off  |  alarm N HH:MM [days] [signal|music T|random]
+static void alarm_command(char *arg) {
+    unsigned n = (unsigned)atoi(arg), h, m;
+    char *rest = strchr(arg, ' ');
+    if (n < 1 || n > CLOCK_ALARM_COUNT || !rest) { puts("[ALARM] usage: alarm 1 07:30 weekdays music 3 | alarm 1 on|off"); return; }
+    ++rest;
+    alarm_entry_t a = settings.alarms[n - 1];
+    if (!strcmp(rest, "on") || !strcmp(rest, "off")) a.enabled = !strcmp(rest, "on");
+    else {
+        if (sscanf(rest, "%u:%u", &h, &m) != 2 || h > 23 || m > 59) { puts("[ALARM] time HH:MM"); return; }
+        a.hour = (uint8_t)h; a.minute = (uint8_t)m; a.enabled = true;
+        char *tok = strtok(strchr(rest, ' '), " ");
+        while (tok) {
+            uint8_t mask;
+            if (!strcmp(tok, "signal")) a.sound = ALARM_SOUND_SIGNAL;
+            else if (!strcmp(tok, "random")) a.sound = ALARM_SOUND_RANDOM;
+            else if (!strcmp(tok, "music")) {
+                a.sound = ALARM_SOUND_MUSIC;
+                char *t = strtok(NULL, " ");
+                int track = t ? atoi(t) : 0;
+                if (track < 1 || track > 255) { puts("[ALARM] music 1-255"); return; }
+                a.track = (uint8_t)track;
+            } else if (alarm_days_parse(tok, &mask)) a.weekdays = mask;
+            else { printf("[ALARM] unknown: %s\n", tok); return; }
+            tok = strtok(NULL, " ");
+        }
+    }
+    save_alarm(n - 1, &a);
+}
+
+static void list_birthdays(void) {
+    for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) {
+        const birthday_t *b = &settings.birthdays[i];
+        if (!b->enabled && b->month == 1 && b->day == 1 && b->hour == 9 && !b->minute && !b->birth_year) continue;
+        printf("[BIRTHDAY] %u %-3s %02u.%02u. %02u:%02u", i + 1, b->enabled ? "ON" : "off", b->day, b->month, b->hour, b->minute);
+        if (b->birth_year) printf(" born %u", b->birth_year);
+        if (b->last_year) printf(", last %u", b->last_year);
+        puts("");
+    }
+    puts("[BIRTHDAY] (unset dates hidden)");
+}
+
+// bday N on|off  |  bday N DD.MM HH:MM [YYYY]
+static void bday_command(char *arg) {
+    unsigned n = (unsigned)atoi(arg), d, mo, h, mi, y = 0;
+    char *rest = strchr(arg, ' ');
+    if (n < 1 || n > CLOCK_BIRTHDAY_COUNT || !rest) { puts("[BIRTHDAY] usage: bday 3 14.05 09:00 1986 | bday 3 on|off"); return; }
+    ++rest;
+    birthday_t b = settings.birthdays[n - 1];
+    if (!strcmp(rest, "on") || !strcmp(rest, "off")) b.enabled = !strcmp(rest, "on");
+    else {
+        int k = sscanf(rest, "%u.%u %u:%u %u", &d, &mo, &h, &mi, &y);
+        if (k < 4 || h > 23 || mi > 59) { puts("[BIRTHDAY] usage: bday 3 14.05 09:00 1986"); return; }
+        b = (birthday_t){.enabled = true, .month = (uint8_t)mo, .day = (uint8_t)d, .hour = (uint8_t)h, .minute = (uint8_t)mi,
+                         .last_year = 0, .birth_year = (uint16_t)(k == 5 ? y : 0)};
+        if (!birthday_valid(&b)) { puts("[BIRTHDAY] invalid date or year"); return; }
+    }
+    settings.birthdays[n - 1] = b;
+    settings_save(&settings);
+    printf("[BIRTHDAY] %u %s %02u.%02u. %02u:%02u\n", n, b.enabled ? "ON" : "off", b.day, b.month, b.hour, b.minute);
 }
 
 static void handle(char *line) {
@@ -344,13 +795,36 @@ static void handle(char *line) {
                           " (set needs a stopped timer: timer N reset first)";
         printf("[TIMER] T%u %s: %s%s, %lu s left\n", n, cmd, ok ? "OK" : "refused", why, (unsigned long)g2_timer_remaining_s(t, now));
     }
+    else if (!strcmp(line, "alarm")) { if (arg) alarm_command(arg); else list_alarms(); }
+    else if (!strcmp(line, "alarm-test") && arg) {
+        unsigned n = (unsigned)atoi(arg);
+        if (n >= 1 && n <= CLOCK_ALARM_COUNT && g2_alarms_ring_now(&alarms, n - 1, settings.alarms[n - 1].hour,
+                                                                   settings.alarms[n - 1].minute, to_ms_since_boot(get_absolute_time())))
+            ring_begin(to_ms_since_boot(get_absolute_time()));
+        else puts("[ALARM] usage: alarm-test 1..5");
+    } else if (!strcmp(line, "alarm-vol") && arg) {
+        int v = atoi(arg);
+        settings.alarm_volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+        settings_save(&settings);
+    } else if (!strcmp(line, "alarm-ramp") && arg) { settings.alarm_ramp = !strcmp(arg, "on"); settings_save(&settings); }
+    else if (!strcmp(line, "next-alarm")) show_next_alarm();
+    else if (!strcmp(line, "tracks")) scan_music();
+    else if (!strcmp(line, "bday")) { if (arg) bday_command(arg); else list_birthdays(); }
+    else if (!strcmp(line, "bday-test") && arg) {
+        unsigned n = (unsigned)atoi(arg);
+        if (n >= 1 && n <= CLOCK_BIRTHDAY_COUNT) {
+            birthday_mask |= (uint16_t)(1u << (n - 1)); birthday_since_ms = to_ms_since_boot(get_absolute_time());
+            birthday_melody_pending = true;
+            printf("[BIRTHDAY] %u test\n", n);
+        } else puts("[BIRTHDAY] usage: bday-test 1..15");
+    }
     else if (!strcmp(line, "play") && arg) {
         char path[32];
         if (isdigit((unsigned char)arg[0])) snprintf(path, sizeof path, "music/%03d.mp3", atoi(arg));
         else snprintf(path, sizeof path, "%s", arg);
         if (sd_ok) player_mp3(path); else puts("[MP3] card not ready (sd)");
     } else if (!strcmp(line, "stop")) player_stop();
-    else if (!strcmp(line, "vol") && arg) { audio_out_volume((unsigned)atoi(arg)); settings.volume = (uint8_t)audio_out_get_volume(); show_volume(); }
+    else if (!strcmp(line, "vol") && arg) { int v = atoi(arg); settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); muted = false; show_volume(); }
     else if (!strcmp(line, "flip") && arg) { settings.oled_flip = !strcmp(arg, "on"); ssd1322_flip(settings.oled_flip); }
     else if (!strcmp(line, "contrast") && arg) { settings.oled_contrast = (uint8_t)atoi(arg); ssd1322_contrast(settings.oled_contrast); }
     else if (!strcmp(line, "touch") && arg) {
@@ -411,6 +885,7 @@ int main(void) {
     leds_brightness(settings.led_brightness);
     sd_start();
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) g2_timer_init(&timers[i], settings.timer_s[i]);
+    g2_alarms_init(&alarms);
 
     settings_loaded = loaded;
 
@@ -429,18 +904,22 @@ int main(void) {
         input_event_t ev;
         while (inputs_poll(&ev)) handle_input(&ev);
         player_service();
+        alarms_service(now);
         timers_service(now);
+        apply_volume(now);
         if (radio_ok) {
             ds1302_datetime_t local;
             if (network_time_service(now, true, true, &local)) network_time_applied(apply_network_time(&local));
         }
         if (now >= next_frame) {
-            next_frame = now + (ui_overlay_active(now) || screen != SCREEN_HOME || finished_index() >= 0 ? 100u : 250u);
+            next_frame = now + (ui_overlay_active(now) || screen != SCREEN_HOME || finished_index() >= 0 ||
+                                alarms.ringing >= 0 ? 100u : 250u);
             view.rtc_ok = rtc_read_local(&view.local, &view.rtc_osf);
             refresh_climate(now);
             update_network_text(now);
             view.network = network_text;
-            view.playing = player_active() && !player_alerting() ? player_source() : NULL;
+            view.playing = player_active() && !player_alerting() && !audio_reserved() ? player_source() : NULL;
+            update_alarm_view();
             for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
                 view.timers[i] = (ui_timer_t){timers[i].state, g2_timer_remaining_s(&timers[i], now), timers[i].started_s, timers[i].duration_s};
             draw(now);

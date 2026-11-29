@@ -19,6 +19,7 @@
 typedef struct { uint32_t magic, size, sequence, crc; g2_settings_t data; } record_t;
 _Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE * 2, "settings record must stay small");
 _Static_assert(offsetof(g2_settings_t, timer_s) >= 103u, "0.1.2 fields (103 bytes) must keep their offsets");
+_Static_assert(offsetof(g2_settings_t, alarms) == 112u, "0.2 fields (112 bytes) must keep their offsets");
 
 static uint32_t crc32(const void *p, size_t n) {
     const uint8_t *b = p; uint32_t c = 0xFFFFFFFFu;
@@ -39,6 +40,9 @@ void settings_defaults(g2_settings_t *s) {
     memset(s, 0, sizeof *s);
     s->volume = 30; s->oled_flip = 1; s->oled_contrast = 0x9F; s->touch_polarity = 0; s->led_brightness = 20;
     s->timer_s[0] = 5u * 60u; s->timer_s[1] = 15u * 60u;
+    alarm_defaults(s->alarms);
+    s->alarm_volume = 50; s->alarm_ramp = 0;
+    birthday_defaults(s->birthdays);
 }
 
 bool settings_load(g2_settings_t *s) {
@@ -48,6 +52,13 @@ bool settings_load(g2_settings_t *s) {
     if (newest < 0) { settings_defaults(s); return false; }
     settings_defaults(s);
     memcpy(s, &slot((unsigned)newest)->data, slot((unsigned)newest)->size);
+    for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) {
+        alarm_entry_t d[CLOCK_ALARM_COUNT];
+        if (!alarm_entry_valid(&s->alarms[i])) { alarm_defaults(d); s->alarms[i] = d[i]; }
+    }
+    for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i)
+        if (!birthday_valid(&s->birthdays[i])) s->birthdays[i] = (birthday_t){.month = 1, .day = 1, .hour = 9};
+    if (s->alarm_volume > 100) s->alarm_volume = 100;
     s->wifi_ssid[sizeof s->wifi_ssid - 1] = 0; s->wifi_password[sizeof s->wifi_password - 1] = 0;
     return true;
 }

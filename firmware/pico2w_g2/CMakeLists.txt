@@ -18,6 +18,7 @@ pico_sdk_init()
 get_filename_component(COMMON "${CMAKE_CURRENT_LIST_DIR}/../common" ABSOLUTE)
 add_executable(pi2clock_g2
     main.c
+    app/alarms.c
     app/player.c
     app/settings.c
     app/timers.c
@@ -28,6 +29,8 @@ add_executable(pi2clock_g2
     drivers/inputs.c
     drivers/leds.c
     drivers/ssd1322.c
+    ${COMMON}/app/alarm_engine.c
+    ${COMMON}/app/birthday.c
     ${COMMON}/app/clock_time.c
     ${COMMON}/app/music_catalog.c
     ${COMMON}/app/timer_controls.c

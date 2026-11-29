@@ -4,6 +4,8 @@
 #include "clock_datetime.h"
 #include "timers.h"
 #include "timer_controls.h"
+#include "alarms.h"
+#include "birthday.h"
 
 // OLED screens of the G2 firmware: clock, timers, timer editor, finished timer, overlays.
 typedef struct { g2_timer_state_t state; uint32_t remaining_s, started_s, duration_s; } ui_timer_t;
@@ -14,6 +16,9 @@ typedef struct {
     const char *network;               // short network/NTP state text
     const char *playing;               // file name or NULL
     ui_timer_t timers[G2_TIMER_COUNT]; // running/paused timers appear on the clock screen
+    const char *alarm_text;            // next alarm "A 07:00" or snooze "Zz 07:03", date line middle
+    bool alarm_snoozed;
+    const char *notice;                // missed alarm, replaces the bottom line until acknowledged
 } ui_clock_t;
 
 void ui_clock(const ui_clock_t *view);
@@ -26,3 +31,10 @@ void ui_timers(const ui_timer_t timers[G2_TIMER_COUNT], unsigned selected, const
 void ui_timer_editor(unsigned index, const timer_editor_t *editor);
 void ui_timer_finished(unsigned index, uint32_t started_s, unsigned more_waiting, bool blink);
 void ui_format_duration(char *out, unsigned size, uint32_t seconds);   // M:SS / MM:SS / H:MM:SS
+// Alarm list: five alarms and the alarm-volume row (index 5), four rows visible.
+void ui_alarm_list(const alarm_entry_t alarms[CLOCK_ALARM_COUNT], unsigned selected, unsigned volume, bool ramp,
+                   const char *hint);
+void ui_alarm_editor(const g2_alarm_editor_t *editor, bool preview, const char *hint);
+void ui_alarm_volume(unsigned volume, bool ramp);
+void ui_alarm_ringing(unsigned slot, uint8_t hour, uint8_t minute, unsigned volume, bool blink);
+void ui_birthday(unsigned index, const birthday_t *date, unsigned age, unsigned more_waiting);

@@ -218,10 +218,13 @@ bool sd_fat32_list(const char *directory) {
     return walk_directory(dir_cluster, NULL, NULL, true, NULL);
 }
 bool sd_fat32_music_catalog(uint8_t tracks[MUSIC_CATALOG_BYTES]) {
-    if (!tracks) return false;
+    return sd_fat32_music_catalog_in("08", tracks);
+}
+bool sd_fat32_music_catalog_in(const char *folder, uint8_t tracks[MUSIC_CATALOG_BYTES]) {
+    if (!tracks || !folder) return false;
     memset(tracks, 0, MUSIC_CATALOG_BYTES);
     uint32_t directory;
-    if (!mount_volume() || !resolve_directory("08", &directory) ||
+    if (!mount_volume() || !resolve_directory(folder, &directory) ||
         !walk_directory(directory, NULL, NULL, false, tracks)) {
         memset(tracks, 0, MUSIC_CATALOG_BYTES); // Never publish a partial catalog.
         return false;

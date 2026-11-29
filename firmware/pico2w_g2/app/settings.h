@@ -1,6 +1,8 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include "alarm_engine.h"
+#include "birthday.h"
 
 // G2 settings in two Flash sectors (A/B, 6th and 5th from the end, as G1; schema G2S2 with
 // sequence number and CRC32). Saved on request only. The last sector is never used (RP2350-E10).
@@ -14,6 +16,11 @@ typedef struct {
     uint8_t led_brightness;  // 0..100
     // Added in 0.2 (records from 0.1.2 are shorter; missing fields take their defaults).
     uint32_t timer_s[2];     // set durations of T1 and T2
+    // Added in 0.3 (0.2 records end before these fields).
+    alarm_entry_t alarms[CLOCK_ALARM_COUNT];
+    uint8_t alarm_volume;    // 0..100, separate from the music volume
+    uint8_t alarm_ramp;      // 1 = fade in over 10 s
+    birthday_t birthdays[CLOCK_BIRTHDAY_COUNT];   // last_year is saved when a date fires
 } g2_settings_t;
 
 void settings_defaults(g2_settings_t *s);
