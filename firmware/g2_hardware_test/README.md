@@ -40,6 +40,10 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 | `play N` / `play music/001.mp3` | MP3 from the SPI card through Helix at the file's own sample rate (no resampling); `play 5` = `music/005.mp3` on a G2 card (`music/`, `tones/`, `voices/`), `08/005.mp3` on a G1 card |
 | `stop`, `vol 0-100`, `i2s` | Stop; software volume (default 30 %); report: seconds played, underrun blocks (silence inserted), queue level, longest main-loop gap, decoder CPU load. Reported every 10 s while playing |
 | `spi-khz N` | Shared SPI1 clock for SD and OLED after the SD initialisation (default 2000; 4 MHz had no margin on the prototype) |
+| `wifi-scan` | Scan networks while audio keeps playing |
+| `wifi-join SSID PASSWORD` | Join a WPA2 network (SSID without spaces; credentials only in RAM, the password is never echoed) and start an HTTP server: `http://<IP>/` sends a 64 KB page per request |
+| `wifi-load KB/s` | Continuous UDP broadcast (1 KB packets to port 9) up to 500 KB/s; `wifi-load 0` stops |
+| `wifi`, `wifi-off` | Wi-Fi report (RSSI, UDP sent/failed, HTTP pages); radio off |
 | `scan`, `rtc`, `sd`, `ls [dir]` | I2C scan, RTC report, SD init + FAT32 + listing, list a folder (for example `ls 08`) |
 | `rtc-set YYYY MM DD HH MM SS [weekday]` | Set the DS3231 (weekday 1=Mon … 7=Sun) and clear OSF |
 | `oled-status`, `oled-bars`, `oled-checker`, `oled-frame` | Live status screen; 16 grey bars (black → white); 8×8 checkerboard; 1-pixel frame with corner labels |
@@ -48,7 +52,7 @@ At start-up the OLED shows "waiting for USB serial" for up to 3 s, then the prog
 
 ## Audio test
 
-The output is a DMA-fed queue of 6 blocks × 1024 stereo frames (about 139 ms at 44.1 kHz). The main loop decodes into free blocks; if the queue runs empty the DMA plays a silent block and counts an underrun. The OLED status screen keeps updating once per second during playback (an 8 KB frame takes about 33 ms at 2 MHz), so the test also shows whether display and card share the bus without audible gaps. Expected: `underruns 0`, the longest loop gap well below 139 ms. Wi-Fi/Bluetooth load is not part of this version.
+The output is a DMA-fed queue of 6 blocks × 1024 stereo frames (about 139 ms at 44.1 kHz). The main loop decodes into free blocks; if the queue runs empty the DMA plays a silent block and counts an underrun. The OLED status screen keeps updating once per second during playback (an 8 KB frame takes about 33 ms at 2 MHz), so the test also shows whether display and card share the bus without audible gaps. Expected: `underruns 0`, the longest loop gap well below 139 ms. Wi-Fi/Bluetooth load is not part of this version. Version 6 adds Wi-Fi load (cyw43 + lwIP in background mode); the `[WIFI]` report follows the `[I2S]` report every 10 s while playing.
 
 The MAX98357A mixes left and right when its SD pin is left open (internal pull-up) and uses 9 dB gain with GAIN open; start with a low volume.
 
