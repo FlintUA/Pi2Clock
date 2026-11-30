@@ -99,6 +99,8 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_NO_MUSIC,         "No music on the card",        "Нет музыки на карте",           "Keine Musik auf der Karte") \
     X(T_CARD_ERROR,       "Card error",                  "Ошибка карты",                  "Kartenfehler") \
     X(T_HINT_PLAYER_KEYS, "MODE: clock  hold: stop",     "MODE: часы  долго: стоп",       "MODE: Uhr  lang: Stopp") \
+    X(T_NO_NETWORK,       "No network",                  "Нет сети",                      "Kein Netzwerk") \
+    X(T_TIME_UNCHECKED,   "Time not checked",            "Время не сверено",              "Zeit nicht abgeglichen") \
     X(T_LANGUAGE_NAME,    "English",                     "Русский",                       "Deutsch")
 
 typedef enum {

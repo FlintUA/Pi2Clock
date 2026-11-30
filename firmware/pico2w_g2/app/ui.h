@@ -13,7 +13,12 @@ typedef struct {
     bool rtc_ok, rtc_osf;              // DS3231 answered; oscillator-stop flag (time not trusted)
     ds1302_datetime_t local;           // local time (Europe/Berlin), weekday 1 = Monday
     bool climate; float celsius, humidity, hpa; bool humidity_valid;
-    const char *network;               // short network/NTP state text
+    const char *network;               // short network/NTP state text (USB status only since 0.4.4)
+    // Status strip at the bottom left (0.4.4, user choice "variant A"): Wi-Fi icon and mute icon.
+    enum { UI_WIFI_NONE, UI_WIFI_CONNECTING, UI_WIFI_OK, UI_WIFI_OFFLINE } wifi;
+    uint8_t wifi_level;                // 0..3 arcs from the signal strength
+    bool muted;
+    const char *status_text;           // "Нет сети", "Время не сверено" or NULL
     const char *playing;               // file name or NULL
     ui_timer_t timers[G2_TIMER_COUNT]; // running/paused timers appear on the clock screen
     const char *alarm_text;            // next alarm "A 07:00" or snooze "Zz 07:03", date line middle

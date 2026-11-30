@@ -41,6 +41,32 @@ void ui_splash(const char *line1, const char *line2) {
     ssd1322_flush();
 }
 
+// ---- Status icons (13x9 and 9x9, drawn with pixels: the same in both font styles) ------------
+static const char *const wifi_rows[9] = {
+    "...#######...", ".##.......##.", "#...#####...#", "..##.....##..", ".#...###...#.",
+    "....#...#....", "......#......", ".....###.....", "......#......"};
+static const uint8_t wifi_arc[9] = {3, 3, 3, 2, 2, 1, 0, 0, 0};   // row -> arc (0 = dot)
+
+// Returns the x after the icon. level: lit arcs; dim: the whole icon dim (offline).
+static int icon_wifi(int x, int y, unsigned level, bool dim, bool crossed) {
+    for (int r = 0; r < 9; ++r)
+        for (int c = 0; c < 13; ++c)
+            if (wifi_rows[r][c] == '#') fb_pixel(x + c, y + r, dim ? 4 : wifi_arc[r] <= level ? 15 : 3);
+    if (crossed)
+        for (int d = 0; d < 5; ++d) { fb_pixel(x + 9 + d, y + 4 + d, 15); fb_pixel(x + 13 - d, y + 4 + d, 15); }
+    return x + 16;
+}
+
+static int icon_muted(int x, int y) {                 // speaker with a cross
+    static const char *const rows[9] = {
+        "...#.....", "..##.....", "####.#..#", "####..##.", "####..##.", "####.#..#", "..##.....",
+        "...#.....", "........."};
+    for (int r = 0; r < 9; ++r)
+        for (int c = 0; c < 9; ++c)
+            if (rows[r][c] == '#') fb_pixel(x + c, y + r, 12);
+    return x + 12;
+}
+
 void ui_clock(const ui_clock_t *v) {
     char line[48];
     uint64_t now = to_ms_since_boot(get_absolute_time());
@@ -95,14 +121,23 @@ void ui_clock(const ui_clock_t *v) {
         ssd1322_flush();
         return;
     }
+    // Bottom line: status icons, then timers / music / a problem in words; pressure at the right.
+    int bx = 0;
+    uint64_t blink = now / 500u;
+    if (v->wifi == UI_WIFI_OK) bx = icon_wifi(bx, 53, v->wifi_level, false, false);
+    else if (v->wifi == UI_WIFI_CONNECTING) bx = (blink & 1u) ? icon_wifi(bx, 53, 3, false, false) : bx + 16;
+    else if (v->wifi == UI_WIFI_OFFLINE) bx = icon_wifi(bx, 53, 3, true, true);
+    if (v->muted) bx = icon_muted(bx, 53);
+    uint8_t grey = 15;
     if (timers_line[0]) snprintf(line, sizeof line, "%s", timers_line);
     else if (v->playing && v->playing[0]) snprintf(line, sizeof line, "%s", v->playing);
     else if (v->rtc_osf) snprintf(line, sizeof line, "%s", T(T_TIME_NOT_SET));
-    else snprintf(line, sizeof line, "%s", v->network ? v->network : "");
-    fb_text_small(0, 51, line, timers_line[0] ? 15 : 7);
+    else if (v->status_text) { snprintf(line, sizeof line, "%s", v->status_text); grey = 9; }
+    else line[0] = 0;
+    fb_text_small(bx, 51, line, grey);
     // Pressure stays at the bottom right whenever it fits beside the left text
     // (0.2.0 hid it while a timer ran).
-    int left_w = text_width_small(line);
+    int left_w = bx + text_width_small(line);
     if (v->climate && v->hpa > 300.0f) {
         snprintf(line, sizeof line, T(T_HPA), v->hpa);
         int w = text_width_small(line);

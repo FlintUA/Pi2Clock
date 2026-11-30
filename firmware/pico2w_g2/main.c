@@ -195,6 +195,33 @@ static void alert_update(uint64_t now) {
     leds_update(now, f);
 }
 
+// Status strip (0.4.4, variant A): Wi-Fi icon with signal strength, blinking while connecting,
+// crossed when the network is lost ("Нет сети"); nothing when no network is set. "Время не
+// сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day.
+static void update_status_view(uint64_t now) {
+    static uint64_t next_rssi_ms;
+    static int32_t rssi = -100;
+    view.wifi = UI_WIFI_NONE; view.status_text = NULL; view.muted = muted;
+    if (!radio_ok) return;
+    network_home_status_t home = network_time_home_status(now);
+    network_reference_status_t ref = network_time_reference_status(now);
+    if (home.state == NETWORK_HOME_UNCONFIGURED) return;
+    if (home.state == NETWORK_HOME_READY) {
+        view.wifi = UI_WIFI_OK;
+        if (now >= next_rssi_ms) {
+            next_rssi_ms = now + 10000u;
+            cyw43_arch_lwip_begin();
+            if (cyw43_wifi_get_rssi(&cyw43_state, &rssi) != 0) rssi = -100;
+            cyw43_arch_lwip_end();
+        }
+        view.wifi_level = rssi >= -60 ? 3 : rssi >= -70 ? 2 : rssi >= -80 ? 1 : 0;
+    } else if (home.state == NETWORK_HOME_CONNECTING || home.state == NETWORK_HOME_ADDRESS) {
+        view.wifi = now < 120000u ? UI_WIFI_CONNECTING : UI_WIFI_OFFLINE;   // after start-up: blinking
+    } else view.wifi = UI_WIFI_OFFLINE;
+    if (view.wifi == UI_WIFI_OFFLINE) view.status_text = T(T_NO_NETWORK);
+    else if (now > 600000u && (!ref.synced || ref.sync_age > 86400u)) view.status_text = T(T_TIME_UNCHECKED);
+}
+
 // LEDs: the state for the signal dictionary (app/signals.c, host-tested).
 static sig_flash_t flash_kind;
 static uint64_t flash_ms, volume_led_until_ms, wifi_watch_until_ms;
@@ -1079,6 +1106,7 @@ int main(void) {
             refresh_climate(now);
             update_network_text(now);
             view.network = network_text;
+            update_status_view(now);
             static char playing[32];
             if (mp.on) snprintf(playing, sizeof playing, "\u266A %03u %s", mp.track, mp.paused || player_paused() ? "||" : "");
             view.playing = mp.on ? playing : NULL;

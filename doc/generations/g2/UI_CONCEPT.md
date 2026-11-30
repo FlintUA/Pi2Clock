@@ -123,6 +123,15 @@ T1
 
 The screen shows the mode, ▶ or ‖ with the track number, its place in the list, the elapsed time in large digits, running timers and the sleep timer. An alarm, a finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
 
+## Status strip on the clock screen
+
+**Decision 2026-11-30 (variant A of three mock-ups), G2 0.4.4:** the NTP text ("Wi-Fi  NTP 3 min ago") left the clock screen — it means nothing to most users. The bottom left shows icons instead:
+
+- **Wi-Fi:** 1–3 lit arcs from the signal strength (≥ −60 / −70 / −80 dBm) when connected; blinking while connecting after start-up; dim and crossed with "Нет сети" when the network is lost; nothing when no network is set (the clock is used offline).
+- **Sound off:** a crossed speaker while muted. Bluetooth speaker and quiet hours (moon) icons follow with those functions.
+- "Время не сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day (or not since start-up, after ten minutes).
+- The rest of the line keeps timers, music and notices; the pressure stays at the right. Network details (name, address, signal, last time check) move to SETTINGS → Wi-Fi (0.5).
+
 ## Interface language
 
 **Decision 2026-11-30:** the OLED texts are Russian and German (English stays for development and kits); `lang ru|de|en` over USB until the SETTINGS menu, saved. The OLED font covers ASCII, German umlauts and ß, Russian and Ukrainian Cyrillic, ° and a few symbols, plus two drawn icons: a bell for the next alarm and "zz" for a snoozed one. All texts live in one table (`firmware/pico2w_g2/app/i18n.h`); a host test checks that every text exists in every language, fits one line, can be drawn and starts with a capital letter where it stands alone.
