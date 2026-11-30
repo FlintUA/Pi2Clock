@@ -137,36 +137,61 @@ uint32_t utf8_next(const char **s) {
     return c;
 }
 
-static const uint8_t *small_glyph(uint32_t cp) {
+// Two font styles (G2 0.4.2): smooth = anti-aliased DejaVu, pixel = Terminus without
+// anti-aliasing (crisp like a monochrome OLED). Same characters and line height (13) in both.
+static bool pixel_font = true;
+void fb_font_pixel(bool on) { pixel_font = on; }
+bool fb_font_is_pixel(void) { return pixel_font; }
+
+static int small_index(uint32_t cp) {
     int lo = 0, hi = FONT_SMALL_COUNT - 1;
     while (lo <= hi) {
         int mid = (lo + hi) / 2;
-        if (font_small_cp[mid] == cp) return font_small_px[mid];
+        if (font_small_cp[mid] == cp) return mid;
         if (font_small_cp[mid] < cp) lo = mid + 1; else hi = mid - 1;
     }
-    return cp == '?' ? font_small_px[0] : small_glyph('?');
+    return cp == '?' ? 0 : small_index('?');
 }
 
+int fb_small_w(void) { return pixel_font ? FONT_SMALL_PIX_W : FONT_SMALL_W; }
+
 int fb_text_small(int x, int y, const char *text, uint8_t max_grey) {
-    while (*text) x = draw_glyph(x, y, small_glyph(utf8_next(&text)), FONT_SMALL_W, FONT_SMALL_H, max_grey);
+    while (*text) {
+        int i = small_index(utf8_next(&text));
+        x = pixel_font ? draw_glyph(x, y, font_small_pix_px[i], FONT_SMALL_PIX_W, FONT_SMALL_PIX_H, max_grey)
+                       : draw_glyph(x, y, font_small_px[i], FONT_SMALL_W, FONT_SMALL_H, max_grey);
+    }
     return x;
 }
 
 int fb_text_width_small(const char *text) {
     int n = 0;
     while (*text) { utf8_next(&text); ++n; }
-    return n * FONT_SMALL_W;
+    return n * fb_small_w();
+}
+
+// Big digits: a narrower advance for ':' keeps HH:MM:SS within 256 pixels.
+int fb_big_digit_w(void) { return pixel_font ? FONT_BIG_PIX_W : FONT_BIG_W; }
+int fb_big_colon_w(void) { return pixel_font ? 8 : 15; }
+int fb_big_bottom(void) { return pixel_font ? 26 : 31; }      // lowest row of the digits in the cell
+
+int fb_text_width_big(const char *text) {
+    int w = 0;
+    for (; *text; ++text) w += *text == ':' ? fb_big_colon_w() : fb_big_digit_w();
+    return w;
 }
 
 int fb_text_big(int x, int y, const char *text) {
+    const char *chars = pixel_font ? font_big_pix_chars : font_big_chars;
     for (; *text; ++text) {
-        const char *hit = strchr(font_big_chars, *text);
-        if (!hit || !*text) { x += FONT_BIG_W; continue; }
-        // A narrower advance for ':' keeps HH:MM:SS within 256 pixels.
-        int w = *text == ':' ? 15 : FONT_BIG_W;
-        int shift = *text == ':' ? -5 : 0;
-        draw_glyph(x + shift, y, font_big_px[hit - font_big_chars], FONT_BIG_W, FONT_BIG_H, 15);
-        x += w;
+        const char *hit = strchr(chars, *text);
+        bool colon = *text == ':';
+        if (hit && *text) {
+            int shift = colon ? (pixel_font ? -4 : -5) : 0;
+            if (pixel_font) draw_glyph(x + shift, y, font_big_pix_px[hit - chars], FONT_BIG_PIX_W, FONT_BIG_PIX_H, 15);
+            else draw_glyph(x + shift, y, font_big_px[hit - chars], FONT_BIG_W, FONT_BIG_H, 15);
+        }
+        x += colon ? fb_big_colon_w() : fb_big_digit_w();
     }
     return x;
 }

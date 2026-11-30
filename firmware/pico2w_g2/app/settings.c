@@ -34,6 +34,7 @@ typedef struct {
 } settings_five_alarms_t;
 _Static_assert(offsetof(settings_five_alarms_t, alarms) == offsetof(g2_settings_t, alarms), "common prefix");
 _Static_assert(CLOCK_ALARM_COUNT >= 5u, "five-alarm records must fit");
+_Static_assert(sizeof(settings_five_alarms_t) < offsetof(g2_settings_t, ui_lang), "the two layouts must not overlap");
 
 static uint32_t crc32(const void *p, size_t n) {
     const uint8_t *b = p; uint32_t c = 0xFFFFFFFFu;
@@ -46,7 +47,7 @@ static const record_t *slot(unsigned i) { return (const record_t *)(XIP_BASE + S
 static bool valid(const record_t *r) {
     return r->magic == SETTINGS_MAGIC && r->size >= 103u && r->size <= sizeof(g2_settings_t) && r->crc == record_crc(r) &&
            (r->size <= offsetof(g2_settings_t, alarms) || r->size <= sizeof(settings_five_alarms_t) ||
-            r->size == sizeof(g2_settings_t));
+            r->size > sizeof(settings_five_alarms_t));   // ten alarms: newer fields are appended
 }
 
 static int newest = -1;     // slot holding the loaded record
@@ -92,6 +93,7 @@ bool settings_load(g2_settings_t *s) {
         if (!birthday_valid(&s->birthdays[i])) s->birthdays[i] = (birthday_t){.month = 1, .day = 1, .hour = 9};
     if (s->alarm_volume > 100) s->alarm_volume = 100;
     if (s->ui_lang > 2) s->ui_lang = 0;
+    if (s->font_smooth > 1) s->font_smooth = 0;
     s->wifi_ssid[sizeof s->wifi_ssid - 1] = 0; s->wifi_password[sizeof s->wifi_password - 1] = 0;
     return true;
 }

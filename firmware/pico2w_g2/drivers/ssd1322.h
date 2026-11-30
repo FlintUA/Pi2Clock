@@ -26,6 +26,13 @@ void fb_clear(uint8_t grey);
 void fb_pixel(int x, int y, uint8_t grey);
 void fb_rect(int x, int y, int w, int h, uint8_t grey);
 int fb_text_small(int x, int y, const char *text, uint8_t max_grey);   // UTF-8; returns end x
-int fb_text_width_small(const char *text);                              // pixels (7 per code point)
+int fb_text_width_small(const char *text);                              // pixels (6 or 7 per code point)
+int fb_small_w(void);                                                   // advance of the small font
+void fb_font_pixel(bool on);                                            // true: crisp pixel font (default)
+bool fb_font_is_pixel(void);
+int fb_big_digit_w(void);
+int fb_big_colon_w(void);
+int fb_big_bottom(void);                                                // lowest digit row in the big cell
+int fb_text_width_big(const char *text);
 uint32_t utf8_next(const char **text);                                  // next code point, advances
 int fb_text_big(int x, int y, const char *text);

@@ -125,7 +125,9 @@ The screen shows the mode, ▶ or ‖ with the track number, its place in the li
 
 ## Interface language
 
-**Decision 2026-11-30:** the OLED texts are Russian and German (English stays for development and kits); `lang ru|de|en` over USB until the SETTINGS menu, saved. The OLED font covers ASCII, German umlauts and ß, Russian and Ukrainian Cyrillic, ° and a few symbols, plus two drawn icons: a bell for the next alarm and "zz" for a snoozed one. All texts live in one table (`firmware/pico2w_g2/app/i18n.h`); a host test checks that every text exists in every language, fits one line and can be drawn.
+**Decision 2026-11-30:** the OLED texts are Russian and German (English stays for development and kits); `lang ru|de|en` over USB until the SETTINGS menu, saved. The OLED font covers ASCII, German umlauts and ß, Russian and Ukrainian Cyrillic, ° and a few symbols, plus two drawn icons: a bell for the next alarm and "zz" for a snoozed one. All texts live in one table (`firmware/pico2w_g2/app/i18n.h`); a host test checks that every text exists in every language, fits one line, can be drawn and starts with a capital letter where it stands alone.
+
+**Font style (decision 2026-11-30, G2 0.4.2):** the SSD1322 draws every pixel exactly; the soft look of 0.4.0/0.4.1 came from the anti-aliased font (grey pixels at the letter edges). The default is now a **crisp pixel font** without anti-aliasing (Terminus Font bold, SIL OFL 1.1: 6×13 text, 16×32 digits), as on a monochrome OLED; the anti-aliased DejaVu font stays selectable (`font pixel|smooth`, saved). Grey levels are still used for whole dimmed lines.
 
 ## Touch keys
 

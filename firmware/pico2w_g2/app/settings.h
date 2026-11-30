@@ -24,6 +24,8 @@ typedef struct {
     birthday_t birthdays[CLOCK_BIRTHDAY_COUNT];   // last_year is saved when a date fires
     // Added in 0.4.
     uint8_t ui_lang;         // ui_lang_t: 0 Russian (default), 1 German, 2 English
+    // Added in 0.4.2 (records of 0.4.1 end before; later fields are appended the same way).
+    uint8_t font_smooth;     // 0 = crisp pixel font (default), 1 = anti-aliased font
 } g2_settings_t;
 
 void settings_defaults(g2_settings_t *s);

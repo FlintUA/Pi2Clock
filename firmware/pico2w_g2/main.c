@@ -524,11 +524,11 @@ static void update_alarm_view(void) {
     uint64_t a, b;
     const ds1302_datetime_t *local = trusted_local();
     // U+E000 bell (next alarm), U+E001 "zz" (snoozed): drawn icons in the OLED font
-    if (z >= 0) snprintf(alarm_text, sizeof alarm_text, "\uE001%02u:%02u", alarms.snooze[z].hour, alarms.snooze[z].minute);
+    if (z >= 0) snprintf(alarm_text, sizeof alarm_text, "\uE001 %02u:%02u", alarms.snooze[z].hour, alarms.snooze[z].minute);
     else if (local && alarm_next_occurrence(settings.alarms, local, &next) >= 0) {
         bool soon = clock_datetime_to_utc(local, &a) && clock_datetime_to_utc(&next, &b) && b - a < 86400u;
-        if (soon) snprintf(alarm_text, sizeof alarm_text, "\uE000%02u:%02u", next.hour, next.minute);
-        else snprintf(alarm_text, sizeof alarm_text, "\uE000%s %02u:%02u", i18n_weekday(next.weekday), next.hour, next.minute);
+        if (soon) snprintf(alarm_text, sizeof alarm_text, "\uE000 %02u:%02u", next.hour, next.minute);
+        else snprintf(alarm_text, sizeof alarm_text, "\uE000 %s %02u:%02u", i18n_weekday(next.weekday), next.hour, next.minute);
     }
     view.alarm_text = alarm_text;
     int m = g2_alarms_first_missed(&alarms);
@@ -779,7 +779,7 @@ static void help(void) {
     puts("          (timer set works on a stopped timer; reset a paused one first)");
     puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
-    puts("          lang ru|de|en (OLED language)");
+    puts("          lang ru|de|en (OLED language) | font pixel|smooth");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
@@ -942,6 +942,15 @@ static void handle(char *line) {
         settings_save(&settings);
     } else if (!strcmp(line, "alarm-ramp") && arg) { settings.alarm_ramp = !strcmp(arg, "on"); settings_save(&settings); }
     else if (!strcmp(line, "next-alarm")) show_next_alarm();
+    else if (!strcmp(line, "font") && arg) {
+        if (strcmp(arg, "pixel") && strcmp(arg, "smooth")) puts("[UI] usage: font pixel|smooth");
+        else {
+            settings.font_smooth = !strcmp(arg, "smooth");
+            fb_font_pixel(!settings.font_smooth);
+            settings_save(&settings);
+            printf("[UI] font %s\n", settings.font_smooth ? "smooth" : "pixel");
+        }
+    }
     else if (!strcmp(line, "lang") && arg) {
         ui_lang_t l = !strcmp(arg, "de") ? LANG_DE : !strcmp(arg, "en") ? LANG_EN : !strcmp(arg, "ru") ? LANG_RU : LANG_COUNT;
         if (l == LANG_COUNT) puts("[UI] usage: lang ru|de|en");
@@ -1011,6 +1020,7 @@ int main(void) {
     ssd1322_flip(settings.oled_flip);
     ssd1322_contrast(settings.oled_contrast);
     i18n_set((ui_lang_t)settings.ui_lang);
+    fb_font_pixel(!settings.font_smooth);
     char version_line[48];
     snprintf(version_line, sizeof version_line, T(T_VERSION), G2_FIRMWARE_VERSION);
     ui_splash(CLOCK_DEVICE_MODEL, version_line);

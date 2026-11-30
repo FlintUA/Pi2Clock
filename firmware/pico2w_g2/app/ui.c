@@ -10,11 +10,7 @@ static uint64_t overlay_until_ms;
 static int overlay_volume = -2;   // -2: text overlay, -1: muted, 0..100: bar
 
 static int text_width_small(const char *s) { return fb_text_width_small(s); }   // UTF-8 aware
-static int text_width_big(const char *s) {
-    int w = 0;
-    for (; *s; ++s) w += *s == ':' ? 15 : 25;
-    return w;
-}
+static int text_width_big(const char *s) { return fb_text_width_big(s); }
 
 void ui_overlay(const char *top, const char *bottom, uint32_t ms) {
     snprintf(overlay_top, sizeof overlay_top, "%s", top ? top : "");
@@ -71,7 +67,7 @@ void ui_clock(const ui_clock_t *v) {
         int x = (OLED_W - text_width_big(line)) / 2 - 12;
         fb_text_big(x, 0, line);
         snprintf(line, sizeof line, "%02u", v->local.second);
-        fb_text_small(x + text_width_big("00:00") + 6, 18, line, 8);
+        fb_text_small(x + text_width_big("00:00") + 6, fb_big_bottom() - 10, line, 8);   // seconds on the digit baseline
         snprintf(line, sizeof line, "%s %02u.%02u.%04u", i18n_weekday(v->local.weekday), v->local.day, v->local.month, v->local.year);
     } else snprintf(line, sizeof line, "%s", T(T_RTC_FAIL));
     fb_text_small(0, 37, line, v->rtc_osf ? 6 : 15);
@@ -81,8 +77,8 @@ void ui_clock(const ui_clock_t *v) {
         fb_text_small(OLED_W - text_width_small(line), 37, line, 12);
     }
     if (v->alarm_text && v->alarm_text[0]) {     // between the date (14 chars) and the climate (9 chars)
-        int w = text_width_small(v->alarm_text), x = 14 * 7 + (OLED_W - 23 * 7 - w) / 2;
-        fb_text_small(x < 14 * 7 + 4 ? 14 * 7 + 4 : x, 37, v->alarm_text, v->alarm_snoozed ? 15 : 10);
+        int cw = fb_small_w(), w = text_width_small(v->alarm_text), x = 14 * cw + (OLED_W - 23 * cw - w) / 2;
+        fb_text_small(x < 14 * cw + 4 ? 14 * cw + 4 : x, 37, v->alarm_text, v->alarm_snoozed ? 15 : 10);
     }
     char timers_line[48] = "";
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) {
@@ -153,10 +149,10 @@ void ui_timer_editor(unsigned index, const timer_editor_t *e) {
     snprintf(line, sizeof line, T(T_TIMER_SET_N), index + 1);
     fb_text_small(0, 0, line, 15);
     snprintf(line, sizeof line, "%02u:%02u:%02u", e->hour, e->minute, e->second);
-    int x = (OLED_W - 6 * 25 - 2 * 15) / 2;
+    int dw = fb_big_digit_w(), x = (OLED_W - text_width_big(line)) / 2;
     fb_text_big(x, 14, line);
-    int fx = x + (int)e->field * (2 * 25 + 15);          // underline the edited field
-    fb_rect(fx, 50, 50, 2, 15);
+    int fx = x + (int)e->field * (2 * dw + fb_big_colon_w());          // underline the edited field
+    fb_rect(fx, 14 + fb_big_bottom() + 4, 2 * dw, 2, 15);
     fb_text_small(0, 51, T(e->field == TIMER_FIELD_HOUR ? T_HOURS : e->field == TIMER_FIELD_MINUTE ? T_MINUTES : T_SECONDS), 7);
     ssd1322_flush();
 }
@@ -247,8 +243,9 @@ void ui_alarm_editor(const g2_alarm_editor_t *e, bool preview, const char *hint)
     fb_text_small(OLED_W - text_width_small(fname), 0, fname, 7);
     snprintf(line, sizeof line, "%02u:%02u", d->hour, d->minute);
     fb_text_big(4, 13, line);
-    if (e->field == G2_AE_HOUR) fb_rect(4, 47, 50, 2, 15);
-    if (e->field == G2_AE_MINUTE) fb_rect(4 + 65, 47, 50, 2, 15);
+    int dw = fb_big_digit_w(), uy = 13 + fb_big_bottom() + 3;
+    if (e->field == G2_AE_HOUR) fb_rect(4, uy, 2 * dw, 2, 15);
+    if (e->field == G2_AE_MINUTE) fb_rect(4 + 2 * dw + fb_big_colon_w(), uy, 2 * dw, 2, 15);
     int x = 150;
     // right column: on/off, days, sound; the edited one on a grey background
     const char *col[3] = {T(d->enabled ? T_ON : T_OFF), day_letters(d->weekdays, days, sizeof days), sound_text(d, snd, sizeof snd)};
@@ -261,7 +258,7 @@ void ui_alarm_editor(const g2_alarm_editor_t *e, bool preview, const char *hint)
         if (r == sel) fb_rect(x - 2, y, OLED_W - x + 2, 13, 3);
         fb_text_small(x, y, col[r], r == sel ? 15 : 9);
     }
-    if (e->field == G2_AE_DAY_EACH) fb_rect(x + 7 * e->day, 38, 7, 1, 15);    // under the day letter
+    if (e->field == G2_AE_DAY_EACH) fb_rect(x + fb_small_w() * e->day, 38, fb_small_w(), 1, 15);   // under the day letter
     const char *bottom = hint && hint[0] ? hint :
         (e->field == G2_AE_SOUND || e->field == G2_AE_TRACK) ? T(preview ? T_HINT_STOP_LISTEN : T_HINT_LISTEN) :
         T(T_HINT_NEXT_BACK);
