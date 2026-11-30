@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.4.0 (2026-11-30): OLED texts in Russian and German (English kept), selectable with `lang`, Unicode OLED font (Cyrillic, umlauts, icons); music player screen with the shared G1 playlist and sleep timer, music in the background, mute pauses; LED signal module (red for errors and "not possible", green confirmation, volume fill, timer countdown, Wi-Fi connecting); host tests for texts and LED signals. Prototype key order recorded.
 - G2 German recording script (2026-11-30): [doc/generations/g2/recording/de-DE.txt](doc/generations/g2/recording/de-DE.txt), 324 files, same structure, wording rule and frozen numbering as Russian; `voice_script.py` now takes `ru-RU` or `de-DE`.
 - G2 recording script revised (2026-11-30, user request): phrases understood by ear alone (also for blind and hard-of-hearing users); only words the situation already says are dropped ("Полночь." instead of "Сейчас полночь.", time and date without "Сейчас"/"Сегодня", alarm numbers without "номер"), subjects and results stay named; 339 files; numbered TTS text file `ru-RU_tts.txt` generated alongside.
 - G2 firmware 0.3.1 (2026-11-30): 0.3.0 passed on the prototype except that `alarm-test` was reported "missed" and `bday-test` "ended after 30 min" at once — the main loop took its time before the USB commands stamped theirs, and the unsigned difference wrapped. Fixed (loop time taken after commands and keys; no negative ages; host test). Editors are cancelled after 60 s without input.

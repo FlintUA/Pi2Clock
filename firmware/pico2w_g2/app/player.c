@@ -18,7 +18,7 @@ static int16_t sine[256];
 static uint32_t phase, phase_step;          // 24.8 fixed point index into sine[]
 static helix_mp3_t decoder;
 static helix_mp3_io_t io;
-static bool decoder_open;
+static bool decoder_open, paused;
 static int16_t pcm[AUDIO_BLOCK_FRAMES * 2];
 static uint64_t decode_us, decode_frames, last_service_us;
 static uint32_t max_gap_us, short_reads;
@@ -162,8 +162,31 @@ bool player_mp3(const char *path) {
     return true;
 }
 
+// Pause keeps the decoder and the file position; the few queued blocks (about 0.14 s) are dropped.
+bool player_pause(void) {
+    if (source != SRC_MP3 || paused) return false;
+    audio_out_stop();
+    paused = true;
+    return true;
+}
+bool player_resume(void) {
+    if (source != SRC_MP3 || !paused) return false;
+    paused = false;
+    uint32_t rate = helix_mp3_get_sample_rate(&decoder);
+    prefill();
+    audio_out_start(rate);
+    return true;
+}
+bool player_paused(void) { return paused; }
+uint32_t player_position_s(void) {
+    if (source != SRC_MP3) return 0;
+    uint32_t rate = helix_mp3_get_sample_rate(&decoder);
+    return rate ? (uint32_t)(decode_frames / rate) : 0;
+}
+
 void player_stop(void) {
     bool was = source != SRC_NONE;
+    paused = false;
     audio_out_stop();
     if (decoder_open) { helix_mp3_deinit(&decoder); sd_fat32_close_read(); decoder_open = false; }
     if (was) { player_report(); puts("[I2S] stopped"); }
@@ -178,7 +201,7 @@ void player_service(void) {
         if (gap > max_gap_us) max_gap_us = gap;
     }
     last_service_us = now;
-    if (source == SRC_NONE) return;
+    if (source == SRC_NONE || paused) return;
     uint32_t *b = audio_out_acquire();
     if (!b) return;
     bool ok = source == SRC_MP3 ? fill_mp3(b) : source == SRC_PATTERN ? fill_pattern(b) : fill_tone(b);

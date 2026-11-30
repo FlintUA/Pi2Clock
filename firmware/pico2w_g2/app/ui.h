@@ -37,4 +37,13 @@ void ui_alarm_list(const alarm_entry_t alarms[CLOCK_ALARM_COUNT], unsigned selec
 void ui_alarm_editor(const g2_alarm_editor_t *editor, bool preview, const char *hint);
 void ui_alarm_volume(unsigned volume, bool ramp);
 void ui_alarm_ringing(unsigned slot, uint8_t hour, uint8_t minute, unsigned volume, bool blink);
+typedef struct {
+    unsigned track, position, count;   // track number (file NNN), its place in the list, list size
+    unsigned mode;                     // music_mode_t
+    bool paused, card_error;
+    uint32_t elapsed_s;
+    unsigned sleep_min;                // 0 = off
+    const ui_timer_t *timers;          // running timers shown at the bottom
+} ui_player_t;
+void ui_player(const ui_player_t *p);
 void ui_birthday(unsigned index, const birthday_t *date, unsigned age, unsigned more_waiting);

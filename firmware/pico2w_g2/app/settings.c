@@ -59,6 +59,7 @@ bool settings_load(g2_settings_t *s) {
     for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i)
         if (!birthday_valid(&s->birthdays[i])) s->birthdays[i] = (birthday_t){.month = 1, .day = 1, .hour = 9};
     if (s->alarm_volume > 100) s->alarm_volume = 100;
+    if (s->ui_lang > 2) s->ui_lang = 0;
     s->wifi_ssid[sizeof s->wifi_ssid - 1] = 0; s->wifi_password[sizeof s->wifi_password - 1] = 0;
     return true;
 }

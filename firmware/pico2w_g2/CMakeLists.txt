@@ -19,6 +19,8 @@ get_filename_component(COMMON "${CMAKE_CURRENT_LIST_DIR}/../common" ABSOLUTE)
 add_executable(pi2clock_g2
     main.c
     app/alarms.c
+    app/i18n.c
+    app/signals.c
     app/player.c
     app/settings.c
     app/timers.c
@@ -33,6 +35,8 @@ add_executable(pi2clock_g2
     ${COMMON}/app/birthday.c
     ${COMMON}/app/clock_time.c
     ${COMMON}/app/music_catalog.c
+    ${COMMON}/app/music_playlist.c
+    ${COMMON}/app/music_sleep.c
     ${COMMON}/app/timer_controls.c
     ${COMMON}/drivers/sd_spi.c
     ${COMMON}/drivers/sd_fat32.c

@@ -13,6 +13,10 @@ typedef struct { uint16_t hz, ms; } player_note_t;
 bool player_pattern(const player_note_t *notes, unsigned count, bool loop, const char *label);
 bool player_pattern_playing(void);
 void player_stop(void);
+bool player_pause(void);                               // MP3 only; position kept
+bool player_resume(void);
+bool player_paused(void);
+uint32_t player_position_s(void);                      // seconds decoded in the current MP3
 void player_service(void);                             // call often from the main loop
 bool player_active(void);
 const char *player_source(void);                       // "tone 440 Hz", "08/001.mp3", ""

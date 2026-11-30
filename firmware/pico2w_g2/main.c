@@ -33,11 +33,15 @@
 #include "alarms.h"
 #include "birthday.h"
 #include "music_catalog.h"
+#include "music_playlist.h"
+#include "music_sleep.h"
+#include "i18n.h"
+#include "signals.h"
 
 static g2_settings_t settings;
 static bool radio_ok, sd_ok;
 static ui_clock_t view;
-static char network_text[40];
+static char network_text[80];
 static uint64_t last_climate_ms;
 
 static bool rtc_read_local(ds1302_datetime_t *out, bool *osf) {
@@ -71,13 +75,13 @@ static bool apply_network_time(const ds1302_datetime_t *local) {
 }
 
 static void update_network_text(uint64_t now) {
-    if (!radio_ok) { snprintf(network_text, sizeof network_text, "Radio off"); return; }
+    if (!radio_ok) { snprintf(network_text, sizeof network_text, "%s", T(T_RADIO_OFF)); return; }
     network_home_status_t home = network_time_home_status(now);
     network_reference_status_t ref = network_time_reference_status(now);
-    const char *wifi = home.state == NETWORK_HOME_READY ? "Wi-Fi" : home.state == NETWORK_HOME_UNCONFIGURED ? "No Wi-Fi set" :
-                       home.state == NETWORK_HOME_CONNECTING || home.state == NETWORK_HOME_ADDRESS ? "Wi-Fi..." : "Wi-Fi offline";
-    if (ref.synced) snprintf(network_text, sizeof network_text, "%s  NTP %lum ago", wifi, (unsigned long)(ref.sync_age / 60u));
-    else snprintf(network_text, sizeof network_text, "%s  NTP waiting", wifi);
+    const char *wifi = T(home.state == NETWORK_HOME_READY ? T_WIFI_OK : home.state == NETWORK_HOME_UNCONFIGURED ? T_WIFI_NONE :
+                         home.state == NETWORK_HOME_CONNECTING || home.state == NETWORK_HOME_ADDRESS ? T_WIFI_JOINING : T_WIFI_OFFLINE);
+    if (ref.synced) snprintf(network_text, sizeof network_text, T(T_NTP_AGO), wifi, (unsigned long)(ref.sync_age / 60u));
+    else snprintf(network_text, sizeof network_text, T(T_NTP_WAIT), wifi);
 }
 
 static void refresh_climate(uint64_t now) {
@@ -91,7 +95,8 @@ static void refresh_climate(uint64_t now) {
 // (settings.alarm_volume, optional 10 s fade-in) and ring even while muted. apply_volume()
 // derives the output gain from the current owner every loop.
 static bool muted;
-static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME } screen = SCREEN_HOME;
+static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME,
+              SCREEN_PLAYER } screen = SCREEN_HOME;
 static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)settings.volume, 1500); }
 
 // ---- Alarms and birthdays (0.3, scheme approved 2026-11-29), state --------------------------
@@ -190,37 +195,37 @@ static void alert_update(uint64_t now) {
     leds_update(now, f);
 }
 
-// LEDs (UI_CONCEPT signal dictionary), highest priority first: alarm ringing (all white, once
-// per second), finished timer (orange groups of N), birthday (rainbow wave); otherwise LEDs 1-2
-// show running/paused timers and LED 4 a snoozed (breathing) or missed (steady) alarm in yellow.
+// LEDs: the state for the signal dictionary (app/signals.c, host-tested).
+static sig_flash_t flash_kind;
+static uint64_t flash_ms, volume_led_until_ms, wifi_watch_until_ms;
+static void feedback(bool ok) { flash_kind = ok ? SIG_FLASH_OK : SIG_FLASH_ERROR; flash_ms = to_ms_since_boot(get_absolute_time()); }
+
 static void leds_update(uint64_t now, int f) {
     static uint64_t next_led;
     if (now < next_led) return;
     next_led = now + 50u;
-    leds_fill(0, 0, 0);
-    if (alarms.ringing >= 0) {
-        if ((now - alarms.ring_started_ms) % 1000u < 300u) leds_fill(255, 255, 255);
-    } else if (f >= 0) {
-        unsigned slot = 300u, n = (unsigned)f + 1u, period = n * slot + 1000u;
-        unsigned p = (unsigned)((now - timers[f].finished_ms) % period);
-        if (p < n * slot && p % slot < 150u) leds_fill(255, 110, 0);
-    } else if (birthday_mask) {
-        for (unsigned i = 0; i < LED_COUNT; ++i) {
-            unsigned h = (unsigned)(now / 12u + i * 64u) % 768u, k = h % 256u;   // slow colour wheel
-            if (h < 256u) leds_set(i, (uint8_t)(255u - k), (uint8_t)k, 0);
-            else if (h < 512u) leds_set(i, 0, (uint8_t)(255u - k), (uint8_t)k);
-            else leds_set(i, (uint8_t)k, 0, (uint8_t)(255u - k));
-        }
-    } else {
-        for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) {
-            if (timers[i].state == G2_TIMER_RUNNING) leds_set(i, 0, 40, 60);
-            else if (timers[i].state == G2_TIMER_PAUSED) leds_set(i, 60, 40, 0);
-        }
-        if (g2_alarms_next_snooze(&alarms) >= 0) {
-            unsigned p = (unsigned)(now % 3000u), b = p < 1500u ? p : 3000u - p;   // breathing, 3 s
-            leds_set(3, (uint8_t)(20u + 180u * b / 1500u), (uint8_t)(14u + 126u * b / 1500u), 0);
-        } else if (alarms.missed_mask) leds_set(3, 200, 140, 0);
+    sig_state_t st = {
+        .now_ms = now,
+        .alarm_ringing = alarms.ringing >= 0, .ring_started_ms = alarms.ring_started_ms,
+        .finished_timer = f, .finished_ms = f >= 0 ? timers[f].finished_ms : 0,
+        .birthday = birthday_mask != 0,
+        .flash = flash_kind, .flash_ms = flash_ms,
+        .volume_shown = now < volume_led_until_ms, .volume = muted ? 0u : settings.volume,
+        .snoozed = g2_alarms_next_snooze(&alarms) >= 0, .missed = alarms.missed_mask != 0,
+        .error = !sd_ok || !view.rtc_ok || view.rtc_osf,
+    };
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) {
+        st.timer_state[i] = timers[i].state;
+        st.timer_left_ms[i] = timers[i].state == G2_TIMER_RUNNING && timers[i].deadline_ms > now ?
+                              (uint32_t)(timers[i].deadline_ms - now) : 0;
     }
+    if (radio_ok && now < wifi_watch_until_ms) {      // only after start-up or a new network, not forever
+        network_home_status_t home = network_time_home_status(now);
+        st.wifi_connecting = home.state == NETWORK_HOME_CONNECTING || home.state == NETWORK_HOME_ADDRESS;
+    }
+    sig_rgb_t rgb[4];
+    signals_compute(&st, rgb);
+    for (unsigned i = 0; i < 4; ++i) leds_set(i, rgb[i].r, rgb[i].g, rgb[i].b);
     leds_show();
 }
 
@@ -242,14 +247,15 @@ static void handle_timer_input(const input_event_t *e, bool hold) {
                 g2_timer_set_duration(t, s);
                 save_timer_durations();
                 screen = SCREEN_TIMERS;
-                show_timers("set");
+                feedback(true);
+                show_timers(T(T_HINT_SET));
             }
-        } else if (e->key == KEY_MINUS) { if (timer_editor_back(&editor)) { screen = SCREEN_TIMERS; show_timers("cancelled"); } }
-        else if (e->key == KEY_TIMER_MODE) { screen = SCREEN_TIMERS; show_timers("cancelled"); }
+        } else if (e->key == KEY_MINUS) { if (timer_editor_back(&editor)) { screen = SCREEN_TIMERS; show_timers(T(T_HINT_CANCELLED)); } }
+        else if (e->key == KEY_TIMER_MODE) { screen = SCREEN_TIMERS; show_timers(T(T_HINT_CANCELLED)); }
         return;
     }
     if (e->type == INPUT_TURN) {
-        if (t->state != G2_TIMER_STOPPED) { show_timers("stop the timer to change it"); return; }
+        if (t->state != G2_TIMER_STOPPED) { feedback(false); show_timers(T(T_HINT_STOP_FIRST)); return; }
         unsigned step;
         uint32_t s = t->duration_s;
         for (int n = 0; n < (e->steps < 0 ? -e->steps : e->steps); ++n)
@@ -259,7 +265,7 @@ static void handle_timer_input(const input_event_t *e, bool hold) {
         return;
     }
     if (e->key == KEY_TIMER_ENC) {
-        if (hold) { g2_timer_reset(t); show_timers("reset"); printf("[TIMER] T%u reset\n", selected + 1); return; }
+        if (hold) { g2_timer_reset(t); show_timers(T(T_HINT_RESET)); printf("[TIMER] T%u reset\n", selected + 1); return; }
         bool was_stopped = t->state == G2_TIMER_STOPPED;
         if (g2_timer_toggle(t, now)) {
             if (was_stopped) save_timer_durations();
@@ -268,7 +274,7 @@ static void handle_timer_input(const input_event_t *e, bool hold) {
         show_timers(NULL);
     } else if (e->key == KEY_TIMER_MODE) {
         if (hold) {
-            if (t->state != G2_TIMER_STOPPED) { show_timers("stop the timer to edit it"); return; }
+            if (t->state != G2_TIMER_STOPPED) { feedback(false); show_timers(T(T_HINT_STOP_FIRST)); return; }
             timer_editor_open(&editor, t->duration_s);
             screen = SCREEN_EDIT;
         } else { selected ^= 1u; show_timers(NULL); }
@@ -440,11 +446,11 @@ static bool alarm_screen_input(const input_event_t *e) {
                 alarm_entry_t a = settings.alarms[alarm_selected];
                 a.enabled = !a.enabled;
                 save_alarm(alarm_selected, &a);
-                alarm_hint = a.enabled ? "switched on" : "switched off";
+                alarm_hint = T(a.enabled ? T_HINT_SWITCHED_ON : T_HINT_SWITCHED_OFF);
             } else {
                 settings.alarm_ramp = !settings.alarm_ramp;
                 settings_save(&settings);
-                alarm_hint = settings.alarm_ramp ? "fade-in on" : "fade-in off";
+                alarm_hint = T(settings.alarm_ramp ? T_HINT_FADE_ON : T_HINT_FADE_OFF);
             }
         } else if (e->key == KEY_MINUS || e->key == KEY_ALARM) screen = SCREEN_HOME;
         else return e->key == KEY_TIMER_MODE ? false : true;
@@ -464,15 +470,15 @@ static bool alarm_screen_input(const input_event_t *e) {
             preview_stop();
             g2_alarm_editor_result_t r = g2_alarm_editor_next(ed);
             alarm_hint = NULL;
-            if (r == G2_AE_SAVE) { save_alarm(ed->slot, &ed->draft); open_alarms("saved"); }
-            else if (r == G2_AE_REFUSED) alarm_hint = "choose at least one day";
+            if (r == G2_AE_SAVE) { save_alarm(ed->slot, &ed->draft); feedback(true); open_alarms(T(T_HINT_SAVED)); }
+            else if (r == G2_AE_REFUSED) { alarm_hint = T(T_HINT_ONE_DAY); feedback(false); }
         } else if (e->key == KEY_SETTINGS && sound_field) {
             if (alarm_preview) preview_stop(); else preview_start(&ed->draft);
         } else if (e->key == KEY_MINUS) {
             preview_stop();
             alarm_hint = NULL;
-            if (g2_alarm_editor_back(ed) == G2_AE_CANCEL) open_alarms("cancelled");
-        } else if (e->key == KEY_TIMER_MODE) { preview_stop(); open_alarms("cancelled"); }
+            if (g2_alarm_editor_back(ed) == G2_AE_CANCEL) open_alarms(T(T_HINT_CANCELLED));
+        } else if (e->key == KEY_TIMER_MODE) { preview_stop(); open_alarms(T(T_HINT_CANCELLED)); }
         return true;
     }
     // SCREEN_ALARM_VOLUME: the signal plays at the edited volume (with the fade-in when on)
@@ -488,48 +494,157 @@ static bool alarm_screen_input(const input_event_t *e) {
         settings.alarm_volume = (uint8_t)volume_draft; settings.alarm_ramp = ramp_draft;
         settings_save(&settings);
         printf("[ALARM] volume %u %%, fade-in %s\n", volume_draft, ramp_draft ? "on" : "off");
-        open_alarms("saved");
-    } else if (e->key == KEY_MINUS || e->key == KEY_TIMER_MODE) { preview_stop(); open_alarms("cancelled"); }
+        open_alarms(T(T_HINT_SAVED));
+    } else if (e->key == KEY_MINUS || e->key == KEY_TIMER_MODE) { preview_stop(); open_alarms(T(T_HINT_CANCELLED)); }
     return true;
 }
 
 static void show_next_alarm(void) {
-    char top[32], bottom[40];
+    char top[64], bottom[80];
     ds1302_datetime_t next;
-    static const char *const wd[] = {"", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
     int z = g2_alarms_next_snooze(&alarms);
     const ds1302_datetime_t *local = trusted_local();
     int n = local ? alarm_next_occurrence(settings.alarms, local, &next) : -1;
-    snprintf(top, sizeof top, "Next alarm");
-    if (z >= 0) snprintf(bottom, sizeof bottom, "Snoozed %d: %02u:%02u", z + 1, alarms.snooze[z].hour, alarms.snooze[z].minute);
-    else if (n >= 0) snprintf(bottom, sizeof bottom, "%s %02u.%02u. %02u:%02u  (alarm %d)", wd[next.weekday % 8u], next.day, next.month,
+    snprintf(top, sizeof top, "%s", T(T_NEXT_ALARM));
+    if (z >= 0) snprintf(bottom, sizeof bottom, T(T_SNOOZED_LINE), z + 1, alarms.snooze[z].hour, alarms.snooze[z].minute);
+    else if (n >= 0) snprintf(bottom, sizeof bottom, T(T_NEXT_LINE), i18n_weekday(next.weekday), next.day, next.month,
                               next.hour, next.minute, n + 1);
-    else snprintf(bottom, sizeof bottom, local ? "None enabled" : "Clock time not set");
+    else snprintf(bottom, sizeof bottom, "%s", T(local ? T_NONE_ENABLED : T_TIME_NOT_SET));
     ui_overlay(top, bottom, 3000);
     printf("[ALARM] next: %s\n", bottom);
 }
 
 // Clock screen texts: next alarm or snooze in the date line, missed alarm in the bottom line.
 static void update_alarm_view(void) {
-    static char alarm_text[16], notice[48];
-    static const char *const wd[] = {"", "Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"};
+    static char alarm_text[32], notice[80];
     int z = g2_alarms_next_snooze(&alarms);
     view.alarm_snoozed = z >= 0;
     alarm_text[0] = 0;
     ds1302_datetime_t next;
     uint64_t a, b;
     const ds1302_datetime_t *local = trusted_local();
-    if (z >= 0) snprintf(alarm_text, sizeof alarm_text, "Zz %02u:%02u", alarms.snooze[z].hour, alarms.snooze[z].minute);
+    // U+E000 bell (next alarm), U+E001 "zz" (snoozed): drawn icons in the OLED font
+    if (z >= 0) snprintf(alarm_text, sizeof alarm_text, "\uE001%02u:%02u", alarms.snooze[z].hour, alarms.snooze[z].minute);
     else if (local && alarm_next_occurrence(settings.alarms, local, &next) >= 0) {
         bool soon = clock_datetime_to_utc(local, &a) && clock_datetime_to_utc(&next, &b) && b - a < 86400u;
-        if (soon) snprintf(alarm_text, sizeof alarm_text, "A %02u:%02u", next.hour, next.minute);
-        else snprintf(alarm_text, sizeof alarm_text, "A %s %02u:%02u", wd[next.weekday % 8u], next.hour, next.minute);
+        if (soon) snprintf(alarm_text, sizeof alarm_text, "\uE000%02u:%02u", next.hour, next.minute);
+        else snprintf(alarm_text, sizeof alarm_text, "\uE000%s %02u:%02u", i18n_weekday(next.weekday), next.hour, next.minute);
     }
     view.alarm_text = alarm_text;
     int m = g2_alarms_first_missed(&alarms);
-    if (m >= 0) snprintf(notice, sizeof notice, "Missed alarm %d %02u:%02u - touch a key", m + 1,
+    if (m >= 0) snprintf(notice, sizeof notice, T(T_MISSED_LINE), m + 1,
                          alarms.missed_hour[m], alarms.missed_minute[m]);
     view.notice = m >= 0 ? notice : NULL;
+}
+
+// ---- Music player (0.4, controls approved 2026-11-30, as G1 where possible) --------------------
+// ALARM hold on the clock opens it; MODE returns to the clock while the music keeps playing; MODE,
+// MINUS or ALARM hold stop it. Muting pauses it. An alarm, a finished timer or the birthday melody
+// interrupts it: the music then stays paused and PLAY restarts the track (as G1 decided for timers).
+static struct {
+    bool on, paused, restart;
+    music_playlist_t list;
+    music_sleep_t sleep;
+    uint8_t track;              // file number NNN in music/
+    unsigned count;
+    char path[24];
+} mp;
+
+static unsigned music_track_count(void) { return music_catalog_count(music_tracks); }
+static uint8_t music_track_at(unsigned index) {          // 1-based position -> file number
+    for (unsigned n = 1; n <= 255u; ++n)
+        if (track_present(n) && !--index) return (uint8_t)n;
+    return 0;
+}
+static unsigned music_index_of(uint8_t track) {
+    unsigned i = 0;
+    for (unsigned n = 1; n <= track && n <= 255u; ++n) if (track_present(n)) ++i;
+    return i;
+}
+
+static bool music_play_current(void) {
+    mp.track = music_track_at(mp.list.current);
+    snprintf(mp.path, sizeof mp.path, "music/%03u.mp3", mp.track);
+    mp.paused = mp.restart = false;
+    apply_volume(to_ms_since_boot(get_absolute_time()));
+    if (player_mp3(mp.path)) return true;
+    mp.paused = true; mp.restart = true;
+    return false;
+}
+
+static void music_open(void) {
+    if (mp.on) { screen = SCREEN_PLAYER; return; }
+    mp.count = music_track_count();
+    if (!sd_ok || !mp.count) { ui_overlay(T(T_MUSIC), T(T_NO_MUSIC), 2000); feedback(false); return; }
+    music_playlist_init(&mp.list, (uint8_t)mp.count, random32());
+    mp.sleep = (music_sleep_t){0};
+    mp.on = true;
+    screen = SCREEN_PLAYER;
+    if (!audio_reserved()) music_play_current(); else { mp.paused = mp.restart = true; }
+    printf("[MUSIC] open: %u tracks, %s\n", mp.count, music_playlist_mode_name(mp.list.mode));
+}
+
+static bool music_playing_now(void) { return mp.on && player_active() && !strcmp(player_source(), mp.path); }
+
+static void music_close(void) {
+    if (!mp.on) return;
+    if (music_playing_now()) player_stop();
+    mp.on = false;
+    if (screen == SCREEN_PLAYER) screen = SCREEN_HOME;
+    puts("[MUSIC] closed");
+}
+
+static void music_toggle_pause(void) {
+    if (!mp.on || audio_reserved()) return;
+    if (mp.restart || !music_playing_now()) { music_play_current(); return; }
+    if (player_paused()) { player_resume(); mp.paused = false; } else { player_pause(); mp.paused = true; }
+    printf("[MUSIC] %s\n", mp.paused ? "paused" : "playing");
+}
+
+static void music_step(int dir) {
+    if (!mp.on || audio_reserved()) return;
+    if (dir > 0) music_playlist_next(&mp.list, false); else music_playlist_previous(&mp.list);
+    music_play_current();
+}
+
+// Called every loop: next track at the end, interruption by alarms/timers/birthday, sleep timer.
+static void music_service(uint64_t now) {
+    if (!mp.on) return;
+    if (music_sleep_expired(&mp.sleep, now)) { puts("[MUSIC] sleep timer: stop"); music_close(); return; }
+    if (mp.paused || mp.restart) return;
+    if (music_playing_now()) return;
+    if (audio_reserved() || alert_owner || finished_index() >= 0) {   // someone else took the output
+        mp.paused = mp.restart = true;
+        puts("[MUSIC] interrupted: paused, the track restarts on play");
+        return;
+    }
+    music_playlist_next(&mp.list, true);                // the track ended
+    if (!music_play_current()) puts("[MUSIC] track cannot be opened: paused");
+}
+
+static void player_input(const input_event_t *e, bool hold) {
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    if (e->type == INPUT_TURN) { if (e->key == KEY_TIMER_ENC) music_step(e->steps > 0 ? 1 : -1); return; }
+    switch (e->key) {
+    case KEY_TIMER_ENC: if (!hold) music_toggle_pause(); break;
+    case KEY_SETTINGS: music_step(1); break;
+    case KEY_MINUS: if (hold) music_close(); else music_step(-1); break;
+    case KEY_ALARM:
+        if (hold) music_close();
+        else { music_playlist_cycle_mode(&mp.list); printf("[MUSIC] mode %s\n", music_playlist_mode_name(mp.list.mode)); }
+        break;
+    case KEY_MODE: if (hold) music_close(); else screen = SCREEN_HOME; break;
+    case KEY_TIMER_MODE:
+        if (hold) {                                      // start / reset the selected timer, music keeps playing
+            g2_timer_t *t = &timers[selected];
+            if (t->state == G2_TIMER_STOPPED) {
+                g2_timer_start(t, now); feedback(true);
+                printf("[TIMER] T%u started from the player\n", selected + 1);
+            } else { g2_timer_reset(t); printf("[TIMER] T%u reset from the player\n", selected + 1); }
+        } else printf("[MUSIC] sleep %u min\n", music_sleep_cycle(&mp.sleep, now));
+        break;
+    default: break;
+    }
 }
 
 static void handle_input(const input_event_t *e) {
@@ -577,29 +692,29 @@ static void handle_input(const input_event_t *e) {
         int v = (int)settings.volume + e->steps * 2;
         settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
         show_volume();
+        volume_led_until_ms = to_ms_since_boot(get_absolute_time()) + 2000u;
         return;
     }
-    if (screen >= SCREEN_ALARMS && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
+    if (screen == SCREEN_PLAYER && e->key != KEY_VOLUME_ENC) { player_input(e, hold); return; }
+    if (screen >= SCREEN_ALARMS && screen != SCREEN_PLAYER && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
     if (e->key == KEY_VOLUME_ENC && !hold) {       // mute toggle (music, timers; alarms still ring)
         muted = !muted;
+        if (muted && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; }   // as G1
         show_volume();
+        volume_led_until_ms = to_ms_since_boot(get_absolute_time()) + 2000u;
         return;
     }
     if (e->key == KEY_MINUS && screen == SCREEN_TIMERS) { screen = SCREEN_HOME; return; }   // back to the clock
     if (e->key == KEY_MINUS && hold) { show_next_alarm(); return; }
     if (e->key == KEY_ALARM && !hold) {            // alarm list; with snoozes pending: cancel them (as G1)
         unsigned n = g2_alarms_cancel_snoozes(&alarms);
-        if (n) { ui_overlay("Snooze cancelled", n > 1 ? "all alarms" : "", 1500); printf("[ALARM] %u snooze(s) cancelled\n", n); }
+        if (n) { ui_overlay(T(T_SNOOZE_CANCELLED), n > 1 ? T(T_ALL_ALARMS) : "", 1500); printf("[ALARM] %u snooze(s) cancelled\n", n); }
         else open_alarms(NULL);
         return;
     }
-    if (e->key == KEY_ALARM && hold) {             // until the player screen exists: start/stop music 1
-        if (player_active() && !player_alerting() && !audio_reserved()) player_stop();
-        else if (sd_ok && !player_active()) player_mp3("music/001.mp3");
-        return;
-    }
-    ui_overlay(inputs_key_name(e->key), hold ? "long press" : "short press", 800);
+    if (e->key == KEY_ALARM && hold) { music_open(); return; }   // the music player
+    ui_overlay(inputs_key_name(e->key), T(hold ? T_LONG_PRESS : T_SHORT_PRESS), 800);
 }
 
 static void draw(uint64_t now) {
@@ -634,6 +749,12 @@ static void draw(uint64_t now) {
     if (screen == SCREEN_EDIT) { ui_timer_editor(selected, &editor); return; }
     if (screen == SCREEN_ALARM_EDIT) { ui_alarm_editor(&alarm_editor, alarm_preview, alarm_hint); return; }
     if (screen == SCREEN_ALARM_VOLUME) { ui_alarm_volume(volume_draft, ramp_draft); return; }
+    if (screen == SCREEN_PLAYER) {
+        ui_player_t pv = {mp.track, music_index_of(mp.track), mp.count, mp.list.mode, mp.paused || player_paused(), !sd_ok,
+                          music_playing_now() ? player_position_s() : 0, music_sleep_minutes(&mp.sleep, now), view.timers};
+        ui_player(&pv);
+        return;
+    }
     if (now >= screen_until_ms) { screen = SCREEN_HOME; ui_clock(&view); return; }
     if (screen == SCREEN_ALARMS) { ui_alarm_list(settings.alarms, alarm_selected, settings.alarm_volume, settings.alarm_ramp, alarm_hint); return; }
     ui_timers(view.timers, selected, timer_hint);
@@ -658,6 +779,7 @@ static void help(void) {
     puts("          (timer set works on a stopped timer; reset a paused one first)");
     puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
+    puts("          lang ru|de|en (OLED language)");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
@@ -784,6 +906,7 @@ static void handle(char *line) {
         snprintf(settings.wifi_ssid, sizeof settings.wifi_ssid, "%s", arg);
         snprintf(settings.wifi_password, sizeof settings.wifi_password, "%s", pass ? pass : "");
         if (radio_ok) network_time_configure_profiles(settings.wifi_ssid, settings.wifi_password, "", "");
+        wifi_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
         settings_save(&settings);
     } else if (!strcmp(line, "wifi-forget")) {
         settings.wifi_ssid[0] = settings.wifi_password[0] = 0;
@@ -819,6 +942,11 @@ static void handle(char *line) {
         settings_save(&settings);
     } else if (!strcmp(line, "alarm-ramp") && arg) { settings.alarm_ramp = !strcmp(arg, "on"); settings_save(&settings); }
     else if (!strcmp(line, "next-alarm")) show_next_alarm();
+    else if (!strcmp(line, "lang") && arg) {
+        ui_lang_t l = !strcmp(arg, "de") ? LANG_DE : !strcmp(arg, "en") ? LANG_EN : !strcmp(arg, "ru") ? LANG_RU : LANG_COUNT;
+        if (l == LANG_COUNT) puts("[UI] usage: lang ru|de|en");
+        else { settings.ui_lang = (uint8_t)l; i18n_set(l); settings_save(&settings); printf("[UI] language %s\n", i18n_code(l)); }
+    }
     else if (!strcmp(line, "tracks")) scan_music();
     else if (!strcmp(line, "bday")) { if (arg) bday_command(arg); else list_birthdays(); }
     else if (!strcmp(line, "bday-test") && arg) {
@@ -833,8 +961,9 @@ static void handle(char *line) {
         char path[32];
         if (isdigit((unsigned char)arg[0])) snprintf(path, sizeof path, "music/%03d.mp3", atoi(arg));
         else snprintf(path, sizeof path, "%s", arg);
+        music_close();                              // a test file replaces the music player
         if (sd_ok) player_mp3(path); else puts("[MP3] card not ready (sd)");
-    } else if (!strcmp(line, "stop")) player_stop();
+    } else if (!strcmp(line, "stop")) { music_close(); player_stop(); }
     else if (!strcmp(line, "vol") && arg) { int v = atoi(arg); settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); muted = false; show_volume(); }
     else if (!strcmp(line, "flip") && arg) { settings.oled_flip = !strcmp(arg, "on"); ssd1322_flip(settings.oled_flip); }
     else if (!strcmp(line, "contrast") && arg) { settings.oled_contrast = (uint8_t)atoi(arg); ssd1322_contrast(settings.oled_contrast); }
@@ -881,12 +1010,16 @@ int main(void) {
     ssd1322_init(oled_reset, G2_PIN_OLED_RESET >= 0 ? 1 : 0);
     ssd1322_flip(settings.oled_flip);
     ssd1322_contrast(settings.oled_contrast);
-    ui_splash(CLOCK_DEVICE_MODEL, "version " G2_FIRMWARE_VERSION);
+    i18n_set((ui_lang_t)settings.ui_lang);
+    char version_line[48];
+    snprintf(version_line, sizeof version_line, T(T_VERSION), G2_FIRMWARE_VERSION);
+    ui_splash(CLOCK_DEVICE_MODEL, version_line);
 
     // Radio first: cyw43_arch_init loads the chip firmware and blocks (742 ms gap in the bring-up test).
     radio_ok = cyw43_arch_init() == PICO_OK;
     network_time_init(radio_ok);
     if (radio_ok && settings.wifi_ssid[0]) network_time_configure_profiles(settings.wifi_ssid, settings.wifi_password, "", "");
+    wifi_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
 
     bme280_init();
     inputs_init((touch_polarity_t)settings.touch_polarity);
@@ -921,6 +1054,7 @@ int main(void) {
         player_service();
         alarms_service(now);
         timers_service(now);
+        music_service(now);
         apply_volume(now);
         if (radio_ok) {
             ds1302_datetime_t local;
@@ -933,7 +1067,9 @@ int main(void) {
             refresh_climate(now);
             update_network_text(now);
             view.network = network_text;
-            view.playing = player_active() && !player_alerting() && !audio_reserved() ? player_source() : NULL;
+            static char playing[32];
+            if (mp.on) snprintf(playing, sizeof playing, "\u266A %03u %s", mp.track, mp.paused || player_paused() ? "||" : "");
+            view.playing = mp.on ? playing : NULL;
             update_alarm_view();
             for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
                 view.timers[i] = (ui_timer_t){timers[i].state, g2_timer_remaining_s(&timers[i], now), timers[i].started_s, timers[i].duration_s};

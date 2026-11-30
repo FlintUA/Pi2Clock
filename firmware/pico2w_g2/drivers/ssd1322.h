@@ -25,5 +25,7 @@ void ssd1322_raw(uint8_t cmd, const uint8_t *args, unsigned count);             
 void fb_clear(uint8_t grey);
 void fb_pixel(int x, int y, uint8_t grey);
 void fb_rect(int x, int y, int w, int h, uint8_t grey);
-int fb_text_small(int x, int y, const char *text, uint8_t max_grey);   // returns end x
+int fb_text_small(int x, int y, const char *text, uint8_t max_grey);   // UTF-8; returns end x
+int fb_text_width_small(const char *text);                              // pixels (7 per code point)
+uint32_t utf8_next(const char **text);                                  // next code point, advances
 int fb_text_big(int x, int y, const char *text);

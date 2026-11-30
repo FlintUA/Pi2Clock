@@ -106,7 +106,31 @@ T1
 
 **Birthdays:** at the set minute, once per year: OLED `HAPPY BIRTHDAY`, `Birthday N  DD.MM.` and, with a birth year, `turns N`; LEDs a slow rainbow wave; the melody `birthday.mp3` from the card root or the built-in *Happy Birthday* tune (public-domain melody), played once when no alarm or timer signal is sounding. Any key acknowledges (one date per press); the notice ends by itself after 30 minutes. In 0.3 the dates are set over USB (`bday N DD.MM HH:MM [YYYY]`); a SETTINGS menu follows with the other settings.
 
+## Music player
+
+**Decisions 2026-11-30**, implemented in G2 0.4 with the shared playlist and sleep timer of G1 (`music_playlist`, `music_sleep`): tracks `music/NNN.mp3`, modes shuffle / repeat one / in order (each opening starts in shuffle), history for Previous.
+
+| Control (panel key number) | Action |
+| --- | --- |
+| 2-ALARM long on the clock | Open the player; playback starts at once (as G1); with music in the background: back to the player |
+| TIMER encoder press / rotate | Pause and resume / next and previous track |
+| 5-SETTINGS / 4-MINUS short | Next / previous (as G1) |
+| 2-ALARM short | Mode: shuffle → repeat one → in order |
+| 1-TIMER_MODE short / long | Sleep timer off → 15 → 30 → 60 → 90 min / start or reset the selected timer (music keeps playing) |
+| 3-MODE short | Back to the clock; **the music keeps playing** (new in G2; the clock's bottom line shows `♪ 003`) |
+| 3-MODE, 4-MINUS or 2-ALARM long | Stop and close |
+| Volume encoder / press | Volume / mute; **muting pauses the music** (as G1, where it stopped) |
+
+The screen shows the mode, ▶ or ‖ with the track number, its place in the list, the elapsed time in large digits, running timers and the sleep timer. An alarm, a finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
+
+## Interface language
+
+**Decision 2026-11-30:** the OLED texts are Russian and German (English stays for development and kits); `lang ru|de|en` over USB until the SETTINGS menu, saved. The OLED font covers ASCII, German umlauts and ß, Russian and Ukrainian Cyrillic, ° and a few symbols, plus two drawn icons: a bell for the next alarm and "zz" for a snoozed one. All texts live in one table (`firmware/pico2w_g2/app/i18n.h`); a host test checks that every text exists in every language, fits one line and can be drawn.
+
 ## Touch keys
+
+**Prototype order, left to right (confirmed 2026-11-30):** 1 TIMER_MODE, 2 ALARM, 3 MODE, 4 MINUS, 5 SETTINGS. The sensors carry no labels yet; test instructions name them by number. Labels or symbols on the panel are still to be decided.
+
 
 The five TTP223 give one-touch access to important actions; they do not replace the encoder logic. Preliminary mapping (not approved):
 
@@ -174,13 +198,15 @@ Added on 2026-11-24. The four WS2812 are the clock's **silent notification chann
 | Last five seconds of a timer | Timer colour | Countdown 4 → 0 | 5 s |
 | Birthday | Rainbow | Slow running wave | Until acknowledged or 30 min |
 | Missed event | Yellow, one LED | Steady | Until any key is touched; the OLED lists it |
-| Action required (no SD card, battery low) | Blue, one LED | Steady | Until resolved |
+| Action required / error (no SD card, clock time not set, battery low) | **Red**, LED 3 | Steady | Until resolved |
 | Command accepted | Green | Double flash | Once |
-| Command not possible | Yellow | Double flash | Once |
+| Command not possible | **Red** (user decision 2026-11-30: errors and "not possible" are red) | Double flash, slow | Once |
 | Connecting Wi-Fi or speaker | White | Back and forth | While connecting |
 | Hourly signal (optional) | Warm white | One soft wave | Once |
 | Volume change | White | Fill 1–4 | About 2 s after the last change |
 | Microphone active (later) | White | Fast pulsing (≤ 2 per second) | While recording |
+
+**Implemented in G2 0.4 (`app/signals.c`, host-tested):** LED 1–2 = timers 1–2, LED 3 = system (red error, Wi-Fi connecting as a slow white pulse for up to a minute after start-up or a new network), LED 4 = alarms (snoozed breathing yellow, missed steady yellow); whole-strip signals override in this order: alarm ringing, finished timer, birthday, command feedback (green / red double flash), volume fill 1–4 for 2 s, timer countdown 4 → 0. Hourly signal and night dimming follow with the SETTINGS menu (0.5).
 
 **Option for three timers:** LEDs 1–3 belong to timers 1–3 (each glows dimly in its own colour while running, optionally fading as time runs out, and pulses when it finishes), LED 4 shows alarm, connection and silent-mode states. To be compared with the all-four patterns on the prototype.
 

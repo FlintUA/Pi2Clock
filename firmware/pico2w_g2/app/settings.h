@@ -21,6 +21,8 @@ typedef struct {
     uint8_t alarm_volume;    // 0..100, separate from the music volume
     uint8_t alarm_ramp;      // 1 = fade in over 10 s
     birthday_t birthdays[CLOCK_BIRTHDAY_COUNT];   // last_year is saved when a date fires
+    // Added in 0.4.
+    uint8_t ui_lang;         // ui_lang_t: 0 Russian (default), 1 German, 2 English
 } g2_settings_t;
 
 void settings_defaults(g2_settings_t *s);

@@ -122,13 +122,40 @@ static int draw_glyph(int x, int y, const uint8_t *px, int w, int h, uint8_t max
     return x + w;
 }
 
-int fb_text_small(int x, int y, const char *text, uint8_t max_grey) {
-    for (; *text; ++text) {
-        char c = *text;
-        if (c < 32 || c > 126) c = '?';
-        x = draw_glyph(x, y, font_small_px[c - 32], FONT_SMALL_W, FONT_SMALL_H, max_grey);
+// UTF-8 decoding: one code point per call; malformed bytes become U+FFFD (drawn as '?').
+uint32_t utf8_next(const char **s) {
+    const unsigned char *p = (const unsigned char *)*s;
+    uint32_t c = *p++;
+    int extra = c < 0x80 ? 0 : (c & 0xE0) == 0xC0 ? 1 : (c & 0xF0) == 0xE0 ? 2 : (c & 0xF8) == 0xF0 ? 3 : -1;
+    if (extra < 0) { *s = (const char *)p; return 0xFFFD; }
+    c &= extra == 0 ? 0x7F : extra == 1 ? 0x1F : extra == 2 ? 0x0F : 0x07;
+    for (int i = 0; i < extra; ++i) {
+        if ((*p & 0xC0) != 0x80) { *s = (const char *)p; return 0xFFFD; }
+        c = (c << 6) | (*p++ & 0x3F);
     }
+    *s = (const char *)p;
+    return c;
+}
+
+static const uint8_t *small_glyph(uint32_t cp) {
+    int lo = 0, hi = FONT_SMALL_COUNT - 1;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (font_small_cp[mid] == cp) return font_small_px[mid];
+        if (font_small_cp[mid] < cp) lo = mid + 1; else hi = mid - 1;
+    }
+    return cp == '?' ? font_small_px[0] : small_glyph('?');
+}
+
+int fb_text_small(int x, int y, const char *text, uint8_t max_grey) {
+    while (*text) x = draw_glyph(x, y, small_glyph(utf8_next(&text)), FONT_SMALL_W, FONT_SMALL_H, max_grey);
     return x;
+}
+
+int fb_text_width_small(const char *text) {
+    int n = 0;
+    while (*text) { utf8_next(&text); ++n; }
+    return n * FONT_SMALL_W;
 }
 
 int fb_text_big(int x, int y, const char *text) {
