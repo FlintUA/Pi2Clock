@@ -29,6 +29,8 @@ typedef struct {
 } ui_clock_t;
 
 void ui_clock(const ui_clock_t *view);
+// Redraw only the fading colon of the clock drawn last (cheap; call about 25 times a second).
+void ui_clock_colon_tick(uint64_t now_ms);
 void ui_overlay(const char *top, const char *bottom, uint32_t ms);   // shown over the clock
 // Volume overlay with a bar; percent < 0 means muted.
 void ui_overlay_volume(int percent, uint32_t ms);

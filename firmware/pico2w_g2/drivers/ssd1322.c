@@ -82,6 +82,27 @@ void ssd1322_flush(void) {
     end();
 }
 
+// Part of the frame buffer only (whole 4-pixel columns): used for the fading clock colon, so the
+// shared SPI bus is not loaded with full frames 25 times a second.
+void ssd1322_flush_rect(int x, int y, int w, int h) {
+    if (w <= 0 || h <= 0) return;
+    if (x < 0) { w += x; x = 0; }
+    if (y < 0) { h += y; y = 0; }
+    if (x + w > OLED_W) w = OLED_W - x;
+    if (y + h > OLED_H) h = OLED_H - y;
+    if (w <= 0 || h <= 0) return;
+    int c0 = x / 4, c1 = (x + w - 1) / 4;
+    uint8_t cols[2] = {(uint8_t)(0x1C + c0), (uint8_t)(0x1C + c1)}, rows[2] = {(uint8_t)y, (uint8_t)(y + h - 1)};
+    command(0x15, cols, 2);
+    command(0x75, rows, 2);
+    begin(false);
+    uint8_t write_ram = 0x5C;
+    spi_write_blocking(OLED_SPI, &write_ram, 1);
+    gpio_put(PIN_DC, 1);
+    for (int r = y; r < y + h; ++r) spi_write_blocking(OLED_SPI, &oled_fb[r * (OLED_W / 2) + c0 * 2], (size_t)(c1 - c0 + 1) * 2);
+    end();
+}
+
 void ssd1322_contrast(uint8_t value) { command(0xC1, &value, 1); }
 void ssd1322_display(bool on) { CMD0(on ? 0xAF : 0xAE); }
 void ssd1322_invert(bool on) { CMD0(on ? 0xA7 : 0xA6); }
@@ -189,6 +210,71 @@ int fb_text_clock(int face, int x, int y, const char *text, uint8_t max_grey) {
     }
     return x;
 }
+
+// ---- Clock time "HH:MM" with a centred, fading colon (0.4.8) ---------------------------------
+// style 0: the big font of the classic layout (current font style); 1-3: the clock faces.
+// Digits keep fixed places; the colon is centred in the gap between the ink of its neighbours
+// (a narrow '1' no longer pushes it off centre) and drawn with its own grey level.
+typedef struct { const uint8_t *px; int w, h; } glyph_t;
+static glyph_t time_glyph(int style, char c) {
+    if (style) {
+        const char *hit = strchr(clock_seg_chars, c);
+        return hit && c ? (glyph_t){clock_face_px(style)[hit - clock_seg_chars], CLOCK_SEG_W, CLOCK_SEG_H} : (glyph_t){0};
+    }
+    const char *chars = pixel_font ? font_big_pix_chars : font_big_chars;
+    const char *hit = strchr(chars, c);
+    if (!hit || !c) return (glyph_t){0};
+    return pixel_font ? (glyph_t){font_big_pix_px[hit - chars], FONT_BIG_PIX_W, FONT_BIG_PIX_H}
+                      : (glyph_t){font_big_px[hit - chars], FONT_BIG_W, FONT_BIG_H};
+}
+static void ink(glyph_t g, int *l, int *r) {
+    *l = g.w; *r = -1;
+    for (int c = 0; c < g.w; ++c)
+        for (int y = 0; y < g.h; ++y)
+            if (g.px[y * g.w + c]) { if (c < *l) *l = c; if (c > *r) *r = c; break; }
+    if (*r < 0) { *l = 0; *r = g.w - 1; }
+}
+static int time_advance(int style, char c) {
+    bool colon = c == ':' || c == ';';
+    if (style) return colon ? CLOCK_FACE_COLON_W + 3 : CLOCK_SEG_W + 3;
+    return colon ? fb_big_colon_w() : fb_big_digit_w();
+}
+static struct { bool valid; int style, x, y, bx, bw, bh; } colon_last;
+
+int fb_time(int style, int x, int y, const char *t, uint8_t grey, uint8_t colon_grey) {
+    int xs[8], n = 0;
+    for (const char *p = t; *p && n < 8; ++p) { xs[n++] = x; x += time_advance(style, *p); }
+    colon_last.valid = false;
+    for (int i = 0; i < n; ++i) {
+        char c = t[i];
+        if (c == ':' || c == ';') continue;
+        glyph_t g = time_glyph(style, c);
+        if (g.px) draw_glyph(xs[i], y, g.px, g.w, g.h, grey);
+    }
+    for (int i = 1; i + 1 < n; ++i) {
+        if (t[i] != ':' && t[i] != ';') continue;
+        glyph_t a = time_glyph(style, t[i - 1]), b = time_glyph(style, t[i + 1]), k = time_glyph(style, ':');
+        if (!a.px || !b.px || !k.px) continue;
+        int al, ar, bl, br, kl, kr;
+        ink(a, &al, &ar); ink(b, &bl, &br); ink(k, &kl, &kr);
+        int right = xs[i - 1] + ar, left = xs[i + 1] + bl;          // the gap is right+1 .. left-1
+        int cx = (right + 1 + left) / 2 - (kl + kr + 1) / 2;
+        colon_last.valid = true; colon_last.style = style; colon_last.x = cx; colon_last.y = y;
+        colon_last.bx = right + 1; colon_last.bw = left - right - 1; colon_last.bh = k.h;
+        if (t[i] == ':' && colon_grey) draw_glyph(cx, y, k.px, k.w, k.h, colon_grey);
+    }
+    return x;
+}
+
+bool fb_time_colon_refresh(uint8_t colon_grey) {
+    if (!colon_last.valid) return false;
+    glyph_t k = time_glyph(colon_last.style, ':');
+    fb_rect(colon_last.bx, colon_last.y, colon_last.bw, colon_last.bh, 0);
+    if (colon_grey) draw_glyph(colon_last.x, colon_last.y, k.px, k.w, k.h, colon_grey);
+    ssd1322_flush_rect(colon_last.bx, colon_last.y, colon_last.bw, colon_last.bh);
+    return true;
+}
+void fb_time_forget(void) { colon_last.valid = false; }
 
 // Medium digits (seconds beside the big time).
 int fb_mid_w(void) { return pixel_font ? FONT_MID_PIX_W : FONT_MID_W; }

@@ -1,6 +1,7 @@
 #include "ui.h"
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 #include "pico/stdlib.h"
 #include "ssd1322.h"
 #include "i18n.h"
@@ -68,6 +69,14 @@ static int icon_muted(int x, int y) {                 // speaker with a cross
     return x + 12;
 }
 
+// The colon fades in and out once per second (0.4.8, user request: smooth instead of on/off):
+// full at the start of a second, dark at the half.
+static uint8_t colon_grey(uint64_t now) {
+    float t = (float)(now % 1000u) / 1000.0f;
+    return (uint8_t)lroundf(7.5f + 7.5f * cosf(6.2831853f * t));
+}
+void ui_clock_colon_tick(uint64_t now) { fb_time_colon_refresh(colon_grey(now)); }
+
 // A line that is brightest in the middle and fades towards both ends (user choice 2026-11-30).
 static void fade_line(int x0, int y0, int len, bool vertical, unsigned max_grey) {
     for (int i = 0; i < len; ++i) {
@@ -86,14 +95,13 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now);
 static void clock_large(const ui_clock_t *v, uint64_t now) {
     char line[64], t[8];
     int face = v->clock_face;
-    // the colon blinks once per second on every layout (user request 2026-11-30)
-    bool colon = now % 1000u < 500u;
-    if (v->rtc_ok) snprintf(t, sizeof t, colon ? "%02u:%02u" : "%02u;%02u", v->local.hour, v->local.minute);
+    if (v->rtc_ok) snprintf(t, sizeof t, "%02u:%02u", v->local.hour, v->local.minute);
     else snprintf(t, sizeof t, "--:--");
     // the block (time, gap, a column of 15 characters) is centred: equal margins left and right
     int block = fb_clock_width("00:00") + 11 + 15 * fb_small_w(), x0 = (OLED_W - block) / 2;
     if (x0 < 0) x0 = 0;
-    int end = v->rtc_ok ? fb_text_clock(face, x0, 1, t, v->rtc_osf ? 7 : 15) : x0 + fb_clock_width("00:00");
+    int end = v->rtc_ok ? fb_time(face, x0, 1, t, v->rtc_osf ? 7 : 15, v->rtc_osf ? 7 : colon_grey(now)) :
+                          x0 + fb_clock_width("00:00");
     if (!v->rtc_ok) fb_rect(x0, 23, end - x0, 2, 6);
     int sx = end + 4, rx = sx + 7;
     fade_line(sx, 1, 48, true, 11);
@@ -165,10 +173,10 @@ void ui_clock(const ui_clock_t *v) {
     }
     if (v->clock_face) { clock_large(v, now); return; }
     if (v->rtc_ok) {
-        snprintf(line, sizeof line, now % 1000u < 500u ? "%02u:%02u" : "%02u;%02u", v->local.hour, v->local.minute);
+        snprintf(line, sizeof line, "%02u:%02u", v->local.hour, v->local.minute);
         // time and seconds centred together (equal margins, user request 2026-11-30)
         int x = (OLED_W - (text_width_big("00:00") + 5 + 2 * fb_mid_w())) / 2;
-        fb_text_big(x, 0, line);
+        fb_time(0, x, 0, line, 15, colon_grey(now));
         snprintf(line, sizeof line, "%02u", v->local.second);
         // seconds in medium digits, bottom-aligned with the big time (larger since 0.4.3, user request)
         fb_text_mid(x + text_width_big("00:00") + 5, fb_big_bottom() - fb_mid_bottom(), line, 9);

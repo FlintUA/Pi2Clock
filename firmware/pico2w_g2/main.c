@@ -747,6 +747,7 @@ static void handle_input(const input_event_t *e) {
 }
 
 static void draw(uint64_t now) {
+    fb_time_forget();               // only ui_clock() leaves a colon for ui_clock_colon_tick()
     if (alarms.ringing >= 0) {
         ui_alarm_ringing((unsigned)alarms.ringing, alarms.ring_hour, alarms.ring_minute, audio_out_get_volume(),
                          (now - alarms.ring_started_ms) % 1000u < 300u);
@@ -1106,6 +1107,8 @@ int main(void) {
             ds1302_datetime_t local;
             if (network_time_service(now, true, true, &local)) network_time_applied(apply_network_time(&local));
         }
+        static uint64_t next_colon;
+        if (now >= next_colon && now < next_frame) { next_colon = now + 40u; ui_clock_colon_tick(now); }
         if (now >= next_frame) {
             next_frame = now + (ui_overlay_active(now) || screen != SCREEN_HOME || finished_index() >= 0 ||
                                 alarms.ringing >= 0 ? 100u : 250u);

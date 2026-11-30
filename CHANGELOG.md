@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.4.8 (2026-11-30): 0.4.6/0.4.7 accepted. The clock colon fades smoothly (cosine, one cycle per second) instead of switching; only the colon's box is sent to the OLED between full frames. The colon is centred between the ink of its neighbouring digits on every layout (a narrow "1" pushed it off centre).
 - G2 firmware 0.4.7 (2026-11-30): the colon blinks once per second on every clock layout; the classic layout's time and seconds are centred with equal margins.
 - G2 firmware 0.4.6 (2026-11-30): fix — 0.4.5 read the new clock-face setting from the tail padding of 0.4.2–0.4.4 settings records (0 = classic layout instead of the default); settings schema `G2S3` now stores the real end of the data so appended fields never overlap old padding. The smooth face's colon blinks once per second; the clock block is centred.
 - G2 firmware 0.4.5 (2026-11-30): large clock layout chosen from mock-ups — time 46 px high in seven-segment (DSEG7, OFL), pixel or smooth digits (Roboto, Apache 2.0), right column with date + ISO week "(49)", full weekday, timers, music or seconds; bottom row with status icons, next alarm and indoor climate; separator lines fading to their ends; earlier layout kept (`clockface`); drawn note icon instead of ♪; ISO week host test.

@@ -38,6 +38,12 @@ int fb_text_mid(int x, int y, const char *text, uint8_t max_grey);    // digits 
 // Large clock digits (28x46): face 1 seven-segment, 2 pixel, 3 smooth; '0'-'9' and ':'.
 int fb_text_clock(int face, int x, int y, const char *text, uint8_t max_grey);
 int fb_clock_width(const char *text);
+// "HH:MM" on the classic big font (style 0) or a clock face (1-3) with the colon centred between its
+// neighbours' ink and drawn with colon_grey (0 = off); fb_time_colon_refresh() redraws only the colon.
+int fb_time(int style, int x, int y, const char *hhmm, uint8_t grey, uint8_t colon_grey);
+bool fb_time_colon_refresh(uint8_t colon_grey);
+void fb_time_forget(void);
+void ssd1322_flush_rect(int x, int y, int w, int h);
 int fb_mid_w(void);
 int fb_mid_bottom(void);
 uint32_t utf8_next(const char **text);                                  // next code point, advances
