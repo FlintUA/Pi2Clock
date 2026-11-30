@@ -37,6 +37,9 @@
 #include "music_sleep.h"
 #include "i18n.h"
 #include "signals.h"
+#include "menu.h"
+#include "lwip/netif.h"
+#include "lwip/ip4_addr.h"
 
 static g2_settings_t settings;
 static bool radio_ok, sd_ok;
@@ -96,7 +99,7 @@ static void refresh_climate(uint64_t now) {
 // derives the output gain from the current owner every loop.
 static bool muted;
 static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME,
-              SCREEN_PLAYER } screen = SCREEN_HOME;
+              SCREEN_PLAYER, SCREEN_MENU } screen = SCREEN_HOME;
 static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)settings.volume, 1500); }
 
 // ---- Alarms and birthdays (0.3, scheme approved 2026-11-29), state --------------------------
@@ -198,9 +201,9 @@ static void alert_update(uint64_t now) {
 // Status strip (0.4.4, variant A): Wi-Fi icon with signal strength, blinking while connecting,
 // crossed when the network is lost ("Нет сети"); nothing when no network is set. "Время не
 // сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day.
+static int32_t rssi = -100;                     // also shown in the SETTINGS menu (Network)
 static void update_status_view(uint64_t now) {
     static uint64_t next_rssi_ms;
-    static int32_t rssi = -100;
     view.wifi = UI_WIFI_NONE; view.status_text = NULL; view.muted = muted;
     if (!radio_ok) return;
     network_home_status_t home = network_time_home_status(now);
@@ -676,6 +679,213 @@ static void player_input(const input_event_t *e, bool hold) {
     }
 }
 
+
+// ---- SETTINGS menu (0.5.0, structure approved 2026-11-30) --------------------------------------
+// Navigation is app/menu.c (host-tested); here the values are applied and the screens filled.
+static menu_t menu;
+static const char *menu_hint;
+static bool menu_hint_strong;
+static uint64_t menu_hint_until_ms;
+static const ui_text_t menu_label[MI_COUNT] = {
+    [MI_DISPLAY] = T_M_DISPLAY, [MI_LANGUAGE] = T_M_LANGUAGE, [MI_TIME] = T_M_TIME, [MI_NETWORK] = T_M_NETWORK,
+    [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
+    [MI_FLIP] = T_M_FLIP, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME};
+static const ui_text_t face_names[4] = {T_FACE_CLASSIC, T_FACE_SEG, T_FACE_PIXEL, T_FACE_SMOOTH};
+
+static int brightness_level(void) { int l = ((int)settings.oled_contrast + 1) / 16; return l < 1 ? 1 : l > 16 ? 16 : l; }
+
+static void menu_fill_ctx(menu_ctx_t *c) {
+    memset(c, 0, sizeof *c);
+    c->value[MI_LANGUAGE] = settings.ui_lang;
+    c->value[MI_FACE] = settings.clock_face;
+    c->value[MI_FONT] = settings.font_smooth ? 1 : 0;
+    c->value[MI_BRIGHTNESS] = brightness_level();
+    c->value[MI_FLIP] = settings.oled_flip ? 1 : 0;
+    if (view.rtc_ok && !view.rtc_osf) {
+        c->year = view.local.year; c->month = view.local.month; c->day = view.local.day;
+        c->hour = view.local.hour; c->minute = view.local.minute;
+    } else { c->year = 2026; c->month = 1; c->day = 1; }
+}
+
+// Live effect of a value (also used to restore the old one). The clock face is only previewed.
+static void menu_apply(menu_item_t it, int v) {
+    switch (it) {
+    case MI_LANGUAGE: i18n_set((ui_lang_t)v); break;
+    case MI_FONT: fb_font_pixel(v == 0); break;
+    case MI_BRIGHTNESS: ssd1322_contrast((uint8_t)(v * 16 - 1)); break;
+    case MI_FLIP: ssd1322_flip(v != 0); break;
+    default: break;
+    }
+}
+
+static void menu_say(ui_text_t id, bool strong) {
+    menu_hint = T(id); menu_hint_strong = strong;
+    menu_hint_until_ms = to_ms_since_boot(get_absolute_time()) + 3000u;
+}
+
+static void menu_exit(void) { screen = SCREEN_HOME; menu_hint = NULL; puts("[MENU] closed"); }
+
+static void menu_handle(menu_result_t r) {
+    switch (r.kind) {
+    case MENU_R_PREVIEW: menu_apply(r.item, r.value); break;
+    case MENU_R_REVERT: menu_apply(r.item, r.value); break;
+    case MENU_R_COMMIT:
+        menu_apply(r.item, r.value);
+        switch (r.item) {
+        case MI_LANGUAGE: settings.ui_lang = (uint8_t)r.value; break;
+        case MI_FACE: settings.clock_face = (uint8_t)r.value; break;
+        case MI_FONT: settings.font_smooth = (uint8_t)r.value; break;
+        case MI_BRIGHTNESS: settings.oled_contrast = (uint8_t)(r.value * 16 - 1); break;
+        case MI_FLIP: settings.oled_flip = (uint8_t)r.value; break;
+        default: break;
+        }
+        settings_save(&settings);
+        printf("[MENU] item %d = %d saved\n", (int)r.item, r.value);
+        menu_say(T_HINT_SAVED, true);
+        feedback(true);
+        break;
+    case MENU_R_ACTION: {                      // MI_SYNC: compare the clock with the Internet now
+        bool ready = radio_ok && network_time_home_status(to_ms_since_boot(get_absolute_time())).state == NETWORK_HOME_READY;
+        if (ready) { network_time_request(); menu_say(T_HINT_SYNC_SENT, true); feedback(true); puts("[MENU] NTP requested"); }
+        else { menu_say(T_NO_NETWORK, true); feedback(false); puts("[MENU] NTP refused: no network"); }
+        break;
+    }
+    case MENU_R_SET_TIME: {
+        ds1302_datetime_t t = {menu.dt[DT_YEAR], (uint8_t)menu.dt[DT_MONTH], (uint8_t)menu.dt[DT_DAY], 0,
+                               (uint8_t)menu.dt[DT_HOUR], (uint8_t)menu.dt[DT_MINUTE], 0};
+        if (!clock_berlin_local_valid(&t)) {   // the hour skipped when the clocks go forward
+            menu.mode = MENU_DATETIME; menu.field = DT_HOUR;
+            menu_say(T_HINT_BAD_TIME, true); feedback(false);
+        } else if (rtc_write_local(&t)) {
+            if (radio_ok) network_time_manual_adjusted();
+            printf("[RTC] set from the menu to %04u-%02u-%02u %02u:%02u\n", t.year, t.month, t.day, t.hour, t.minute);
+            menu_say(T_HINT_TIME_SET, true); feedback(true);
+        } else { menu_say(T_HINT_RTC_FAIL, true); feedback(false); }
+        break;
+    }
+    case MENU_R_EXIT: menu_exit(); break;
+    case MENU_R_NONE: break;
+    }
+}
+
+static void menu_start(void) {
+    menu_open(&menu);
+    menu_hint = NULL;
+    screen = SCREEN_MENU;
+    puts("[MENU] opened");
+}
+
+// Information pages: rows of label and value.
+static unsigned menu_info_rows(menu_item_t page, ui_menu_row_t rows[8]) {
+    static char ip[20], dbm[20], ago[32], tracks[12];
+    unsigned n = 0;
+    if (page == MI_NETWORK) {
+        uint64_t now = to_ms_since_boot(get_absolute_time());
+        network_home_status_t home = {NETWORK_HOME_OFFLINE, 0};
+        network_reference_status_t ref = {0};
+        if (radio_ok) { home = network_time_home_status(now); ref = network_time_reference_status(now); }
+        bool ready = radio_ok && home.state == NETWORK_HOME_READY;
+        ui_text_t st = !radio_ok ? T_RADIO_OFF : home.state == NETWORK_HOME_UNCONFIGURED ? T_I_NOT_SET_UP :
+                       ready ? T_I_CONNECTED : home.state == NETWORK_HOME_CONNECTING || home.state == NETWORK_HOME_ADDRESS ?
+                       T_I_CONNECTING : T_NO_NETWORK;
+        rows[n++] = (ui_menu_row_t){T(T_I_STATE), T(st)};
+        // the network name is shown on the OLED only, never printed (USB log, reports)
+        rows[n++] = (ui_menu_row_t){T(T_I_NAME), settings.wifi_ssid[0] ? settings.wifi_ssid : "-"};
+        snprintf(ip, sizeof ip, "-");
+        if (ready) {
+            cyw43_arch_lwip_begin();
+            snprintf(ip, sizeof ip, "%s", ip4addr_ntoa(netif_ip4_addr(&cyw43_state.netif[CYW43_ITF_STA])));
+            cyw43_arch_lwip_end();
+        }
+        rows[n++] = (ui_menu_row_t){T(T_I_IP), ip};
+        if (ready) snprintf(dbm, sizeof dbm, T(T_I_DBM), (int)rssi); else snprintf(dbm, sizeof dbm, "-");
+        rows[n++] = (ui_menu_row_t){T(T_I_SIGNAL), dbm};
+        if (!ref.synced) snprintf(ago, sizeof ago, "%s", T(T_I_NEVER));
+        else if (ref.sync_age < 7200u) snprintf(ago, sizeof ago, T(T_I_AGO_MIN), (unsigned long)(ref.sync_age / 60u));
+        else snprintf(ago, sizeof ago, T(T_I_AGO_H), (unsigned long)(ref.sync_age / 3600u));
+        rows[n++] = (ui_menu_row_t){T(T_I_CHECKED), ago};
+    } else if (page == MI_ABOUT) {
+        rows[n++] = (ui_menu_row_t){T(T_I_MODEL), CLOCK_DEVICE_MODEL};
+        rows[n++] = (ui_menu_row_t){T(T_I_VERSION), G2_FIRMWARE_VERSION};
+        rows[n++] = (ui_menu_row_t){T(T_I_BUILD), __DATE__};
+        rows[n++] = (ui_menu_row_t){T(T_I_CARD), T(sd_ok ? T_I_CARD_OK : T_CARD_ERROR)};
+        snprintf(tracks, sizeof tracks, "%u", sd_ok ? music_track_count() : 0u);
+        rows[n++] = (ui_menu_row_t){T(T_I_TRACKS), tracks};
+        rows[n++] = (ui_menu_row_t){T(T_I_SENSOR), T(bme280_present() ? T_I_YES : T_I_NO)};
+    }
+    return n;
+}
+
+static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned size) {
+    switch (it) {
+    case MI_LANGUAGE: return i18n_text((ui_lang_t)v, T_LANGUAGE_NAME);   // each language in its own name
+    case MI_FACE: return T(face_names[v & 3]);
+    case MI_FONT: return T(v ? T_FACE_SMOOTH : T_FACE_PIXEL);
+    case MI_BRIGHTNESS: snprintf(buf, size, "%d / 16", v); return buf;
+    case MI_FLIP: return T(v ? T_ON : T_OFF);
+    default: return "";
+    }
+}
+
+static void menu_draw(uint64_t now) {
+    const char *hint = menu_hint && now < menu_hint_until_ms ? menu_hint : NULL;
+    bool strong = hint && menu_hint_strong;
+    if (menu.mode == MENU_VALUE && menu.open == MI_FACE) {   // live preview of the clock face
+        ui_clock_t pv = view;
+        pv.clock_face = (uint8_t)menu.draft;
+        pv.preview_label = T(face_names[menu.draft & 3]);
+        ui_clock(&pv);
+        return;
+    }
+    if (menu.mode == MENU_DATETIME) {
+        static const ui_text_t fields[DT_FIELDS] = {T_F_DAY, T_F_MONTH, T_F_YEAR, T_F_HOUR, T_F_MINUTE};
+        ui_menu_datetime(T(T_M_SET_TIME), menu.dt, menu.field, T(fields[menu.field]), hint ? hint : T(T_HINT_NEXT_BACK));
+        return;
+    }
+    ui_menu_t m;
+    memset(&m, 0, sizeof m);
+    static char values[8][16];
+    if (menu.mode == MENU_INFO) {
+        m.title = T(menu_label[menu.open]);
+        m.count = menu_info_rows(menu.open, m.rows);
+        m.first = menu.scroll;
+    } else {
+        menu_ctx_t ctx;
+        menu_fill_ctx(&ctx);
+        menu_item_t items[8];
+        m.title = menu.parent == MI_ROOT ? T(T_SETTINGS) : T(menu_label[menu.parent]);
+        m.count = menu_children(menu.parent, items, 8);
+        m.selectable = true; m.selected = menu.cursor; m.editing = menu.mode == MENU_VALUE;
+        for (unsigned i = 0; i < m.count; ++i) {
+            int v = m.editing && i == menu.cursor ? menu.draft : ctx.value[items[i]];
+            const menu_item_info_t *in = menu_info(items[i]);
+            const char *val = in->kind == MK_CHOICE || in->kind == MK_RANGE ? menu_value_text(items[i], v, values[i], sizeof values[i]) :
+                              in->kind == MK_SUB || in->kind == MK_INFO ? ">" : "";
+            m.rows[i] = (ui_menu_row_t){T(menu_label[items[i]]), val};
+        }
+    }
+    m.hint = hint ? hint : T(menu.mode == MENU_VALUE ? T_HINT_CANCEL : T_HINT_BACK);
+    m.hint_strong = strong;
+    ui_menu(&m);
+}
+
+static void menu_input(const input_event_t *e) {
+    menu_ctx_t ctx;
+    menu_fill_ctx(&ctx);
+    ui_menu_row_t rows[8];
+    if (menu.mode == MENU_INFO) ctx.info_lines = menu_info_rows(menu.open, rows);
+    if (e->type == INPUT_TURN) { if (e->key == KEY_TIMER_ENC) menu_handle(menu_rotate(&menu, e->steps, &ctx)); return; }
+    if (e->type != INPUT_RELEASE) return;
+    menu_hint = NULL;
+    if (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) menu_handle(menu_press(&menu, &ctx));
+    else if (e->key == KEY_MINUS) menu_handle(menu_back(&menu));
+    else if (e->key == KEY_ALARM || e->key == KEY_MODE) {   // straight back to the clock
+        menu_result_t r = menu_leave(&menu);
+        if (r.kind == MENU_R_REVERT) menu_handle(r);
+        menu_exit();
+    }
+}
+
 static void handle_input(const input_event_t *e) {
     last_input_ms = to_ms_since_boot(get_absolute_time());
     if (e->type == INPUT_TURN) printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
@@ -724,6 +934,7 @@ static void handle_input(const input_event_t *e) {
         volume_led_until_ms = to_ms_since_boot(get_absolute_time()) + 2000u;
         return;
     }
+    if (screen == SCREEN_MENU && e->key != KEY_VOLUME_ENC) { menu_input(e); return; }
     if (screen == SCREEN_PLAYER && e->key != KEY_VOLUME_ENC) { player_input(e, hold); return; }
     if (screen >= SCREEN_ALARMS && screen != SCREEN_PLAYER && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
@@ -743,6 +954,8 @@ static void handle_input(const input_event_t *e) {
         return;
     }
     if (e->key == KEY_ALARM && hold) { music_open(); return; }   // the music player
+    if (e->key == KEY_SETTINGS && hold) { menu_start(); return; }   // SETTINGS menu (0.5.0)
+    if (e->key == KEY_SETTINGS) { ui_overlay(T(T_HINT_MENU_HOLD), "", 1500); return; }
     ui_overlay(inputs_key_name(e->key), T(hold ? T_LONG_PRESS : T_SHORT_PRESS), 800);
 }
 
@@ -775,7 +988,14 @@ static void draw(uint64_t now) {
         puts("[UI] editor idle for 60 s: cancelled, nothing saved");
         screen = SCREEN_HOME;
     }
+    if (screen == SCREEN_MENU && now > last_input_ms && now - last_input_ms >= EDITOR_IDLE_MS) {
+        menu_result_t r = menu_leave(&menu);           // a value being changed goes back to the saved one
+        if (r.kind == MENU_R_REVERT) menu_handle(r);
+        puts("[MENU] idle for 60 s: closed");
+        menu_exit();
+    }
     if (ui_overlay_active(now) || screen == SCREEN_HOME) { ui_clock(&view); return; }
+    if (screen == SCREEN_MENU) { menu_draw(now); return; }
     if (screen == SCREEN_EDIT) { ui_timer_editor(selected, &editor); return; }
     if (screen == SCREEN_ALARM_EDIT) { ui_alarm_editor(&alarm_editor, alarm_preview, alarm_hint); return; }
     if (screen == SCREEN_ALARM_VOLUME) { ui_alarm_volume(volume_draft, ramp_draft); return; }
@@ -809,7 +1029,7 @@ static void help(void) {
     puts("          (timer set works on a stopped timer; reset a paused one first)");
     puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
-    puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth");
+    puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
@@ -976,7 +1196,7 @@ static void handle(char *line) {
         static const char *const faces[] = {"classic", "seg", "pixel", "smooth"};
         int f = -1;
         for (int i = 0; i < 4; ++i) if (!strcmp(arg, faces[i])) f = i;
-        if (f < 0) puts("[UI] usage: clockface classic|seg|pixel|smooth");
+        if (f < 0) puts("[UI] usage: clockface classic|seg|pixel|smooth | menu");
         else { settings.clock_face = (uint8_t)f; settings_save(&settings); printf("[UI] clock face %s\n", faces[f]); }
     }
     else if (!strcmp(line, "font") && arg) {
@@ -994,6 +1214,7 @@ static void handle(char *line) {
         else { settings.ui_lang = (uint8_t)l; i18n_set(l); settings_save(&settings); printf("[UI] language %s\n", i18n_code(l)); }
     }
     else if (!strcmp(line, "tracks")) scan_music();
+    else if (!strcmp(line, "menu")) { last_input_ms = to_ms_since_boot(get_absolute_time()); menu_start(); }
     else if (!strcmp(line, "bday")) { if (arg) bday_command(arg); else list_birthdays(); }
     else if (!strcmp(line, "bday-test") && arg) {
         unsigned n = (unsigned)atoi(arg);

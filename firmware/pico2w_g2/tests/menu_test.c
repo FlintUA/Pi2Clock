@@ -1,0 +1,94 @@
+// SETTINGS menu navigation (app/menu.c): lists, live values with revert, information pages,
+// the date and time editor.
+#include <assert.h>
+#include <string.h>
+#include "menu.h"
+
+int main(void) {
+    menu_t m;
+    menu_ctx_t ctx;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.value[MI_FACE] = 2; ctx.value[MI_BRIGHTNESS] = 8; ctx.value[MI_LANGUAGE] = 0;
+    ctx.year = 2026; ctx.month = 11; ctx.day = 30; ctx.hour = 21; ctx.minute = 58;
+
+    menu_open(&m);
+    assert(m.mode == MENU_LIST && m.parent == MI_ROOT && menu_selected(&m) == MI_DISPLAY);
+    menu_rotate(&m, -1, &ctx);                                   // wraps to the last row
+    assert(menu_selected(&m) == MI_ABOUT);
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_DISPLAY);
+    assert(menu_back(&m).kind == MENU_R_EXIT);                   // MINUS at the top: clock
+
+    // Display > clock face: live preview, MINUS restores, press saves
+    menu_press(&m, &ctx);
+    assert(m.parent == MI_DISPLAY && menu_selected(&m) == MI_FACE);
+    menu_result_t r = menu_press(&m, &ctx);
+    assert(r.kind == MENU_R_PREVIEW && r.item == MI_FACE && r.value == 2 && m.mode == MENU_VALUE);
+    r = menu_rotate(&m, 2, &ctx);
+    assert(r.kind == MENU_R_PREVIEW && r.value == 0);            // 2 -> 3 -> 0 (wraps)
+    r = menu_back(&m);
+    assert(r.kind == MENU_R_REVERT && r.item == MI_FACE && r.value == 2 && m.mode == MENU_LIST);
+    menu_press(&m, &ctx);
+    menu_rotate(&m, 1, &ctx);
+    r = menu_press(&m, &ctx);
+    assert(r.kind == MENU_R_COMMIT && r.value == 3 && m.mode == MENU_LIST);
+
+    // brightness is clamped, not wrapped
+    menu_rotate(&m, 2, &ctx);
+    assert(menu_selected(&m) == MI_BRIGHTNESS);
+    menu_press(&m, &ctx);
+    r = menu_rotate(&m, 20, &ctx);
+    assert(r.value == 16);
+    r = menu_rotate(&m, -30, &ctx);
+    assert(r.value == 1);
+    r = menu_leave(&m);                                          // ALARM / idle while changing: revert
+    assert(r.kind == MENU_R_REVERT && r.value == 8 && m.parent == MI_ROOT && m.mode == MENU_LIST);
+
+    // back from a submenu returns to its row
+    menu_rotate(&m, 2, &ctx);
+    menu_press(&m, &ctx);
+    assert(m.parent == MI_TIME && menu_selected(&m) == MI_SYNC);
+    assert(menu_press(&m, &ctx).kind == MENU_R_ACTION);
+    assert(menu_back(&m).kind == MENU_R_NONE && m.parent == MI_ROOT && menu_selected(&m) == MI_TIME);
+
+    // date and time editor: 30.11. -> February clamps the day; last field press sets the time
+    menu_press(&m, &ctx);
+    menu_rotate(&m, 1, &ctx);
+    menu_press(&m, &ctx);
+    assert(m.mode == MENU_DATETIME && m.field == DT_DAY && m.dt[DT_DAY] == 30 && m.dt[DT_YEAR] == 2026);
+    menu_rotate(&m, 1, &ctx);                                    // November has 30 days: 30 -> 1
+    assert(m.dt[DT_DAY] == 1);
+    menu_rotate(&m, -1, &ctx);
+    assert(m.dt[DT_DAY] == 30);
+    menu_press(&m, &ctx);
+    menu_rotate(&m, 3, &ctx);                                    // November -> February
+    assert(m.dt[DT_MONTH] == 2 && m.dt[DT_DAY] == 28);
+    menu_press(&m, &ctx);
+    menu_rotate(&m, 2, &ctx);                                    // 2028 is a leap year, the day stays 28
+    assert(m.dt[DT_YEAR] == 2028 && m.dt[DT_DAY] == 28);
+    menu_rotate(&m, 500, &ctx);
+    assert(m.dt[DT_YEAR] == 2099);
+    assert(menu_back(&m).kind == MENU_R_NONE && m.field == DT_MONTH);
+    menu_press(&m, &ctx); menu_press(&m, &ctx);
+    menu_rotate(&m, 3, &ctx);                                    // 21 -> 0
+    assert(m.dt[DT_HOUR] == 0);
+    menu_press(&m, &ctx);
+    r = menu_press(&m, &ctx);
+    assert(r.kind == MENU_R_SET_TIME && m.mode == MENU_LIST);
+    assert(menu_days_in_month(2100, 2) == 28 && menu_days_in_month(2000, 2) == 29);
+
+    // information page scrolls within its lines
+    menu_back(&m);
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_NETWORK);
+    menu_press(&m, &ctx);
+    assert(m.mode == MENU_INFO);
+    ctx.info_lines = 6;
+    menu_rotate(&m, 5, &ctx);
+    assert(m.scroll == 2);
+    menu_rotate(&m, -9, &ctx);
+    assert(m.scroll == 0);
+    menu_back(&m);
+    assert(m.mode == MENU_LIST && menu_leave(&m).kind == MENU_R_EXIT);
+    return 0;
+}

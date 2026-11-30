@@ -101,7 +101,54 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_HINT_PLAYER_KEYS, "MODE: clock  hold: stop",     "MODE: часы  долго: стоп",       "MODE: Uhr  lang: Stopp") \
     X(T_NO_NETWORK,       "No network",                  "Нет сети",                      "Kein Netzwerk") \
     X(T_TIME_UNCHECKED,   "Time not checked",            "Время не сверено",              "Zeit nicht abgeglichen") \
-    X(T_LANGUAGE_NAME,    "English",                     "Русский",                       "Deutsch")
+    X(T_LANGUAGE_NAME,    "English",                     "Русский",                       "Deutsch") \
+    X(T_SETTINGS,         "SETTINGS",                    "НАСТРОЙКИ",                     "EINSTELLUNGEN") \
+    X(T_M_DISPLAY,        "Display",                     "Экран",                         "Anzeige") \
+    X(T_M_LANGUAGE,       "Language",                    "Язык",                          "Sprache") \
+    X(T_M_TIME,           "Time and date",               "Время и дата",                  "Uhrzeit und Datum") \
+    X(T_M_NETWORK,        "Network",                     "Сеть",                          "Netzwerk") \
+    X(T_M_ABOUT,          "About",                       "О часах",                       "Über die Uhr") \
+    X(T_M_FACE,           "Clock face",                  "Циферблат",                     "Zifferblatt") \
+    X(T_M_FONT,           "Text font",                   "Шрифт текста",                  "Schrift") \
+    X(T_M_BRIGHTNESS,     "Brightness",                  "Яркость",                       "Helligkeit") \
+    X(T_M_FLIP,           "Flip display",                "Перевернуть экран",             "Anzeige drehen") \
+    X(T_M_SYNC,           "Check with Internet",         "Сверить по сети",               "Mit Internet abgleichen") \
+    X(T_M_SET_TIME,       "Set manually",                "Установить вручную",            "Manuell stellen") \
+    X(T_FACE_CLASSIC,     "Classic",                     "Классический",                  "Klassisch") \
+    X(T_FACE_SEG,         "Seven-segment",               "Семисегментный",                "7-Segment") \
+    X(T_FACE_PIXEL,       "Pixel",                       "Пиксельный",                    "Pixel") \
+    X(T_FACE_SMOOTH,      "Smooth",                      "Сглаженный",                    "Geglättet") \
+    X(T_HINT_BACK,        "MINUS: back",                 "MINUS: назад",                  "MINUS: zurück") \
+    X(T_HINT_CANCEL,      "MINUS: cancel",               "MINUS: отмена",                 "MINUS: Abbruch") \
+    X(T_HINT_MENU_HOLD,   "SETTINGS long: menu",         "SETTINGS долго: меню",          "SETTINGS lang: Menü") \
+    X(T_HINT_SYNC_SENT,   "Request sent",                "Запрос отправлен",              "Anfrage gesendet") \
+    X(T_HINT_TIME_SET,    "Time set",                    "Время установлено",             "Zeit gestellt") \
+    X(T_HINT_BAD_TIME,    "No such time",                "Такого времени нет",            "Diese Zeit gibt es nicht") \
+    X(T_HINT_RTC_FAIL,    "Clock not responding",        "Часы не отвечают",              "Uhr antwortet nicht") \
+    X(T_F_DAY,            "Day",                         "День",                          "Tag") \
+    X(T_F_MONTH,          "Month",                       "Месяц",                         "Monat") \
+    X(T_F_YEAR,           "Year",                        "Год",                           "Jahr") \
+    X(T_I_STATE,          "State",                       "Состояние",                     "Status") \
+    X(T_I_CONNECTED,      "Connected",                   "Подключено",                    "Verbunden") \
+    X(T_I_CONNECTING,     "Connecting...",               "Подключение...",                "Verbinde...") \
+    X(T_I_NOT_SET_UP,     "Not set up",                  "Не настроена",                  "Nicht eingerichtet") \
+    X(T_I_NAME,           "Network name",                "Имя сети",                      "Netzname") \
+    X(T_I_IP,             "IP address",                  "IP-адрес",                      "IP-Adresse") \
+    X(T_I_SIGNAL,         "Signal",                      "Сигнал",                        "Signal") \
+    X(T_I_DBM,            "%d dBm",                      "%d дБм",                        "%d dBm") \
+    X(T_I_CHECKED,        "Time checked",                "Время сверено",                 "Zeit abgeglichen") \
+    X(T_I_AGO_MIN,        "%lu min ago",                 "%lu мин назад",                 "Vor %lu min") \
+    X(T_I_AGO_H,          "%lu h ago",                   "%lu ч назад",                   "Vor %lu h") \
+    X(T_I_NEVER,          "Not yet",                     "Ещё нет",                       "Noch nicht") \
+    X(T_I_MODEL,          "Model",                       "Модель",                        "Modell") \
+    X(T_I_VERSION,        "Version",                     "Версия",                        "Version") \
+    X(T_I_BUILD,          "Build",                       "Сборка",                        "Build") \
+    X(T_I_CARD,           "SD card",                     "SD-карта",                      "SD-Karte") \
+    X(T_I_CARD_OK,        "OK",                          "В порядке",                     "OK") \
+    X(T_I_TRACKS,         "Music tracks",                "Музыкальных треков",            "Musiktitel") \
+    X(T_I_SENSOR,         "Climate sensor",              "Датчик климата",                "Klimasensor") \
+    X(T_I_YES,            "Yes",                         "Есть",                          "Ja") \
+    X(T_I_NO,             "No",                          "Нет",                           "Nein")
 
 typedef enum {
 #define UI_TEXT_ID(id, en, ru, de) id,

@@ -140,9 +140,33 @@ The screen shows the mode, ▶ or ‖ with the track number, its place in the li
 
 - Digits 28×46: **seven-segment** (DSEG7 Classic Bold, SIL OFL 1.1), **pixel** and **smooth** (Roboto Bold, Apache 2.0, pixel = no anti-aliasing). Licences in `firmware/pico2w_g2/drivers/fonts/`.
 - Separators: a vertical and a horizontal line, brightest in the middle and fading to their ends (user choice over full, inset and dotted lines).
-- Seconds: shown as ":52" in the first free line of the right column; they give way to timers and music. The colon fades in and out once every two seconds (0.5 Hz) on every layout (0.4.7 blink, 0.4.8 smooth fade, user request) and is centred between the ink of the neighbouring digits (0.4.8). A seven-segment "1" uses the right segments, so "21" shows a wide gap between its digits — as on real seven-segment clocks. The block of time and column is centred with equal margins (0.4.6; the classic layout's time and seconds since 0.4.7).
+- Seconds: shown as ":52" in the first free line of the right column; they give way to timers and music. The colon blinks on every layout: on for one second, off for the next (0.5 Hz, on in even RTC seconds; user decision 2026-11-30 after trying a 1 Hz blink in 0.4.7 and smooth fades in 0.4.8/0.4.9) and is centred between the ink of the neighbouring digits (0.4.8). A seven-segment "1" uses the right segments, so "21" shows a wide gap between its digits — as on real seven-segment clocks. The block of time and column is centred with equal margins (0.4.6; the classic layout's time and seconds since 0.4.7).
 - Later: show how the clock is connected (home network or the clock's own access point) once the direct mode exists (user request 2026-11-30).
 - The bottom row: Wi-Fi and mute icons, then the next alarm (bell) or snooze (zz), or a problem in words; the indoor climate at the right, the pressure only when it fits. A missed alarm takes the whole row until acknowledged.
+
+## SETTINGS menu
+
+**Structure approved 2026-11-30; G2 0.5.0 has the menu itself and the first five items, 0.5.1 adds the rest.** Navigation logic: `firmware/pico2w_g2/app/menu.c` (host test `g2_menu`).
+
+| Control | Action |
+| --- | --- |
+| 5-SETTINGS long on the clock or timer view | Open the menu (a short touch only shows "SETTINGS долго: меню") |
+| TIMER encoder turn | Move through the list; change the value being edited |
+| TIMER encoder press or 5-SETTINGS | Enter / start changing a value / confirm and save / next field |
+| 4-MINUS | Back one step; while changing a value: cancel and restore the old one |
+| 2-ALARM or 3-MODE | Straight back to the clock (a value being changed is restored) |
+| No key for 60 s | Back to the clock, nothing changed is kept |
+
+Values are applied **live** while they are changed — the clock face is shown full-screen with its name at the bottom, the font, brightness, flip and language change at once — and are saved only on confirmation (green LED flash). Errors (no network, a time that does not exist, the clock chip not answering) are reported at the top right with a red LED flash.
+
+| Item | 0.5.0 | Contents |
+| --- | --- | --- |
+| Экран / Anzeige | yes | Clock face (classic, seven-segment, pixel, smooth) with live preview; text font (pixel / smooth); brightness 1–16; flip display. Day/night/auto brightness follows with quiet hours (0.5.1). |
+| Язык / Sprache | yes | Русский, Deutsch, English, each in its own name |
+| Время и дата | yes | Check with the Internet now; set manually (day, month, year, hour, minute; seconds start at 0; the hour skipped when the clocks go forward is refused) |
+| Тихие часы, сигналы, таймеры, дни рождения, светодиоды, кнопки | 0.5.1 | As approved: quiet hours; hourly strike or beep and half-hour beep; timer warning and end sound; birthday editor; LED brightness, night dimming, hourly wave, visual alerts mode; touch polarity |
+| Сеть / Netzwerk | yes | Information: state, network name, IP address, signal in dBm, when the time was last checked. The network name is shown on the OLED only, never in the USB log. |
+| О часах / Über die Uhr | yes | Model, version, build date, SD card, number of music tracks, climate sensor. (Free space on the card needs a scan of the FAT and is left out.) |
 
 ## Status strip on the clock screen
 
@@ -151,7 +175,7 @@ The screen shows the mode, ▶ or ‖ with the track number, its place in the li
 - **Wi-Fi:** 1–3 lit arcs from the signal strength (≥ −60 / −70 / −80 dBm) when connected; blinking while connecting after start-up; dim and crossed with "Нет сети" when the network is lost; nothing when no network is set (the clock is used offline).
 - **Sound off:** a crossed speaker while muted. Bluetooth speaker and quiet hours (moon) icons follow with those functions.
 - "Время не сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day (or not since start-up, after ten minutes).
-- The rest of the line keeps timers, music and notices; the pressure stays at the right. Network details (name, address, signal, last time check) move to SETTINGS → Wi-Fi (0.5).
+- The rest of the line keeps timers, music and notices; the pressure stays at the right. Network details (name, address, signal, last time check) move to SETTINGS → Сеть (0.5.0).
 
 ## Interface language
 

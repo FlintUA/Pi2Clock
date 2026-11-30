@@ -1,0 +1,161 @@
+#include "menu.h"
+#include <string.h>
+
+static const menu_item_info_t items[MI_COUNT] = {
+    [MI_DISPLAY]    = {MK_SUB, 0, 0},
+    [MI_LANGUAGE]   = {MK_CHOICE, 0, 2},     // ui_lang_t
+    [MI_TIME]       = {MK_SUB, 0, 0},
+    [MI_NETWORK]    = {MK_INFO, 0, 0},
+    [MI_ABOUT]      = {MK_INFO, 0, 0},
+    [MI_FACE]       = {MK_CHOICE, 0, 3},     // 0 classic, 1 seven-segment, 2 pixel, 3 smooth
+    [MI_FONT]       = {MK_CHOICE, 0, 1},     // 0 pixel, 1 smooth
+    [MI_BRIGHTNESS] = {MK_RANGE, 1, 16},
+    [MI_FLIP]       = {MK_CHOICE, 0, 1},
+    [MI_SYNC]       = {MK_ACTION, 0, 0},
+    [MI_SET_TIME]   = {MK_DATETIME, 0, 0},
+};
+
+static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_NETWORK, MI_ABOUT};
+static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_FLIP};
+static const menu_item_t time_rows[] = {MI_SYNC, MI_SET_TIME};
+
+const menu_item_info_t *menu_info(menu_item_t item) { return item < MI_COUNT ? &items[item] : NULL; }
+
+unsigned menu_children(menu_item_t parent, menu_item_t out[], unsigned max) {
+    const menu_item_t *rows = root_rows;
+    unsigned n = sizeof root_rows / sizeof root_rows[0];
+    if (parent == MI_DISPLAY) { rows = display_rows; n = sizeof display_rows / sizeof display_rows[0]; }
+    else if (parent == MI_TIME) { rows = time_rows; n = sizeof time_rows / sizeof time_rows[0]; }
+    else if (parent != MI_ROOT) n = 0;
+    for (unsigned i = 0; i < n && i < max; ++i) out[i] = rows[i];
+    return n;
+}
+
+menu_item_t menu_selected(const menu_t *m) {
+    menu_item_t rows[8];
+    unsigned n = menu_children(m->parent, rows, 8);
+    return m->cursor < n ? rows[m->cursor] : MI_ROOT;
+}
+
+void menu_open(menu_t *m) {
+    memset(m, 0, sizeof *m);
+    m->parent = MI_ROOT;
+    m->mode = MENU_LIST;
+}
+
+static menu_result_t result(menu_result_kind_t k, menu_item_t item, int value) {
+    menu_result_t r = {k, item, value};
+    return r;
+}
+static menu_result_t none(void) { return result(MENU_R_NONE, MI_ROOT, 0); }
+
+unsigned menu_days_in_month(unsigned year, unsigned month) {
+    static const unsigned char d[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (month < 1 || month > 12) return 31;
+    bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    return d[month - 1] + (month == 2 && leap ? 1u : 0u);
+}
+
+static int wrap(int v, int lo, int hi) {
+    int n = hi - lo + 1;
+    return lo + (((v - lo) % n) + n) % n;
+}
+
+static void dt_change(menu_t *m, int steps) {
+    static const int lo[DT_FIELDS] = {1, 1, 2024, 0, 0}, hi[DT_FIELDS] = {31, 12, 2099, 23, 59};
+    int h = m->field == DT_DAY ? (int)menu_days_in_month(m->dt[DT_YEAR], m->dt[DT_MONTH]) : hi[m->field];
+    if (m->field == DT_YEAR) {          // years do not wrap
+        int y = (int)m->dt[DT_YEAR] + steps;
+        m->dt[DT_YEAR] = (uint16_t)(y < lo[DT_YEAR] ? lo[DT_YEAR] : y > hi[DT_YEAR] ? hi[DT_YEAR] : y);
+    } else m->dt[m->field] = (uint16_t)wrap((int)m->dt[m->field] + steps, lo[m->field], h);
+    unsigned dim = menu_days_in_month(m->dt[DT_YEAR], m->dt[DT_MONTH]);   // 31.03 -> February: 28/29
+    if (m->dt[DT_DAY] > dim) m->dt[DT_DAY] = (uint16_t)dim;
+}
+
+menu_result_t menu_rotate(menu_t *m, int steps, const menu_ctx_t *ctx) {
+    if (!steps) return none();
+    if (m->mode == MENU_LIST) {
+        menu_item_t rows[8];
+        int n = (int)menu_children(m->parent, rows, 8);
+        m->cursor = (unsigned)wrap((int)m->cursor + steps, 0, n - 1);
+        return none();
+    }
+    if (m->mode == MENU_INFO) {
+        int last = ctx && ctx->info_lines > 4 ? (int)ctx->info_lines - 4 : 0, s = (int)m->scroll + steps;
+        m->scroll = (unsigned)(s < 0 ? 0 : s > last ? last : s);
+        return none();
+    }
+    if (m->mode == MENU_DATETIME) { dt_change(m, steps); return none(); }
+    const menu_item_info_t *in = &items[m->open];
+    if (in->kind == MK_CHOICE) m->draft = wrap(m->draft + steps, in->min, in->max);
+    else {
+        int v = m->draft + steps;
+        m->draft = v < in->min ? in->min : v > in->max ? in->max : v;
+    }
+    return result(MENU_R_PREVIEW, m->open, m->draft);
+}
+
+menu_result_t menu_press(menu_t *m, const menu_ctx_t *ctx) {
+    if (m->mode == MENU_VALUE) {
+        m->mode = MENU_LIST;
+        return result(MENU_R_COMMIT, m->open, m->draft);
+    }
+    if (m->mode == MENU_INFO) { m->mode = MENU_LIST; return none(); }
+    if (m->mode == MENU_DATETIME) {
+        if (m->field + 1 < DT_FIELDS) { m->field = (menu_dt_field_t)(m->field + 1); return none(); }
+        m->mode = MENU_LIST;
+        return result(MENU_R_SET_TIME, MI_SET_TIME, 0);
+    }
+    menu_item_t it = menu_selected(m);
+    if (it >= MI_COUNT) return none();
+    switch (items[it].kind) {
+    case MK_SUB:
+        m->root_cursor = m->cursor; m->parent = it; m->cursor = 0;
+        return none();
+    case MK_CHOICE: case MK_RANGE: {
+        int v = ctx ? ctx->value[it] : items[it].min;
+        if (v < items[it].min) v = items[it].min;
+        if (v > items[it].max) v = items[it].max;
+        m->mode = MENU_VALUE; m->open = it; m->draft = m->original = v;
+        return result(MENU_R_PREVIEW, it, v);
+    }
+    case MK_ACTION: return result(MENU_R_ACTION, it, 0);
+    case MK_INFO: m->mode = MENU_INFO; m->open = it; m->scroll = 0; return none();
+    case MK_DATETIME:
+        m->mode = MENU_DATETIME; m->open = it; m->field = DT_DAY;
+        if (ctx) {
+            m->dt[DT_DAY] = ctx->day; m->dt[DT_MONTH] = ctx->month; m->dt[DT_YEAR] = ctx->year;
+            m->dt[DT_HOUR] = ctx->hour; m->dt[DT_MINUTE] = ctx->minute;
+        }
+        if (m->dt[DT_YEAR] < 2024 || m->dt[DT_YEAR] > 2099) m->dt[DT_YEAR] = 2026;
+        if (m->dt[DT_MONTH] < 1 || m->dt[DT_MONTH] > 12) m->dt[DT_MONTH] = 1;
+        if (m->dt[DT_DAY] < 1) m->dt[DT_DAY] = 1;
+        if (m->dt[DT_DAY] > menu_days_in_month(m->dt[DT_YEAR], m->dt[DT_MONTH]))
+            m->dt[DT_DAY] = (uint16_t)menu_days_in_month(m->dt[DT_YEAR], m->dt[DT_MONTH]);
+        if (m->dt[DT_HOUR] > 23) m->dt[DT_HOUR] = 0;
+        if (m->dt[DT_MINUTE] > 59) m->dt[DT_MINUTE] = 0;
+        return none();
+    }
+    return none();
+}
+
+menu_result_t menu_back(menu_t *m) {
+    switch (m->mode) {
+    case MENU_VALUE: m->mode = MENU_LIST; return result(MENU_R_REVERT, m->open, m->original);
+    case MENU_INFO: m->mode = MENU_LIST; return none();
+    case MENU_DATETIME:
+        if (m->field > DT_DAY) m->field = (menu_dt_field_t)(m->field - 1);
+        else m->mode = MENU_LIST;
+        return none();
+    case MENU_LIST: break;
+    }
+    if (m->parent == MI_ROOT) return result(MENU_R_EXIT, MI_ROOT, 0);
+    m->parent = MI_ROOT; m->cursor = m->root_cursor;
+    return none();
+}
+
+menu_result_t menu_leave(menu_t *m) {
+    menu_result_t r = m->mode == MENU_VALUE ? result(MENU_R_REVERT, m->open, m->original) : result(MENU_R_EXIT, MI_ROOT, 0);
+    menu_open(m);
+    return r;
+}

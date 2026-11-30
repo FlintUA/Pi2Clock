@@ -26,6 +26,7 @@ typedef struct {
     const char *alarm_text;            // next alarm "A 07:00" or snooze "Zz 07:03", date line middle
     bool alarm_snoozed;
     const char *notice;                // missed alarm, replaces the bottom line until acknowledged
+    const char *preview_label;         // SETTINGS menu: face name shown in a box (clock face preview)
 } ui_clock_t;
 
 void ui_clock(const ui_clock_t *view);
@@ -56,3 +57,16 @@ typedef struct {
 } ui_player_t;
 void ui_player(const ui_player_t *p);
 void ui_birthday(unsigned index, const birthday_t *date, unsigned age, unsigned more_waiting);
+
+// SETTINGS menu (0.5.0). A list (selectable rows with a value at the right) or an information page.
+typedef struct { const char *label, *value; } ui_menu_row_t;
+typedef struct {
+    const char *title, *hint;          // hint at the top right (bright when it reports something)
+    bool hint_strong;
+    ui_menu_row_t rows[8];
+    unsigned count, selected, first;   // first: first row shown (information pages scroll)
+    bool selectable, editing;          // editing: the selected value is being changed ("< value >")
+} ui_menu_t;
+void ui_menu(const ui_menu_t *m);
+// Date and time editor: dt = day, month, year, hour, minute; field = the one being changed.
+void ui_menu_datetime(const char *title, const uint16_t dt[5], unsigned field, const char *field_name, const char *hint);

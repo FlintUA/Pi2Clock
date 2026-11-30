@@ -69,14 +69,27 @@ static int icon_muted(int x, int y) {                 // speaker with a cross
     return x + 12;
 }
 
-// The colon fades in and out smoothly (0.4.8, user request: smooth instead of on/off); one cycle
-// every two seconds (0.4.9, user request: half the 0.4.8 rate): full at the start, dark after 1 s.
-#define COLON_PERIOD_MS 2000u
-static uint8_t colon_grey(uint64_t now) {
-    float t = (float)(now % COLON_PERIOD_MS) / (float)COLON_PERIOD_MS;
-    return (uint8_t)lroundf(7.5f + 7.5f * cosf(6.2831853f * t));
+// The colon blinks: on for one second, off for the next (0.5 Hz). History: 0.4.7 blinked once per
+// second, 0.4.8 faded smoothly, 0.4.9 faded at 0.5 Hz; the user chose hard on/off at 0.5 Hz
+// (2026-11-30). It follows the RTC seconds (on in even seconds): every frame notes when the RTC
+// second changed, and the colon tick between frames counts on from there.
+static uint8_t anchor_second = 0xFF;
+static uint64_t anchor_ms;
+static void colon_anchor(const ui_clock_t *v, uint64_t now) {
+    if (!v->rtc_ok) return;
+    if (v->local.second != anchor_second) { anchor_second = v->local.second; anchor_ms = now; }
 }
-void ui_clock_colon_tick(uint64_t now) { fb_time_colon_refresh(colon_grey(now)); }
+static uint8_t colon_grey(uint64_t now) {
+    if (anchor_second == 0xFF) return (now / 1000u) % 2u ? 0 : 15;
+    uint64_t s = anchor_second + (now > anchor_ms ? (now - anchor_ms) / 1000u : 0u);
+    return s % 2u ? 0 : 15;
+}
+// Only a change of the colon is sent to the OLED (two small updates per two seconds).
+void ui_clock_colon_tick(uint64_t now) {
+    static uint8_t last = 0xFF;
+    uint8_t g = colon_grey(now);
+    if (g != last && fb_time_colon_refresh(g)) last = g;
+}
 
 // A line that is brightest in the middle and fades towards both ends (user choice 2026-11-30).
 static void fade_line(int x0, int y0, int len, bool vertical, unsigned max_grey) {
@@ -93,6 +106,20 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now);
 // Large layout (0.4.5): time 46 px high at the left; a fading vertical line; date with the week
 // number, the full weekday, then timers / music / seconds; under a fading line the status icons
 // with the next alarm or a problem, and the indoor climate at the right.
+// Clock face preview in the SETTINGS menu (0.5.0): the chosen face with its name in a box at the bottom.
+static const char *clock_label;
+static void clock_flush(void) {
+    if (clock_label && clock_label[0]) {
+        char t[48];
+        snprintf(t, sizeof t, "< %s >", clock_label);
+        int w = text_width_small(t) + 12, x = (OLED_W - w) / 2;
+        fb_rect(x, 50, w, 14, 0);
+        fb_rect(x, 50, w, 1, 7); fb_rect(x, 63, w, 1, 7); fb_rect(x, 50, 1, 14, 7); fb_rect(x + w - 1, 50, 1, 14, 7);
+        fb_text_small(x + 6, 51, t, 15);
+    }
+    ssd1322_flush();
+}
+
 static void clock_large(const ui_clock_t *v, uint64_t now) {
     char line[64], t[8];
     int face = v->clock_face;
@@ -129,7 +156,7 @@ static void clock_large(const ui_clock_t *v, uint64_t now) {
     if (n == 0 && v->rtc_ok) { snprintf(sec, sizeof sec, ":%02u", v->local.second); items[n] = sec; greys[n++] = 8; }
     for (int i = 0; i < n; ++i) fb_text_small(rx, 23 + 12 * i, items[i], greys[i]);
     // bottom row
-    if (v->notice && v->notice[0]) { fb_text_small(0, 52, v->notice, 15); ssd1322_flush(); return; }
+    if (v->notice && v->notice[0]) { fb_text_small(0, 52, v->notice, 15); clock_flush(); return; }
     int bx = 0;
     bottom_icons_and(&bx, v, now);
     const char *left = !v->rtc_ok ? T(T_RTC_FAIL) : v->rtc_osf ? T(T_TIME_NOT_SET) :
@@ -148,12 +175,14 @@ static void clock_large(const ui_clock_t *v, uint64_t now) {
         int w = text_width_small(line);
         if (left_end + fb_small_w() <= OLED_W - w) fb_text_small(OLED_W - w, 52, line, 12);
     }
-    ssd1322_flush();
+    clock_flush();
 }
 
 void ui_clock(const ui_clock_t *v) {
     char line[48];
+    clock_label = v->preview_label;
     uint64_t now = to_ms_since_boot(get_absolute_time());
+    colon_anchor(v, now);
     fb_clear(0);
     if (ui_overlay_active(now) && overlay_volume >= -1) {
         // Volume: label, a bar with 10 % ticks, the number (or "Muted") below.
@@ -162,14 +191,14 @@ void ui_clock(const ui_clock_t *v) {
         char b[40];
         if (overlay_volume < 0) snprintf(b, sizeof b, "%s", T(T_MUTED)); else snprintf(b, sizeof b, "%d %%", overlay_volume);
         fb_text_small((OLED_W - text_width_small(b)) / 2, 46, b, 15);
-        ssd1322_flush();
+        clock_flush();
         return;
     }
     if (ui_overlay_active(now)) {
         // Overlay: large first line, small second line, centred.
         fb_text_small((OLED_W - text_width_small(overlay_top)) / 2, 14, overlay_top, 15);
         fb_text_small((OLED_W - text_width_small(overlay_bottom)) / 2, 34, overlay_bottom, 10);
-        ssd1322_flush();
+        clock_flush();
         return;
     }
     if (v->clock_face) { clock_large(v, now); return; }
@@ -204,7 +233,7 @@ void ui_clock(const ui_clock_t *v) {
     }
     if (v->notice && v->notice[0]) {             // missed alarm: until any key is touched
         fb_text_small(0, 51, v->notice, 15);
-        ssd1322_flush();
+        clock_flush();
         return;
     }
     // Bottom line: status icons, then timers / music / a problem in words; pressure at the right.
@@ -225,7 +254,7 @@ void ui_clock(const ui_clock_t *v) {
         int w = text_width_small(line);
         if (left_w + text_width_small(" ") <= OLED_W - w) fb_text_small(OLED_W - w, 51, line, 8);
     }
-    ssd1322_flush();
+    clock_flush();
 }
 
 void ui_format_duration(char *out, unsigned size, uint32_t s) {
@@ -457,4 +486,78 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now) {
     else if (v->wifi == UI_WIFI_CONNECTING) *bx = (blink & 1u) ? icon_wifi(*bx, 53, 3, false, false) : *bx + 16;
     else if (v->wifi == UI_WIFI_OFFLINE) *bx = icon_wifi(*bx, 53, 3, true, true);
     if (v->muted) *bx = icon_muted(*bx, 53);
+}
+
+// ---- SETTINGS menu (0.5.0) ----------------------------------------------------------------------
+// Copies at most max_w pixels of text (whole code points), with ".." when cut.
+static void fit_text(char *out, unsigned size, const char *text, int max_w) {
+    snprintf(out, size, "%s", text);
+    if (text_width_small(out) <= max_w) return;
+    const char *p = text, *keep = text;
+    char tmp[96];
+    for (;;) {
+        const char *q = p;
+        if (!*q) break;
+        utf8_next(&q);
+        size_t n = (size_t)(q - text);
+        if (n + 3 > sizeof tmp) break;
+        memcpy(tmp, text, n); memcpy(tmp + n, "..", 3);
+        if (text_width_small(tmp) > max_w) break;
+        keep = p = q;
+    }
+    size_t n = (size_t)(keep - text);
+    if (n + 3 > size) n = size - 3;
+    memcpy(out, text, n); memcpy(out + n, "..", 3);
+}
+
+void ui_menu(const ui_menu_t *m) {
+    char v[100];
+    fb_clear(0);
+    fb_text_small(0, 0, m->title, 15);
+    if (m->hint && m->hint[0]) fb_text_small(OLED_W - text_width_small(m->hint), 0, m->hint, m->hint_strong ? 15 : 5);
+    unsigned first = m->first;
+    if (m->selectable) first = m->selected > 3u ? m->selected - 3u : 0u;
+    for (unsigned r = 0; r < 4 && first + r < m->count; ++r) {
+        unsigned i = first + r;
+        int y = 13 + (int)r * 13 - (r == 3 ? 1 : 0);
+        bool sel = m->selectable && i == m->selected;
+        if (sel) fb_rect(0, y, OLED_W, 13, m->editing ? 5 : 3);
+        int lx = 2, lw = fb_text_small(lx, y, m->rows[i].label, sel ? 15 : m->selectable ? 11 : 8);
+        const char *val = m->rows[i].value;
+        if (!val || !val[0]) continue;
+        char shown[100];
+        if (sel && m->editing) snprintf(shown, sizeof shown, "< %s >", val); else snprintf(shown, sizeof shown, "%s", val);
+        fit_text(v, sizeof v, shown, OLED_W - 2 - lw - 2 * fb_small_w());
+        fb_text_small(OLED_W - 2 - text_width_small(v), y, v, sel ? 15 : m->selectable ? 9 : 15);
+    }
+    if (!m->selectable && m->count > 4) {              // scroll mark at the right edge
+        int h = 48 * 4 / (int)m->count, y = 13 + (48 - h) * (int)first / (int)(m->count - 4);
+        fb_rect(OLED_W - 1, y, 1, h, 6);
+    }
+    ssd1322_flush();
+}
+
+void ui_menu_datetime(const char *title, const uint16_t dt[5], unsigned field, const char *field_name, const char *hint) {
+    char part[5][8];
+    snprintf(part[0], sizeof part[0], "%02u", dt[0]);
+    snprintf(part[1], sizeof part[1], "%02u", dt[1]);
+    snprintf(part[2], sizeof part[2], "%04u", dt[2]);
+    snprintf(part[3], sizeof part[3], "%02u", dt[3]);
+    snprintf(part[4], sizeof part[4], "%02u", dt[4]);
+    static const char *const sep[5] = {".", ".", "   ", ":", ""};
+    fb_clear(0);
+    fb_text_small(0, 0, title, 15);
+    if (field_name) fb_text_small(OLED_W - text_width_small(field_name), 0, field_name, 7);
+    int total = 0;
+    for (int i = 0; i < 5; ++i) total += text_width_small(part[i]) + text_width_small(sep[i]);
+    int x = (OLED_W - total) / 2, y = 24;
+    for (int i = 0; i < 5; ++i) {
+        int w = text_width_small(part[i]);
+        if ((unsigned)i == field) { fb_rect(x - 2, y, w + 4, 13, 5); fb_rect(x - 2, y + 14, w + 4, 1, 15); }
+        fb_text_small(x, y, part[i], (unsigned)i == field ? 15 : 9);
+        x += w;
+        x = fb_text_small(x, y, sep[i], 9);
+    }
+    if (hint && hint[0]) centered(51, hint, 7);
+    ssd1322_flush();
 }
