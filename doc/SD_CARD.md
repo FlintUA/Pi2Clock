@@ -6,7 +6,7 @@ The repository copy is [sound/_sdcard](../sound/_sdcard/); copy its numbered fol
 
 | Folder | Working card | Repository | Missing in the repository |
 | --- | --- | --- | --- |
-| 07 | 000–016 (17 files) | 000–014 | `015` (half-hour double beep, used by the firmware), `016` (content not documented) |
+| 07 | 000–016 (17 files) | 000–014 | `015` (half-hour double beep, used by the firmware), `016` (short click, user 2026-11-30; not used by the firmware) |
 | 17 | 000–017 (18 files) | 007, 008, 009, 014, 015 | 13 files, among them `017` ("Minuten", used by the firmware) |
 | 18 | 000–012 | 000–012 | — |
 | 19 | 001–002 | 001–002 | — |
@@ -41,7 +41,7 @@ Time = hour file + minute file; date = weekday, day, month, year. German timer d
 | `18/001`–`012.mp3` | Hourly chime, number of strikes (12 for 0/12 o'clock) |
 | `19/001.mp3` | Timer pre-warning tick (interim cue cut from `07/015`, see [TIMER_PREWARNING.md](TIMER_PREWARNING.md)) |
 
-Not requested by the firmware (kept on the card): `07/006`, `07/008`–`010`, `07/012`, `17/008`, `17/009`, `17/015` (the double beep on the working card), `18/000` (chime melody), `19/002`, folder `09` (numbers 000–030).
+Not requested by the firmware (kept on the card): `07/016` (short click, on the working card only), `07/006`, `07/008`–`010`, `07/012`, `17/008`, `17/009`, `17/015` (the double beep on the working card), `18/000` (chime melody), `19/002`, folder `09` (numbers 000–030).
 
 ## Music
 
