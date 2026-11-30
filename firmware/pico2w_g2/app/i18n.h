@@ -1,13 +1,16 @@
 #pragma once
 #include <stdint.h>
 
+// Capitalisation (user request 2026-11-30): a text that starts a line or stands alone (titles, states,
+// field names, hints, notices) begins with a capital letter; only fragments inside a line (", нараст.")
+// and the words after a colon in a key hint stay lower case. The host test checks it.
 // Language of the OLED texts (G2 0.4, user request 2026-11-30: Russian and German; English stays
 // for development and kits). The USB log stays English. Strings are UTF-8; every language must
 // use the same printf conversions in the same order (host test g2_i18n checks it).
 typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
 
 #define UI_TEXTS(X) \
-    X(T_VERSION,          "version %s",                  "версия %s",                     "Version %s") \
+    X(T_VERSION,          "Version %s",                  "Версия %s",                     "Version %s") \
     X(T_RTC_FAIL,         "RTC not responding",          "Часы RTC не отвечают",          "RTC antwortet nicht") \
     X(T_TIME_NOT_SET,     "Time not set",                "Время не установлено",          "Uhrzeit nicht gestellt") \
     X(T_HPA,              "%.0f hPa",                    "%.0f гПа",                      "%.0f hPa") \
@@ -22,23 +25,23 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_MUTED,            "Muted",                       "Звук выключен",                 "Stumm") \
     X(T_TIMER_N,          "TIMER %u",                    "ТАЙМЕР %u",                     "TIMER %u") \
     X(T_TIMER_SET_N,      "TIMER %u  SET",               "ТАЙМЕР %u  УСТАНОВКА",          "TIMER %u  EINSTELLEN") \
-    X(T_ST_RUNNING,       "running",                     "идёт",                          "läuft") \
-    X(T_ST_PAUSED,        "paused",                      "пауза",                         "Pause") \
-    X(T_ST_FINISHED,      "finished",                    "завершён",                      "abgelaufen") \
-    X(T_ST_STOPPED,       "stopped",                     "стоп",                          "gestoppt") \
-    X(T_OF,               "of %s",                       "из %s",                         "von %s") \
-    X(T_HOURS,            "hours",                       "часы",                          "Stunden") \
-    X(T_MINUTES,          "minutes",                     "минуты",                        "Minuten") \
-    X(T_SECONDS,          "seconds",                     "секунды",                       "Sekunden") \
+    X(T_ST_RUNNING,       "Running",                     "Идёт",                          "Läuft") \
+    X(T_ST_PAUSED,        "Paused",                      "Пауза",                         "Pause") \
+    X(T_ST_FINISHED,      "Finished",                    "Завершён",                      "Abgelaufen") \
+    X(T_ST_STOPPED,       "Stopped",                     "Стоп",                          "Gestoppt") \
+    X(T_OF,               "Of %s",                       "Из %s",                         "Von %s") \
+    X(T_HOURS,            "Hours",                       "Часы",                          "Stunden") \
+    X(T_MINUTES,          "Minutes",                     "Минуты",                        "Minuten") \
+    X(T_SECONDS,          "Seconds",                     "Секунды",                       "Sekunden") \
     X(T_FINISHED_BIG,     "FINISHED",                    "ЗАВЕРШЁН",                      "ABGELAUFEN") \
-    X(T_DURATION_TIMER,   "%s timer",                    "таймер на %s",                  "Timer %s") \
-    X(T_MORE,             "+%u more",                    "ещё %u",                        "+%u weitere") \
-    X(T_TOUCH_ANY,        "touch any key",               "коснитесь любой",               "Taste berühren") \
-    X(T_HINT_SET,         "set",                         "установлено",                   "eingestellt") \
-    X(T_HINT_CANCELLED,   "cancelled",                   "отменено",                      "abgebrochen") \
-    X(T_HINT_RESET,       "reset",                       "сброшено",                      "zurückgesetzt") \
-    X(T_HINT_SAVED,       "saved",                       "сохранено",                     "gespeichert") \
-    X(T_HINT_STOP_FIRST,  "stop the timer first",        "сначала остановите",            "erst Timer stoppen") \
+    X(T_DURATION_TIMER,   "Timer of %s",                    "Таймер на %s",                  "Timer %s") \
+    X(T_MORE,             "+%u more",                    "Ещё %u",                        "+%u weitere") \
+    X(T_TOUCH_ANY,        "Touch any key",               "Коснитесь любой",               "Taste berühren") \
+    X(T_HINT_SET,         "Set",                         "Установлено",                   "Eingestellt") \
+    X(T_HINT_CANCELLED,   "Cancelled",                   "Отменено",                      "Abgebrochen") \
+    X(T_HINT_RESET,       "Reset",                       "Сброшено",                      "Zurückgesetzt") \
+    X(T_HINT_SAVED,       "Saved",                       "Сохранено",                     "Gespeichert") \
+    X(T_HINT_STOP_FIRST,  "Stop the timer first",        "Сначала остановите",            "Erst Timer stoppen") \
     X(T_ALARMS,           "ALARMS",                      "БУДИЛЬНИКИ",                    "WECKER") \
     X(T_HINT_ONOFF,       "SETTINGS: on/off",            "SETTINGS: вкл/выкл",            "SETTINGS: an/aus") \
     X(T_ON,               "On",                          "Вкл",                           "An") \
@@ -54,45 +57,45 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_ALARM_VOLUME_ROW, "Alarm volume %u %%",          "Громкость будильника %u %%",    "Weckerlautst. %u %%") \
     X(T_FADE_SUFFIX,      ", fade-in",                   ", нараст.",                     ", einbl.") \
     X(T_ALARM_N,          "ALARM %u",                    "БУДИЛЬНИК %u",                  "WECKER %u") \
-    X(T_F_ONOFF,          "on / off",                    "вкл / выкл",                    "an / aus") \
-    X(T_F_HOUR,           "hour",                        "час",                           "Stunde") \
-    X(T_F_MINUTE,         "minute",                      "минута",                        "Minute") \
-    X(T_F_DAYS,           "days",                        "дни",                           "Tage") \
-    X(T_F_DAY_EACH,       "single days",                 "по дням",                       "einzelne Tage") \
-    X(T_F_SOUND,          "sound",                       "звук",                          "Ton") \
-    X(T_F_TRACK,          "music track",                 "трек",                          "Titel") \
+    X(T_F_ONOFF,          "On / Off",                    "Вкл / Выкл",                    "An / Aus") \
+    X(T_F_HOUR,           "Hour",                        "Час",                           "Stunde") \
+    X(T_F_MINUTE,         "Minute",                      "Минута",                        "Minute") \
+    X(T_F_DAYS,           "Days",                        "Дни",                           "Tage") \
+    X(T_F_DAY_EACH,       "Single days",                 "По дням",                       "Einzelne Tage") \
+    X(T_F_SOUND,          "Sound",                       "Звук",                          "Ton") \
+    X(T_F_TRACK,          "Music track",                 "Трек",                          "Titel") \
     X(T_HINT_LISTEN,      "SETTINGS: listen",            "SETTINGS: слушать",             "SETTINGS: anhören") \
     X(T_HINT_STOP_LISTEN, "SETTINGS: stop listening",    "SETTINGS: стоп",                "SETTINGS: Stopp") \
-    X(T_HINT_NEXT_BACK,   "press: next  MINUS: back",    "нажать: далее  MINUS: назад",   "Drücken: weiter  MINUS: zurück") \
-    X(T_HINT_ONE_DAY,     "choose at least one day",     "выберите хотя бы один день",    "mind. einen Tag wählen") \
-    X(T_HINT_SWITCHED_ON, "switched on",                 "включён",                       "aktiviert") \
-    X(T_HINT_SWITCHED_OFF,"switched off",                "выключен",                      "deaktiviert") \
-    X(T_HINT_FADE_ON,     "fade-in on",                  "нарастание вкл",                "Einblenden an") \
-    X(T_HINT_FADE_OFF,    "fade-in off",                 "нарастание выкл",               "Einblenden aus") \
+    X(T_HINT_NEXT_BACK,   "Press: next  MINUS: back",    "Нажать: далее  MINUS: назад",   "Drücken: weiter  MINUS: zurück") \
+    X(T_HINT_ONE_DAY,     "Choose at least one day",     "Выберите хотя бы один день",    "Mind. einen Tag wählen") \
+    X(T_HINT_SWITCHED_ON, "Switched on",                 "Включён",                       "Aktiviert") \
+    X(T_HINT_SWITCHED_OFF,"Switched off",                "Выключен",                      "Deaktiviert") \
+    X(T_HINT_FADE_ON,     "Fade-in on",                  "Нарастание вкл",                "Einblenden an") \
+    X(T_HINT_FADE_OFF,    "Fade-in off",                 "Нарастание выкл",               "Einblenden aus") \
     X(T_ALARM_VOLUME,     "ALARM VOLUME",                "ГРОМКОСТЬ БУДИЛЬНИКА",          "WECKERLAUTSTÄRKE") \
     X(T_FADE_LINE,        "%u %%   fade-in 10 s: %s",    "%u %%   нарастание 10 с: %s",   "%u %%   Einblenden 10 s: %s") \
     X(T_HINT_FADE_SAVE,   "SETTINGS: fade-in  press: save", "SETTINGS: нарастание  нажать: сохр.", "SETTINGS: Einbl.  Drücken: speich.") \
     X(T_HINT_RINGING,     "ALARM: stop   TIMER MODE: snooze", "ALARM: стоп   TIMER MODE: повтор", "ALARM: Stopp   TIMER MODE: später") \
     X(T_HAPPY_BIRTHDAY,   "HAPPY BIRTHDAY",              "С ДНЁМ РОЖДЕНИЯ",               "ALLES GUTE ZUM GEBURTSTAG") \
     X(T_BIRTHDAY_LINE,    "Birthday %u  %02u.%02u.",     "День рождения %u  %02u.%02u.",  "Geburtstag %u  %02u.%02u.") \
-    X(T_TURNS,            "turns %u",                    "исполняется %u",                "wird %u") \
+    X(T_TURNS,            "Turns %u",                    "Исполняется %u",                "Wird %u") \
     X(T_NEXT_ALARM,       "Next alarm",                  "Следующий будильник",           "Nächster Wecker") \
     X(T_SNOOZED_LINE,     "Snoozed %d: %02u:%02u",       "Отложен %d: %02u:%02u",         "Verschoben %d: %02u:%02u") \
     X(T_NEXT_LINE,        "%s %02u.%02u. %02u:%02u  (alarm %d)", "%s %02u.%02u. %02u:%02u  (буд. %d)", "%s %02u.%02u. %02u:%02u  (Nr. %d)") \
     X(T_NONE_ENABLED,     "None enabled",                "Все выключены",                 "Keiner aktiv") \
     X(T_MISSED_LINE,      "Missed alarm %d %02u:%02u", "Пропущен будильник %d %02u:%02u", "Verpasst: Wecker %d %02u:%02u") \
     X(T_SNOOZE_CANCELLED, "Snooze cancelled",            "Повтор отменён",                "Schlummern beendet") \
-    X(T_ALL_ALARMS,       "all alarms",                  "все будильники",                "alle Wecker") \
-    X(T_LONG_PRESS,       "long press",                  "долгое касание",                "lang") \
-    X(T_SHORT_PRESS,      "short press",                 "короткое касание",              "kurz") \
-    X(T_EDITOR_IDLE,      "not saved",                   "не сохранено",                  "nicht gespeichert") \
+    X(T_ALL_ALARMS,       "All alarms",                  "Все будильники",                "Alle Wecker") \
+    X(T_LONG_PRESS,       "Long press",                  "Долгое касание",                "Lang") \
+    X(T_SHORT_PRESS,      "Short press",                 "Короткое касание",              "Kurz") \
+    X(T_EDITOR_IDLE,      "Not saved",                   "Не сохранено",                  "Nicht gespeichert") \
     X(T_MUSIC,            "MUSIC",                       "МУЗЫКА",                        "MUSIK") \
     X(T_MODE_SHUF,        "Shuffle",                     "Случайно",                      "Zufall") \
     X(T_MODE_REP1,        "Repeat one",                  "Повтор трека",                  "Titel wiederh.") \
     X(T_MODE_NORM,        "In order",                    "По порядку",                    "Der Reihe nach") \
     X(T_TRACK_OF,         "%u / %u",                     "%u из %u",                      "%u von %u") \
-    X(T_SLEEP_MIN,        "sleep %u min",                "сон %u мин",                    "Schlaf %u min") \
-    X(T_SLEEP_OFF,        "sleep off",                   "сон выкл",                      "Schlaf aus") \
+    X(T_SLEEP_MIN,        "Sleep %u min",                "Сон %u мин",                    "Schlaf %u min") \
+    X(T_SLEEP_OFF,        "Sleep off",                   "Сон выкл",                      "Schlaf aus") \
     X(T_NO_MUSIC,         "No music on the card",        "Нет музыки на карте",           "Keine Musik auf der Karte") \
     X(T_CARD_ERROR,       "Card error",                  "Ошибка карты",                  "Kartenfehler") \
     X(T_HINT_PLAYER_KEYS, "MODE: clock  hold: stop",     "MODE: часы  долго: стоп",       "MODE: Uhr  lang: Stopp") \

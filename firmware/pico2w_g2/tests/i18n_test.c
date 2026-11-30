@@ -50,6 +50,14 @@ int main(void) {
                 ++n;
             }
             if (n > 36) { printf("too long (%d): \"%s\"\n", n, s); ++bad; }
+            // capital first letter, except fragments that continue a line
+            {
+                const char *q = s;
+                int first = next_cp(&q);
+                int lower = (first >= 'a' && first <= 'z') || (first >= 0x430 && first <= 0x44F) || first == 0x451 ||
+                            first == 0xE4 || first == 0xF6 || first == 0xFC || first == 0xDF;
+                if (lower && id != T_FADE_SUFFIX) { printf("lower-case start: \"%s\"\n", s); ++bad; }
+            }
             conversions(s, got);
             if (strcmp(ref, got)) { printf("conversions differ: \"%s\"\n", s); ++bad; }
         }
