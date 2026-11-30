@@ -5,7 +5,9 @@ The same list serves every voice of a language (male_01, female_01, ...): file n
 depend on the voice. Messages with variables are assembled by the firmware from these files
 (templates); see doc/generations/g2/VOICE.md#language-packs.
 
-Usage: voice_script.py ru-RU <output.txt> <output.csv>
+Usage: voice_script.py ru-RU <output.txt> <output.csv> [<tts.txt>]
+The optional TTS file has one numbered line per file ("001. Полночь."): capital first letter,
+a full stop at the end, Bluetooth and Wi-Fi spelled as spoken, for text-to-speech services.
 """
 import csv
 import sys
@@ -53,23 +55,21 @@ def ru_sections():
 
     # 1. Clock: time and date
     sec("ЧАСЫ: ВРЕМЯ И ДАТА",
-        "Пример сборки: «Сейчас | четырнадцать | часов | двадцать пять | минут». "
-        "«Сегодня | понедельник | первое | декабря | две тысячи | двадцать | шестого | года».",
-        [("phrases/clock.midnight.wav", "Сейчас полночь.", ""),
-         ("tokens/words/now.wav", "Сейчас", "начало фразы о времени"),
+        "Пример сборки: «Четырнадцать | часов | двадцать пять | минут». "
+        "«Понедельник | первое | декабря | две тысячи | двадцать | шестого | года».",
+        [("phrases/clock.midnight.wav", "Полночь.", ""),
          ("tokens/words/exactly.wav", "ровно", "«семь часов ровно»"),
-         ("tokens/words/today.wav", "Сегодня", "начало фразы о дате"),
          ("tokens/words/two_thousand.wav", "две тысячи", "год: «две тысячи двадцать шестого года»"),
          ("tokens/words/year_2000.wav", "двухтысячного", "год 2000: «двухтысячного года»"),
          ("phrases/clock.time_synced.wav", "Время синхронизировано.", ""),
          ("phrases/clock.sync_failed.wav", "Не удалось синхронизировать время.", ""),
-         ("phrases/system.no_valid_time.wav", "Точное время не установлено.", ""),
+         ("phrases/system.no_valid_time.wav", "Время не установлено.", ""),
          ("phrases/system.time_manual.wav", "Время установлено вручную.", "")])
 
     # 2. Numbers
     sec("ЧИСЛА (мужской род, именительный падеж)",
         "Часы, количества, громкость, возраст, температура. Читать ровно, как в середине фразы: "
-        "«Сейчас … ДВАДЦАТЬ ОДИН … час».",
+        "«ДВАДЦАТЬ ОДИН час».",
         [("tokens/num/%03d.wav" % n, cardinal(n), "") for n in range(0, 60)] +
         [("tokens/num/%03d.wav" % n, TENS[n // 10], "") for n in (60, 70, 80, 90)] +
         [("tokens/num/%03d.wav" % (h * 100), w, "") for h, w in
@@ -77,21 +77,21 @@ def ru_sections():
                     "восемьсот", "девятьсот"], 1)] +
         [("tokens/num/1000.wav", "тысяча", "давление: «тысяча двенадцать»")])
     sec("ЧИСЛА (женский род) — для минут и секунд",
-        "«одна минута», «две минуты» (сейчас … двадцать одна минута); «одну минуту» (на одну минуту).",
+        "«одна минута», «две минуты» (… двадцать одна минута); «одну минуту» (на одну минуту).",
         [("tokens/num_f/%03d.wav" % n, (TENS[n // 10] + " " if n > 20 else "") + ("одна" if n % 10 == 1 else "две"), "" )
          for n in (1, 2, 21, 22, 31, 32, 41, 42, 51, 52)] +
         [("tokens/num_f_acc/%03d.wav" % n, (TENS[n // 10] + " " if n > 20 else "") + "одну", "винительный: «на … одну минуту»" if n == 1 else "винительный")
          for n in (1, 21, 31, 41, 51)])
 
     sec("ПОРЯДКОВЫЕ: ЧИСЛО МЕСЯЦА (средний род)",
-        "«Сегодня понедельник, ПЕРВОЕ декабря».",
+        "«Понедельник, ПЕРВОЕ декабря».",
         [("tokens/ord_n/%03d.wav" % n, ord_neuter(n), "") for n in range(1, 32)])
     sec("ПОРЯДКОВЫЕ: РОДИТЕЛЬНЫЙ ПАДЕЖ",
         "Год: «две тысячи двадцать ШЕСТОГО года»; дата: «ЧЕТЫРНАДЦАТОГО мая», «двадцать ПЕРВОГО мая».",
         [("tokens/ord_g/%03d.wav" % n, ORD_G[n], "") for n in range(1, 20)] +
         [("tokens/ord_g/%03d.wav" % (t * 10), w, "") for t, w in ORD_G_TENS.items()])
 
-    sec("ДНИ НЕДЕЛИ И МЕСЯЦЫ", "«Сегодня ПОНЕДЕЛЬНИК, первое ДЕКАБРЯ»; месяцы в родительном падеже.",
+    sec("ДНИ НЕДЕЛИ И МЕСЯЦЫ", "«ПОНЕДЕЛЬНИК, первое ДЕКАБРЯ»; месяцы в родительном падеже.",
         [("tokens/weekday/%d.wav" % i, w, "") for i, w in enumerate(
             ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"], 1)] +
         [("tokens/month_g/%02d.wav" % i, w, "") for i, w in enumerate(
@@ -116,13 +116,12 @@ def ru_sections():
 
     # 3. Timers (G2: two timers)
     sec("ТАЙМЕРЫ (в G2 два таймера)",
-        "Сборка: «Первый таймер | установлен на | четырнадцать | минут»; «Первый таймер на | четырнадцать | "
+        "Сборка: старт «Первый таймер на | четырнадцать | минут»; конец «Первый таймер на | четырнадцать | "
         "минут | завершён»; «Второй таймер | осталось | две | минуты».",
         [("tokens/words/timer_1.wav", "Первый таймер", ""),
          ("tokens/words/timer_2.wav", "Второй таймер", ""),
-         ("tokens/words/timer_1_on.wav", "Первый таймер на", "«… на четырнадцать минут завершён»"),
+         ("tokens/words/timer_1_on.wav", "Первый таймер на", "«… на четырнадцать минут (завершён)»"),
          ("tokens/words/timer_2_on.wav", "Второй таймер на", ""),
-         ("tokens/words/set_to.wav", "установлен на", ""),
          ("tokens/words/finished.wav", "завершён", "конец фразы"),
          ("tokens/words/left_n.wav", "осталось", "«осталось пять минут»"),
          ("tokens/words/left_m.wav", "остался", "«остался один час»"),
@@ -137,13 +136,13 @@ def ru_sections():
          ("phrases/timer.setup_2.wav", "Настройка второго таймера.", ""),
          ("phrases/timer.both_running.wav", "Оба таймера уже работают.", ""),
          ("phrases/timer.both_finished.wav", "Оба таймера завершены.", ""),
-         ("phrases/timer.time_invalid.wav", "Неверная продолжительность таймера.", "")])
+         ("phrases/timer.time_invalid.wav", "Неверное время таймера.", "")])
 
     # 4. Alarms
     sec("БУДИЛЬНИКИ",
-        "Сборка: «Будильник номер четыре | Сейчас | семь | часов | тридцать | минут»; «Будильник номер "
-        "два | включён на | семь | часов | тридцать | минут»; «Следующий будильник | завтра в | семь | часов».",
-        [("tokens/words/alarm_%d.wav" % n, "Будильник номер " + w, "") for n, w in
+        "Сборка: «Будильник четыре | семь | часов | тридцать | минут»; «Будильник два | включён на | "
+        "семь | часов | тридцать | минут»; «Следующий будильник | завтра в | семь | часов».",
+        [("tokens/words/alarm_%d.wav" % n, "Будильник " + w, "") for n, w in
          enumerate(["один", "два", "три", "четыре", "пять"], 1)] +
         [("tokens/words/enabled_at.wav", "включён на", ""),
          ("tokens/words/disabled_m.wav", "выключен", ""),
@@ -155,18 +154,16 @@ def ru_sections():
         [("tokens/words/on_weekday_%d.wav" % i, w, "") for i, w in enumerate(
             ["в понедельник в", "во вторник в", "в среду в", "в четверг в", "в пятницу в", "в субботу в",
              "в воскресенье в"], 1)] +
-        [("phrases/alarm.none.wav", "Включённых будильников нет.", ""),
-         ("phrases/alarm.snoozed.wav", "Будильник отложен на три минуты.", ""),
-         ("phrases/alarm.snooze_finished.wav", "Время повтора будильника.", ""),
+        [("phrases/alarm.none.wav", "Все будильники выключены.", ""),
+         ("phrases/alarm.snoozed.wav", "Отложено на три минуты.", ""),
          ("phrases/alarm.missed.wav", "Пропущенный будильник.", "")])
 
     # 5. Birthdays
     sec("ДНИ РОЖДЕНИЯ",
         "Имена не озвучиваются (показываются на экране). «Исполняется | сорок | лет»; «Ближайший день "
         "рождения | четырнадцатого | мая».",
-        [("phrases/birthday.today.wav", "Сегодня день рождения!", "радостно"),
+        [("phrases/birthday.today.wav", "С днём рождения!", "радостно"),
          ("phrases/birthday.tomorrow.wav", "Завтра день рождения.", ""),
-         ("phrases/birthday.reminder.wav", "Напоминание о дне рождения.", ""),
          ("tokens/words/turns.wav", "Исполняется", ""),
          ("tokens/words/next_birthday.wav", "Ближайший день рождения", "")])
 
@@ -177,61 +174,60 @@ def ru_sections():
             ("sound.enabled", "Звук включён.", ""), ("sound.disabled", "Звук выключен.", ""),
             ("sound.night_mode_on", "Ночной режим включён.", ""), ("sound.night_mode_off", "Ночной режим выключен.", ""),
             ("sound.silent_mode_on", "Тихий режим включён.", ""), ("sound.silent_mode_off", "Тихий режим выключен.", ""),
-            ("system.ready", "Часы готовы к работе.", ""), ("system.first_setup", "Первоначальная настройка часов.", ""),
-            ("system.language_selected", "Выбран русский язык.", ""), ("system.settings_saved", "Настройки сохранены.", ""),
+            ("system.ready", "Часы готовы.", ""), ("system.first_setup", "Первоначальная настройка.", ""),
+            ("system.language_selected", "Русский язык.", ""), ("system.settings_saved", "Сохранено.", ""),
             ("system.cancelled", "Отменено.", ""), ("system.error", "Ошибка.", ""),
             ("system.reset_confirm", "Подтвердите сброс настроек.", ""),
             ("system.audio_unavailable", "Голосовые сообщения недоступны.", ""),
-            ("system.storage_full", "Недостаточно места на карте памяти.", ""),
-            ("system.battery_low", "Низкий заряд аккумулятора.", ""),
+            ("system.storage_full", "Карта памяти заполнена.", ""),
+            ("system.battery_low", "Низкий заряд.", ""),
             ("system.battery_critical", "Аккумулятор почти разряжен.", ""),
             ("system.battery_power", "Работа от аккумулятора.", ""),
-            ("system.external_power", "Внешнее питание подключено.", ""),
+            ("system.external_power", "Питание от сети.", ""),
             ("voice.selected", "Голос выбран.", ""),
             ("voice.preview", "Здравствуйте. Это образец моего голоса.", "приветливо")]])
 
     # 7. Music
-    sec("МУЗЫКА", "«Музыка будет остановлена через | тридцать | минут».",
-        [("tokens/words/music_stop_in.wav", "Музыка будет остановлена через", "")] +
+    sec("МУЗЫКА", "«Музыка выключится через | тридцать | минут».",
+        [("tokens/words/music_stop_in.wav", "Музыка выключится через", "")] +
         [("phrases/%s.wav" % e, t, "") for e, t in [
-            ("music.started", "Воспроизведение музыки."), ("music.stopped", "Воспроизведение остановлено."),
-            ("music.paused", "Пауза."), ("music.next", "Следующая композиция."),
-            ("music.previous", "Предыдущая композиция."), ("music.shuffle_on", "Случайный порядок включён."),
-            ("music.shuffle_off", "Случайный порядок выключен."), ("music.repeat_one", "Повтор одной композиции."),
-            ("music.normal_order", "Обычный порядок."), ("music.empty", "Музыкальные файлы не найдены."),
-            ("music.collection_empty", "Выбранная коллекция пуста."),
-            ("music.track_missing", "Выбранная мелодия недоступна.")]])
+            ("music.started", "Музыка."), ("music.stopped", "Музыка остановлена."),
+            ("music.paused", "Пауза."), ("music.next", "Следующая."),
+            ("music.previous", "Предыдущая."), ("music.shuffle_on", "Случайный порядок."),
+            ("music.repeat_one", "Повтор трека."), ("music.normal_order", "По порядку."),
+            ("music.empty", "Нет музыки."), ("music.collection_empty", "Коллекция пуста."),
+            ("music.track_missing", "Мелодия не найдена.")]])
 
     # 8. Bluetooth, Wi-Fi, network, updates
     sec("BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ",
         "Bluetooth читать «блютус», Wi-Fi — «вай-фай». «Найдено устройств: | три».",
         [("tokens/words/devices_found.wav", "Найдено устройств:", "")] +
         [("phrases/%s.wav" % e, t, "") for e, t in [
-            ("bt.connected", "Bluetooth-колонка подключена."), ("bt.disconnected", "Bluetooth-колонка отключена."),
-            ("bt.connecting", "Подключение к Bluetooth-колонке."), ("bt.reconnecting", "Повторное подключение."),
-            ("bt.connection_failed", "Не удалось подключиться к колонке."),
-            ("bt.searching", "Поиск Bluetooth-устройств."), ("bt.no_devices", "Bluetooth-устройства не найдены."),
-            ("bt.preferred_saved", "Bluetooth-колонка сохранена."),
-            ("bt.output_local", "Звук через встроенный динамик."), ("bt.output_remote", "Звук через Bluetooth-колонку."),
+            ("bt.connected", "Колонка подключена."), ("bt.disconnected", "Колонка отключена."),
+            ("bt.connecting", "Подключение к колонке."), ("bt.reconnecting", "Повторное подключение."),
+            ("bt.connection_failed", "Не удалось подключиться."),
+            ("bt.searching", "Поиск устройств."), ("bt.no_devices", "Устройства не найдены."),
+            ("bt.preferred_saved", "Колонка сохранена."),
+            ("bt.output_local", "Встроенный динамик."), ("bt.output_remote", "Bluetooth-колонка."),
             ("wifi.connected", "Wi-Fi подключён."), ("wifi.connecting", "Подключение к Wi-Fi."),
-            ("wifi.disconnected", "Wi-Fi недоступен. Часы работают автономно."),
-            ("wifi.ap_enabled", "Точка доступа включена."), ("wifi.ntp_pending", "Ожидание синхронизации времени."),
-            ("network.no_internet", "Нет подключения к интернету."),
+            ("wifi.disconnected", "Нет Wi-Fi."),
+            ("wifi.ap_enabled", "Точка доступа включена."), ("wifi.ntp_pending", "Синхронизация времени."),
+            ("network.no_internet", "Нет интернета."),
             ("network.web_started", "Веб-интерфейс доступен."), ("network.web_closed", "Веб-интерфейс отключён."),
             ("ota.checking", "Проверка обновлений."), ("ota.available", "Доступно обновление."),
             ("ota.downloading", "Загрузка обновления."), ("ota.installing", "Установка обновления."),
-            ("ota.success", "Обновление установлено."), ("ota.failed", "Не удалось установить обновление."),
+            ("ota.success", "Обновление установлено."), ("ota.failed", "Ошибка обновления."),
             ("ota.rollback", "Возврат к предыдущей версии.")]])
 
     # 9. Weather and climate (Full option)
     sec("ПОГОДА И КЛИМАТ (вариант Full)",
         "«На улице | минус | пять | градусов»; «В помещении | двадцать два | градуса | влажность | сорок | "
-        "процентов»; «Атмосферное давление | тысяча | двенадцать | гектопаскалей».",
+        "процентов»; «Давление | тысяча | двенадцать | гектопаскалей»; «Максимум | пять | градусов».",
         [("tokens/words/%s.wav" % f, t, "") for f, t in [
             ("minus", "минус"), ("outside", "На улице"), ("feels_like", "Ощущается как"),
-            ("indoor", "В помещении"), ("humidity", "влажность"), ("pressure", "Атмосферное давление"),
-            ("rain_probability", "Вероятность осадков"), ("temp_max", "Максимальная температура"),
-            ("temp_min", "Минимальная температура"), ("updated_at", "Последнее обновление в")]] +
+            ("indoor", "В помещении"), ("humidity", "влажность"), ("pressure", "Давление"),
+            ("rain_probability", "Вероятность осадков"), ("temp_max", "Максимум"),
+            ("temp_min", "Минимум"), ("updated_at", "Обновлено в")]] +
         [("phrases/weather.%s.wav" % e, t, "") for e, t in [
             ("clear", "Ясно."), ("cloudy", "Облачно."), ("part_cloudy", "Переменная облачность."),
             ("rain", "Дождь."), ("snow", "Снег."), ("thunderstorm", "Гроза."), ("fog", "Туман."),
@@ -242,14 +238,14 @@ def ru_sections():
             ("tomorrow_part_cloudy", "Завтра переменная облачность."), ("tomorrow_rain", "Завтра дождь."),
             ("tomorrow_snow", "Завтра снег."), ("tomorrow_thunderstorm", "Завтра гроза."),
             ("tomorrow_fog", "Завтра туман."),
-            ("not_installed", "Датчик температуры не установлен."),
-            ("stale", "Данные о погоде устарели."), ("unavailable", "Нет актуальных данных о погоде.")]])
+            ("not_installed", "Нет датчика температуры."),
+            ("stale", "Данные о погоде устарели."), ("unavailable", "Нет данных о погоде.")]])
 
     # 10. Microphone
     sec("МИКРОФОН (позже)", "",
         [("phrases/%s.wav" % e, t, "") for e, t in [
-            ("recording.start", "Начинается запись."), ("recording.stopped", "Запись сохранена."),
-            ("recording.failed", "Не удалось сохранить запись.")]])
+            ("recording.start", "Запись."), ("recording.stopped", "Запись сохранена."),
+            ("recording.failed", "Ошибка записи.")]])
     return S
 
 
@@ -279,8 +275,8 @@ HEADER_RU = """Pi2Clock G2 — сценарий записи голосовог�
 
 
 def main():
-    if len(sys.argv) != 4 or sys.argv[1] != "ru-RU":
-        sys.exit("usage: voice_script.py ru-RU <output.txt> <output.csv>")
+    if len(sys.argv) not in (4, 5) or sys.argv[1] != "ru-RU":
+        sys.exit("usage: voice_script.py ru-RU <output.txt> <output.csv> [<tts.txt>]")
     sections = ru_sections()
     n = 0
     seen = set()
@@ -306,6 +302,16 @@ def main():
         w = csv.DictWriter(f, fieldnames=["no", "path", "text", "note", "section"], lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
+    if len(sys.argv) == 5:
+        tts = []
+        for r in rows:
+            t = r["text"].replace("Bluetooth", "блютус").replace("Wi-Fi", "вай-фай").rstrip(":")
+            t = t[0].upper() + t[1:]
+            if not t.endswith((".", "!", "?")):
+                t += "."
+            tts.append("%s. %s" % (r["no"], t))
+        with open(sys.argv[4], "w", encoding="utf-8", newline="\n") as f:
+            f.write("\n".join(tts) + "\n")
     print("%d files" % n)
 
 
