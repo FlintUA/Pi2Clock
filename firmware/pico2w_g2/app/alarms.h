@@ -28,7 +28,7 @@ typedef struct {
     uint8_t ring_hour, ring_minute;            // the scheduled time shown while ringing
     bool ring_from_snooze;                     // a repeat keeps the occurrence's random track
     g2_snooze_t snooze[CLOCK_ALARM_COUNT];
-    uint8_t missed_mask;
+    alarm_mask_t missed_mask;
     uint8_t missed_hour[CLOCK_ALARM_COUNT], missed_minute[CLOCK_ALARM_COUNT];
 } g2_alarms_t;
 

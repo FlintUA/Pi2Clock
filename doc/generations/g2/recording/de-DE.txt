@@ -253,6 +253,11 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 204  tokens/words/alarm_3.wav               —  Wecker drei
 205  tokens/words/alarm_4.wav               —  Wecker vier
 206  tokens/words/alarm_5.wav               —  Wecker fünf
+325  tokens/words/alarm_6.wav               —  Wecker sechs
+326  tokens/words/alarm_7.wav               —  Wecker sieben
+327  tokens/words/alarm_8.wav               —  Wecker acht
+328  tokens/words/alarm_9.wav               —  Wecker neun
+329  tokens/words/alarm_10.wav              —  Wecker zehn
 207  tokens/words/enabled.wav               —  aktiviert   [«Wecker zwei aktiviert, sieben Uhr dreißig»]
 208  tokens/words/disabled.wav              —  deaktiviert
 209  tokens/words/saved.wav                 —  gespeichert
@@ -395,4 +400,4 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 323  phrases/recording.stopped.wav          —  Aufnahme gespeichert.
 324  phrases/recording.failed.wav           —  Die Aufnahme konnte nicht gespeichert werden.
 
-Всего файлов: 324
+Всего файлов: 329

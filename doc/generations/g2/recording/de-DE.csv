@@ -205,6 +205,11 @@ no,path,text,note,section
 204,tokens/words/alarm_3.wav,Wecker drei,,WECKER / БУДИЛЬНИКИ
 205,tokens/words/alarm_4.wav,Wecker vier,,WECKER / БУДИЛЬНИКИ
 206,tokens/words/alarm_5.wav,Wecker fünf,,WECKER / БУДИЛЬНИКИ
+325,tokens/words/alarm_6.wav,Wecker sechs,,WECKER / БУДИЛЬНИКИ
+326,tokens/words/alarm_7.wav,Wecker sieben,,WECKER / БУДИЛЬНИКИ
+327,tokens/words/alarm_8.wav,Wecker acht,,WECKER / БУДИЛЬНИКИ
+328,tokens/words/alarm_9.wav,Wecker neun,,WECKER / БУДИЛЬНИКИ
+329,tokens/words/alarm_10.wav,Wecker zehn,,WECKER / БУДИЛЬНИКИ
 207,tokens/words/enabled.wav,aktiviert,"«Wecker zwei aktiviert, sieben Uhr dreißig»",WECKER / БУДИЛЬНИКИ
 208,tokens/words/disabled.wav,deaktiviert,,WECKER / БУДИЛЬНИКИ
 209,tokens/words/saved.wav,gespeichert,,WECKER / БУДИЛЬНИКИ

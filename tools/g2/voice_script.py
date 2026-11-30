@@ -148,7 +148,7 @@ def ru_sections():
         "Сборка: «Будильник четыре | семь | часов | тридцать | минут»; «Будильник два | включён на | "
         "семь | часов | тридцать | минут»; «Следующий будильник | завтра в | семь | часов».",
         [("tokens/words/alarm_%d.wav" % n, "Будильник " + w, "") for n, w in
-         enumerate(["один", "два", "три", "четыре", "пять"], 1)] +
+         enumerate(["один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять", "десять"], 1)] +
         [("tokens/words/enabled_at.wav", "включён на", ""),
          ("tokens/words/disabled_m.wav", "выключен", ""),
          ("tokens/words/saved_m.wav", "сохранён", ""),
@@ -350,7 +350,7 @@ def de_sections():
         "«Wecker vier | sieben | Uhr | dreißig»; «Wecker zwei | aktiviert | sieben | Uhr | dreißig»; "
         "«Nächster Wecker | morgen um | sieben | Uhr».",
         [("tokens/words/alarm_%d.wav" % n, "Wecker " + w, "") for n, w in
-         enumerate(["eins", "zwei", "drei", "vier", "fünf"], 1)] +
+         enumerate(["eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn"], 1)] +
         [("tokens/words/enabled.wav", "aktiviert", "«Wecker zwei aktiviert, sieben Uhr dreißig»"),
          ("tokens/words/disabled.wav", "deaktiviert", ""),
          ("tokens/words/saved.wav", "gespeichert", ""),
@@ -536,7 +536,9 @@ def main():
                 f.write("%03d  %s  —  %s\n" % (no, path, text))
     if len(sys.argv) == 5:
         with open(sys.argv[4], "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join("%s. %s" % (r["no"], tts_text(r["text"], lang)) for r in rows) + "\n")
+            # by number: files added later come at the end, so a new batch is one block of lines
+            f.write("\n".join("%s. %s" % (r["no"], tts_text(r["text"], lang))
+                              for r in sorted(rows, key=lambda r: int(r["no"]))) + "\n")
     for no, path, text in added:
         print("NEW      %03d  %s  —  %s" % (no, path, text))
     for no, path, was, text in changed:

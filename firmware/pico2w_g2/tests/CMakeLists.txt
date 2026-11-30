@@ -18,6 +18,7 @@ add_executable(g2_alarms_test alarms_test.c "${G2_APP}/alarms.c" "${COMMON_APP}/
 if(NOT MSVC)
     target_link_libraries(g2_alarms_test m)
 endif()
+target_compile_definitions(g2_alarms_test PRIVATE CLOCK_ALARM_COUNT=10u)
 add_test(NAME g2_alarms COMMAND g2_alarms_test)
 add_executable(g2_i18n_test i18n_test.c "${G2_APP}/i18n.c")
 target_include_directories(g2_i18n_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../drivers")

@@ -16,7 +16,8 @@ typedef struct {
     uint8_t led_brightness;  // 0..100
     // Added in 0.2 (records from 0.1.2 are shorter; missing fields take their defaults).
     uint32_t timer_s[2];     // set durations of T1 and T2
-    // Added in 0.3 (0.2 records end before these fields).
+    // Added in 0.3 (0.2 records end before these fields); ten alarms since 0.4.1 (0.3/0.4.0 records
+    // with five are converted on load).
     alarm_entry_t alarms[CLOCK_ALARM_COUNT];
     uint8_t alarm_volume;    // 0..100, separate from the music volume
     uint8_t alarm_ramp;      // 1 = fade in over 10 s

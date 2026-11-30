@@ -110,7 +110,7 @@ int alarm_scheduler_pick(alarm_scheduler_t *state,
             !alarm_day_matches(a,year,month,day)) {
             continue;
         }
-        state->fired_mask |= (uint8_t)(1u << i);
+        state->fired_mask |= (alarm_mask_t)(1u << i);
         return (int)i;
     }
     return -1;
@@ -119,7 +119,7 @@ int alarm_scheduler_pick(alarm_scheduler_t *state,
 int alarm_scheduler_claim_due(alarm_scheduler_t *state,
     const alarm_entry_t alarms[CLOCK_ALARM_COUNT],
     uint16_t year, uint8_t month, uint8_t day,
-    uint8_t hour, uint8_t minute, uint8_t *other_mask) {
+    uint8_t hour, uint8_t minute, alarm_mask_t *other_mask) {
     if (other_mask) *other_mask = 0u;
     if (!state || !alarms || year < 2000u || year > 2099u ||
         month < 1u || month > 12u || day < 1u || day > 31u ||
@@ -131,10 +131,10 @@ int alarm_scheduler_claim_due(alarm_scheduler_t *state,
         state->fired_mask = 0u;
     }
     int winner = -1;
-    uint8_t skipped = 0u;
+    alarm_mask_t skipped = 0u;
     for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) {
         const alarm_entry_t *a = &alarms[i];
-        uint8_t bit = (uint8_t)(1u << i);
+        alarm_mask_t bit = (alarm_mask_t)(1u << i);
         if ((state->fired_mask & bit) || !alarm_entry_valid(a) ||
             !a->enabled || a->hour != hour || a->minute != minute ||
             !alarm_day_matches(a,year,month,day)) continue;

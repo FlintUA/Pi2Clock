@@ -222,11 +222,11 @@ void ui_alarm_list(const alarm_entry_t a[CLOCK_ALARM_COUNT], unsigned sel, unsig
             // fixed columns (UTF-8 texts cannot be padded with printf widths)
             snprintf(line, sizeof line, "%u", i + 1);
             fb_text_small(2, y, line, g);
-            fb_text_small(16, y, T(on ? T_ON : T_OFF), g);
+            fb_text_small(20, y, T(on ? T_ON : T_OFF), g);        // after "10"
             snprintf(line, sizeof line, "%02u:%02u", a[i].hour, a[i].minute);
-            fb_text_small(51, y, line, g);
+            fb_text_small(53, y, line, g);
             fb_text_small(93, y, days_text(a[i].weekdays, days, sizeof days), g);
-            fb_text_small(149, y, sound_text(&a[i], snd, sizeof snd), g);
+            fb_text_small(147, y, sound_text(&a[i], snd, sizeof snd), g);
         } else {
             snprintf(line, sizeof line, T(T_ALARM_VOLUME_ROW), volume);
             if (ramp) strncat(line, T(T_FADE_SUFFIX), sizeof line - strlen(line) - 1);
@@ -261,7 +261,7 @@ void ui_alarm_editor(const g2_alarm_editor_t *e, bool preview, const char *hint)
         if (r == sel) fb_rect(x - 2, y, OLED_W - x + 2, 13, 3);
         fb_text_small(x, y, col[r], r == sel ? 15 : 9);
     }
-    if (e->field == G2_AE_DAY_EACH) fb_rect(x + 7 * e->day, 24, 7, 2, 15);
+    if (e->field == G2_AE_DAY_EACH) fb_rect(x + 7 * e->day, 38, 7, 1, 15);    // under the day letter
     const char *bottom = hint && hint[0] ? hint :
         (e->field == G2_AE_SOUND || e->field == G2_AE_TRACK) ? T(preview ? T_HINT_STOP_LISTEN : T_HINT_LISTEN) :
         T(T_HINT_NEXT_BACK);

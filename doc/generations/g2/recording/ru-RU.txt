@@ -280,6 +280,11 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 219  tokens/words/alarm_3.wav               —  Будильник три
 220  tokens/words/alarm_4.wav               —  Будильник четыре
 221  tokens/words/alarm_5.wav               —  Будильник пять
+340  tokens/words/alarm_6.wav               —  Будильник шесть
+341  tokens/words/alarm_7.wav               —  Будильник семь
+342  tokens/words/alarm_8.wav               —  Будильник восемь
+343  tokens/words/alarm_9.wav               —  Будильник девять
+344  tokens/words/alarm_10.wav              —  Будильник десять
 222  tokens/words/enabled_at.wav            —  включён на
 223  tokens/words/disabled_m.wav            —  выключен
 224  tokens/words/saved_m.wav               —  сохранён
@@ -422,4 +427,4 @@ Bluetooth читать «блютус», Wi-Fi — «вай-фай». «Найд
 338  phrases/recording.stopped.wav          —  Запись сохранена.
 339  phrases/recording.failed.wav           —  Не удалось сохранить запись.
 
-Всего файлов: 339
+Всего файлов: 344

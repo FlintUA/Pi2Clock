@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.4.1 (2026-11-30): 0.4.0 accepted on the prototype. Ten alarms instead of five (user request): the shared alarm engine takes the slot count per program (`CLOCK_ALARM_COUNT`, G1 stays at five with unchanged types), G2 settings with five alarms are converted on load; "Вкл/Выкл" with capitals; the single-day cursor under the letters. Voice lists: alarms 6–10 added with new numbers (RU 340–344, DE 325–329); TTS files sorted by number.
 - G2 firmware 0.4.0 (2026-11-30): OLED texts in Russian and German (English kept), selectable with `lang`, Unicode OLED font (Cyrillic, umlauts, icons); music player screen with the shared G1 playlist and sleep timer, music in the background, mute pauses; LED signal module (red for errors and "not possible", green confirmation, volume fill, timer countdown, Wi-Fi connecting); host tests for texts and LED signals. Prototype key order recorded.
 - G2 German recording script (2026-11-30): [doc/generations/g2/recording/de-DE.txt](doc/generations/g2/recording/de-DE.txt), 324 files, same structure, wording rule and frozen numbering as Russian; `voice_script.py` now takes `ru-RU` or `de-DE`.
 - G2 recording script revised (2026-11-30, user request): phrases understood by ear alone (also for blind and hard-of-hearing users); only words the situation already says are dropped ("Полночь." instead of "Сейчас полночь.", time and date without "Сейчас"/"Сегодня", alarm numbers without "номер"), subjects and results stay named; 339 files; numbered TTS text file `ru-RU_tts.txt` generated alongside.

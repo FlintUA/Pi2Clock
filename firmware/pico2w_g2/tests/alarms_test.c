@@ -66,6 +66,17 @@ int main(void) {
     t = at(30, 7, 2, 0);
     assert(g2_alarms_service(&s, a, &t, 120000) == G2_ALARM_RING && s.ringing == 1 && s.ring_started_ms == 120000);
 
+    // ten slots (G2 0.4.1): slot 10 rings and leaves a missed mark beyond the first eight bits
+    assert(CLOCK_ALARM_COUNT == 10u);
+    alarm_defaults(a);
+    a[9].enabled = true; a[9].hour = 21; a[9].minute = 15;
+    g2_alarms_init(&s);
+    t = at(30, 21, 15, 0);
+    assert(g2_alarms_service(&s, a, &t, 0) == G2_ALARM_RING && s.ringing == 9);
+    assert(g2_alarms_service(&s, a, &t, G2_ALARM_RING_MS) == G2_ALARM_MISSED && g2_alarms_first_missed(&s) == 9);
+    a[9].enabled = false;
+    a[0].enabled = true; a[0].hour = 7; a[0].minute = 0; a[0].weekdays = CLOCK_ALARM_DAYS_WEEKDAYS;
+
     // fade-in: -30 dB at the start, full volume after 10 s, never 0 for a nonzero target
     assert(g2_alarm_ramp_volume(60, false, 0) == 60);
     assert(g2_alarm_ramp_volume(60, true, 0) == 2);

@@ -5,7 +5,18 @@
 
 // Mirrors G0 source/v3/config.py: five daily alarms, default OFF at 07..11:00.
 // Music tracks are 1..255, from folder 08; the editor uses detected count.
+// The number of alarm slots is per program: G1 keeps five; G2 builds with CLOCK_ALARM_COUNT=10u
+// (user request 2026-11-30). Masks have one bit per slot.
+#ifndef CLOCK_ALARM_COUNT
 #define CLOCK_ALARM_COUNT 5u
+#endif
+#if CLOCK_ALARM_COUNT > 16
+#error "at most 16 alarm slots"
+#elif CLOCK_ALARM_COUNT > 8
+typedef uint16_t alarm_mask_t;
+#else
+typedef uint8_t alarm_mask_t;
+#endif
 #define CLOCK_ALARM_MAX_TRACK 255u
 #define CLOCK_ALARM_DAYS_ALL 0x7fu
 #define CLOCK_ALARM_DAYS_WEEKDAYS 0x1fu
@@ -47,7 +58,7 @@ bool alarm_snooze_take(alarm_snooze_t *state, uint64_t now_ms, alarm_snooze_t *d
 typedef struct {
     bool minute_valid;
     uint64_t minute_key;
-    uint8_t fired_mask; // bit N = alarm N has fired during this minute
+    alarm_mask_t fired_mask; // bit N = alarm N has fired during this minute
 } alarm_scheduler_t;
 
 void alarm_defaults(alarm_entry_t alarms[CLOCK_ALARM_COUNT]);
@@ -74,6 +85,6 @@ int alarm_scheduler_pick(alarm_scheduler_t *state,
 int alarm_scheduler_claim_due(alarm_scheduler_t *state,
     const alarm_entry_t alarms[CLOCK_ALARM_COUNT],
     uint16_t year, uint8_t month, uint8_t day,
-    uint8_t hour, uint8_t minute, uint8_t *other_mask);
+    uint8_t hour, uint8_t minute, alarm_mask_t *other_mask);
 
 const char *alarm_sound_name(alarm_sound_t sound);

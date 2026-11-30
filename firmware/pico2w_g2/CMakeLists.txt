@@ -42,6 +42,8 @@ add_executable(pi2clock_g2
     ${COMMON}/drivers/sd_fat32.c
     ${COMMON}/services/network_time.c
 )
+# Ten alarms in G2 (user request 2026-11-30); the shared engine defaults to five for G1.
+target_compile_definitions(pi2clock_g2 PRIVATE CLOCK_ALARM_COUNT=10u)
 target_include_directories(pi2clock_g2 PRIVATE
     ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/app ${CMAKE_CURRENT_LIST_DIR}/drivers
     ${COMMON}/app ${COMMON}/drivers ${COMMON}/services)

@@ -322,3 +322,8 @@
 322. Aufnahme beginnt.
 323. Aufnahme gespeichert.
 324. Die Aufnahme konnte nicht gespeichert werden.
+325. Wecker sechs.
+326. Wecker sieben.
+327. Wecker acht.
+328. Wecker neun.
+329. Wecker zehn.

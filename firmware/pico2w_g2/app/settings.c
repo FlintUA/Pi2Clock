@@ -21,6 +21,20 @@ _Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE * 2, "settings record must st
 _Static_assert(offsetof(g2_settings_t, timer_s) >= 103u, "0.1.2 fields (103 bytes) must keep their offsets");
 _Static_assert(offsetof(g2_settings_t, alarms) == 112u, "0.2 fields (112 bytes) must keep their offsets");
 
+// Layout of 0.3.x / 0.4.0 records: five alarms. Converted on load (0.4.1 has ten).
+typedef struct {
+    char wifi_ssid[33];
+    char wifi_password[65];
+    uint8_t volume, oled_flip, oled_contrast, touch_polarity, led_brightness;
+    uint32_t timer_s[2];
+    alarm_entry_t alarms[5];
+    uint8_t alarm_volume, alarm_ramp;
+    birthday_t birthdays[CLOCK_BIRTHDAY_COUNT];
+    uint8_t ui_lang;
+} settings_five_alarms_t;
+_Static_assert(offsetof(settings_five_alarms_t, alarms) == offsetof(g2_settings_t, alarms), "common prefix");
+_Static_assert(CLOCK_ALARM_COUNT >= 5u, "five-alarm records must fit");
+
 static uint32_t crc32(const void *p, size_t n) {
     const uint8_t *b = p; uint32_t c = 0xFFFFFFFFu;
     while (n--) { c ^= *b++; for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & -(c & 1u)); }
@@ -30,7 +44,9 @@ static uint32_t crc32(const void *p, size_t n) {
 static uint32_t record_crc(const record_t *r) { return crc32(&r->sequence, sizeof r->sequence) ^ crc32(&r->data, r->size); }
 static const record_t *slot(unsigned i) { return (const record_t *)(XIP_BASE + SLOT_OFFSET(i)); }
 static bool valid(const record_t *r) {
-    return r->magic == SETTINGS_MAGIC && r->size >= 103u && r->size <= sizeof(g2_settings_t) && r->crc == record_crc(r);
+    return r->magic == SETTINGS_MAGIC && r->size >= 103u && r->size <= sizeof(g2_settings_t) && r->crc == record_crc(r) &&
+           (r->size <= offsetof(g2_settings_t, alarms) || r->size <= sizeof(settings_five_alarms_t) ||
+            r->size == sizeof(g2_settings_t));
 }
 
 static int newest = -1;     // slot holding the loaded record
@@ -51,7 +67,23 @@ bool settings_load(g2_settings_t *s) {
         if (valid(slot(i)) && (newest < 0 || (int32_t)(slot(i)->sequence - sequence) > 0)) { newest = (int)i; sequence = slot(i)->sequence; }
     if (newest < 0) { settings_defaults(s); return false; }
     settings_defaults(s);
-    memcpy(s, &slot((unsigned)newest)->data, slot((unsigned)newest)->size);
+    const record_t *r = slot((unsigned)newest);
+    if (r->size > offsetof(g2_settings_t, alarms) && r->size <= sizeof(settings_five_alarms_t)) {
+        // 0.3 / 0.4.0 record: five alarms; the fields after them move.
+        settings_five_alarms_t old;
+        memcpy(&old, s, offsetof(settings_five_alarms_t, alarms));
+        memcpy(old.alarms, s->alarms, sizeof old.alarms);
+        old.alarm_volume = s->alarm_volume; old.alarm_ramp = s->alarm_ramp;
+        memcpy(old.birthdays, s->birthdays, sizeof old.birthdays);
+        old.ui_lang = s->ui_lang;
+        memcpy(&old, &r->data, r->size);
+        memcpy(s, &old, offsetof(settings_five_alarms_t, alarms));
+        memcpy(s->alarms, old.alarms, sizeof old.alarms);
+        s->alarm_volume = old.alarm_volume; s->alarm_ramp = old.alarm_ramp;
+        memcpy(s->birthdays, old.birthdays, sizeof old.birthdays);
+        s->ui_lang = old.ui_lang;
+        printf("[SETTINGS] record with five alarms converted (%lu bytes)\n", (unsigned long)r->size);
+    } else memcpy(s, &r->data, r->size);
     for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) {
         alarm_entry_t d[CLOCK_ALARM_COUNT];
         if (!alarm_entry_valid(&s->alarms[i])) { alarm_defaults(d); s->alarms[i] = d[i]; }

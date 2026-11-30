@@ -21,7 +21,7 @@ g2_alarm_event_t g2_alarms_service(g2_alarms_t *s, const alarm_entry_t alarms[CL
     // now may be slightly older than a ring started from a command: never a negative age.
     if (s->ringing >= 0 && now >= s->ring_started_ms && now - s->ring_started_ms >= G2_ALARM_RING_MS) {
         unsigned i = (unsigned)s->ringing;
-        s->missed_mask |= (uint8_t)(1u << i);
+        s->missed_mask |= (alarm_mask_t)(1u << i);
         s->missed_hour[i] = s->ring_hour; s->missed_minute[i] = s->ring_minute;
         s->ringing = -1;
         return G2_ALARM_MISSED;
@@ -78,7 +78,7 @@ unsigned g2_alarms_cancel_snoozes(g2_alarms_t *s) {
 void g2_alarms_forget(g2_alarms_t *s, unsigned slot) {
     if (slot >= CLOCK_ALARM_COUNT) return;
     s->snooze[slot].pending = false;
-    s->missed_mask &= (uint8_t)~(1u << slot);
+    s->missed_mask &= (alarm_mask_t)~(1u << slot);
 }
 
 int g2_alarms_next_snooze(const g2_alarms_t *s) {

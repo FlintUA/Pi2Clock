@@ -41,8 +41,8 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_HINT_STOP_FIRST,  "stop the timer first",        "сначала остановите",            "erst Timer stoppen") \
     X(T_ALARMS,           "ALARMS",                      "БУДИЛЬНИКИ",                    "WECKER") \
     X(T_HINT_ONOFF,       "SETTINGS: on/off",            "SETTINGS: вкл/выкл",            "SETTINGS: an/aus") \
-    X(T_ON,               "ON",                          "вкл",                           "an") \
-    X(T_OFF,              "off",                         "выкл",                          "aus") \
+    X(T_ON,               "On",                          "Вкл",                           "An") \
+    X(T_OFF,              "Off",                         "Выкл",                          "Aus") \
     X(T_DAILY,            "Daily",                       "Ежедн.",                        "Täglich") \
     X(T_WEEKDAYS,         "Mon-Fri",                     "Пн-Пт",                         "Mo-Fr") \
     X(T_WEEKEND,          "Sat-Sun",                     "Сб-Вс",                         "Sa-So") \

@@ -79,11 +79,11 @@ T1
 
 ## Alarms and birthdays
 
-**Decisions 2026-11-29**, implemented in G2 0.3. The schedule is the shared G1 engine (`firmware/common/app/alarm_engine`, `birthday`): five alarms with weekdays and SIGNAL / MUSIC (track N of `music/`) / RANDOM, 15 annual birthdays saved once per year.
+**Decisions 2026-11-29**, implemented in G2 0.3. The schedule is the shared G1 engine (`firmware/common/app/alarm_engine`, `birthday`): **ten alarms since G2 0.4.1** (user request 2026-11-30; G1 keeps five, the engine takes the count per program) with weekdays and SIGNAL / MUSIC (track N of `music/`) / RANDOM, 15 annual birthdays saved once per year.
 
 | Where | Control | Action |
 | --- | --- | --- |
-| Clock | ALARM short | Alarm list (five alarms and an *Alarm volume* row; four rows visible). With snoozes pending: cancel all snoozes (as G1) |
+| Clock | ALARM short | Alarm list (ten alarms and an *Alarm volume* row; four rows visible). With snoozes pending: cancel all snoozes (as G1) |
 | Clock | ALARM long | Music (placeholder until the player screen exists) |
 | Clock | MINUS long | Show the next alarm or snooze |
 | List | TIMER encoder rotate / press | Choose a row / open the editor (on the volume row: the volume screen) |

@@ -220,6 +220,11 @@ no,path,text,note,section
 219,tokens/words/alarm_3.wav,Будильник три,,БУДИЛЬНИКИ
 220,tokens/words/alarm_4.wav,Будильник четыре,,БУДИЛЬНИКИ
 221,tokens/words/alarm_5.wav,Будильник пять,,БУДИЛЬНИКИ
+340,tokens/words/alarm_6.wav,Будильник шесть,,БУДИЛЬНИКИ
+341,tokens/words/alarm_7.wav,Будильник семь,,БУДИЛЬНИКИ
+342,tokens/words/alarm_8.wav,Будильник восемь,,БУДИЛЬНИКИ
+343,tokens/words/alarm_9.wav,Будильник девять,,БУДИЛЬНИКИ
+344,tokens/words/alarm_10.wav,Будильник десять,,БУДИЛЬНИКИ
 222,tokens/words/enabled_at.wav,включён на,,БУДИЛЬНИКИ
 223,tokens/words/disabled_m.wav,выключен,,БУДИЛЬНИКИ
 224,tokens/words/saved_m.wav,сохранён,,БУДИЛЬНИКИ
