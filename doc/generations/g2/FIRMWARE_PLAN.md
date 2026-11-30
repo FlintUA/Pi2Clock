@@ -41,10 +41,10 @@ Flashing for development: BOOTSEL/UF2 on the prototype. A/B OTA is added once th
 
 ## Next steps
 
-3. Two timers (0.2, done), alarms and birthdays (0.3, in test) on the shared engines; speech for time and timers from the G1 numbered folders as a first voice; music player.
+3. Two timers (0.2, done), alarms and birthdays (0.3, in test) on the shared engines; music player screen.
 4. Settings in Flash (G2 schema), phone web page and its services (moved to `common` first), A/B OTA.
 5. Bluetooth A2DP (moved to `common` first), audio routing local/Bluetooth.
-6. G2 card layout: FatFs with long names, manifests, music catalog, voice packs ([SD_LAYOUT.md](SD_LAYOUT.md)).
+6. G2 card layout: FatFs with long names, manifests, music catalog, voice packs ([SD_LAYOUT.md](SD_LAYOUT.md)). Speech comes with it (decision 2026-11-30: new recordings in voice packs, no G1 numbered folders): template interpreter, grammar rule sets, pack validation ([VOICE.md](VOICE.md#language-packs)); first packs RU male/female, then DE.
 7. UI concept screens, WS2812 light signals and visual-alerts mode, BME280 and microphone functions ([UI_CONCEPT.md](UI_CONCEPT.md), [MICROPHONE.md](MICROPHONE.md)).
 
 ## Risks and checks

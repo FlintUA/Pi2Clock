@@ -1,4 +1,4 @@
-# G2 speech: events, phrases and voice packs (RU/DE)
+# G2 speech: events, phrases and voice packs
 
 > **Status (2026-11-23): editorial script; no speech files exist yet.** The texts are phrases to be recorded or synthesised, not transcripts of the G1 DFPlayer files. Translated and structured from the user's `Pi2Clock_G2_VOICE_PHRASES_RU_DE.md` ([original](sources/docs/Pi2Clock_G2_VOICE_PHRASES_RU_DE.md)). The complete event catalogue is the machine-readable [voice_phrases_ru_de.csv](voice_phrases_ru_de.csv); review notes are marked **Review**.
 
@@ -6,7 +6,8 @@
 
 - An **event ID** (for example `timer.finished`) is a permanent identifier used by the firmware.
 - Placeholders `[N]`, `[ORD]`, `[TIME]`, `[HOUR]`, `[DURATION]`, `[DATE]`, `[WEEKDAY]`, `[DAY]`, `[MONTH]`, `[YEAR]`, `[NAME]`, `[TEMP]`, `[HUMIDITY]`, `[PRESSURE]`, `[PERCENT]`, `[VOICE]`, `[LEVEL]`, `[CONDITION]` are **variables** assembled by the speech engine from verified tokens. Brackets and variable names are never spoken.
-- Languages: Russian (`ru-RU`) and German (`de-DE`), each with six voices `female_01..03` and `male_01..03` — twelve packs. A first release may ship one validated voice per language; the others are optional packs. Every pack declared installed must pass full validation. Voices are never mixed within one sentence.
+- **Languages (decision 2026-11-30):** four main languages — Russian (`ru-RU`), German (`de-DE`), Ukrainian (`uk-UA`) and English (`en-US`, decided 2026-11-30) — and **further languages as installable packs** without a firmware change (see [Language packs](#language-packs)). The original plan of six voices per language (`female_01..03`, `male_01..03`) stays the naming scheme; packs are recorded in this order: **RU male and female first, then DE male and female**, then UK and EN. Every pack declared installed must pass full validation. Voices are never mixed within one sentence.
+- **G2 uses new recordings only (decision 2026-11-30).** The G1 recordings stay on the G1 cards in their numbered folders ([doc/SD_CARD.md](../../SD_CARD.md)) and are not copied into G2 packs; the user re-records every message for G2 and adds the missing ones.
 - Speech must never delay the timer or alarm event itself.
 
 ## Event catalogue
@@ -90,8 +91,22 @@ If a name is not in the voice dictionary, announce the neutral «Напомин�
 - Path: `/PI2CLOCK/voices/<language>/<voice_id>/phrases/<event_id>.wav` for complete messages without variables (for example `system.ready.wav`); messages with parameters use `templates/<event_id>.json` plus named files under `tokens/`.
 - **Do not copy** old G1 files such as `01/001.mp3` or `17/013.mp3` by number; their content is not verified without listening.
 - Short phrases and tokens: mono PCM WAV 16-bit at 16 or 24 kHz, if the playback path joins them without gaps; MP3 for music and long phrases. Choose the rate by testing I2S and Bluetooth (see the review note in [SD_LAYOUT.md](SD_LAYOUT.md#7-audio-formats-and-resources)).
-- All twelve voices share the event IDs, loudness levels and normalised dynamics. Check the licences for synthesis and for distributing recordings in kits.
+- All voices share the event IDs, loudness levels and normalised dynamics. Check the licences for synthesis and for distributing recordings in kits.
 - `voice.json` and `manifest.json` describe the packs actually installed, schema version, format and checksums. A missing file means text on the OLED and the fallback tone from Flash — never a random other track.
+
+## Language packs
+
+A language must be addable by copying a pack to the card, without a firmware update. The firmware therefore contains no word lists and no language-specific sentence code; it contains:
+
+- a small set of **grammar rules selected by the pack**, not by the language code: plural categories in the CLDR style (`one`/`few`/`many`/`other`; Russian and Ukrainian use one/few/many, German and English one/other), number composition (units before tens as in German *einundzwanzig*, or tens before units as in Russian, Ukrainian and English), grammatical gender or case variants of number words where a token table asks for them (Russian *один час* / *одну минуту*);
+- a **template interpreter**: `templates/<event_id>.json` lists the parts of a message — fixed phrase files, variables such as `[N]` or `[DURATION]`, and the token table to use for each variable (for example `minutes.accusative`) — so the word order belongs to the pack;
+- validation: a pack is used only if `voice.json` names a rule set the firmware knows, every phrase and token its templates reference exists, and the formats are supported; otherwise the clock falls back to another installed pack of the user's choice or to text on the OLED with the fallback tone.
+
+A new language then needs: its recordings, its templates, its token tables and the choice of rule set. A language whose grammar needs a rule the firmware does not yet have (for example a new plural pattern) needs that rule added once in the firmware; after that every voice of the language is a pure pack.
+
+The event IDs are the same in every language (the [CSV](voice_phrases_ru_de.csv) has Russian and German texts; Ukrainian and English columns are added before those packs are recorded). The OLED texts of the interface are a separate translation table and are not part of a voice pack.
+
+**Recording order and scope:** RU `male_01` and `female_01`, then DE `male_01` and `female_01`; each pack starts with what the firmware speaks first (time, date, timers, alarms, birthdays) and grows with the event catalogue.
 
 ## Notification priority
 
