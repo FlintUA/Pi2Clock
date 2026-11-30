@@ -4,6 +4,7 @@
 #include "pico/stdlib.h"
 #include "ssd1322.h"
 #include "i18n.h"
+#include "calendar.h"
 
 static char overlay_top[40], overlay_bottom[40];
 static uint64_t overlay_until_ms;
@@ -67,6 +68,75 @@ static int icon_muted(int x, int y) {                 // speaker with a cross
     return x + 12;
 }
 
+// A line that is brightest in the middle and fades towards both ends (user choice 2026-11-30).
+static void fade_line(int x0, int y0, int len, bool vertical, unsigned max_grey) {
+    for (int i = 0; i < len; ++i) {
+        int d = 2 * i - (len - 1);                     // -(len-1) .. len-1
+        unsigned a = (unsigned)(len - 1 - (d < 0 ? -d : d));   // 0 at the ends .. len-1 in the middle
+        unsigned g = max_grey * a * a / (unsigned)((len - 1) * (len - 1));
+        if (g) fb_pixel(vertical ? x0 : x0 + i, vertical ? y0 + i : y0, (uint8_t)g);
+    }
+}
+
+static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now);
+
+// Large layout (0.4.5): time 46 px high at the left; a fading vertical line; date with the week
+// number, the full weekday, then timers / music / seconds; under a fading line the status icons
+// with the next alarm or a problem, and the indoor climate at the right.
+static void clock_large(const ui_clock_t *v, uint64_t now) {
+    char line[64], t[8];
+    int face = v->clock_face;
+    if (v->rtc_ok) snprintf(t, sizeof t, "%02u:%02u", v->local.hour, v->local.minute);
+    else snprintf(t, sizeof t, "--:--");
+    int end = v->rtc_ok ? fb_text_clock(face, 2, 1, t, v->rtc_osf ? 7 : 15) : 2 + fb_clock_width("00:00");
+    if (!v->rtc_ok) fb_rect(2, 23, end - 2, 2, 6);
+    int sx = end + 4, rx = sx + 7;
+    fade_line(sx, 1, 48, true, 11);
+    fade_line(0, 50, OLED_W, false, 7);
+    // right column
+    if (v->rtc_ok) {
+        snprintf(line, sizeof line, "%02u.%02u.%04u (%u)", v->local.day, v->local.month, v->local.year,
+                 calendar_iso_week(v->local.year, v->local.month, v->local.day));
+        fb_text_small(rx, -1, line, 15);
+        fb_text_small(rx, 11, i18n_weekday_full(v->local.weekday), 12);
+    }
+    const char *items[3]; uint8_t greys[3]; int n = 0;
+    static char tl[G2_TIMER_COUNT][24];
+    for (unsigned i = 0; i < G2_TIMER_COUNT && n < 2; ++i) {
+        const ui_timer_t *tm = &v->timers[i];
+        if (tm->state != G2_TIMER_RUNNING && tm->state != G2_TIMER_PAUSED) continue;
+        char d[16];
+        ui_format_duration(d, sizeof d, tm->remaining_s);
+        snprintf(tl[i], sizeof tl[i], "T%u %s%s", i + 1, d, tm->state == G2_TIMER_PAUSED ? " ||" : "");
+        items[n] = tl[i]; greys[n++] = 15;
+    }
+    if (n < 2 && v->music_line) { items[n] = v->music_line; greys[n++] = 12; }
+    static char sec[8];
+    if (n == 0 && v->rtc_ok) { snprintf(sec, sizeof sec, ":%02u", v->local.second); items[n] = sec; greys[n++] = 8; }
+    for (int i = 0; i < n; ++i) fb_text_small(rx, 23 + 12 * i, items[i], greys[i]);
+    // bottom row
+    if (v->notice && v->notice[0]) { fb_text_small(0, 52, v->notice, 15); ssd1322_flush(); return; }
+    int bx = 0;
+    bottom_icons_and(&bx, v, now);
+    const char *left = !v->rtc_ok ? T(T_RTC_FAIL) : v->rtc_osf ? T(T_TIME_NOT_SET) :
+                       v->status_text ? v->status_text : v->alarm_text;
+    uint8_t lg = (!v->rtc_ok || v->rtc_osf || v->status_text) ? 9 : v->alarm_snoozed ? 15 : 11;
+    if (left && left[0]) fb_text_small(bx, 52, left, lg);
+    int left_end = bx + (left ? text_width_small(left) : 0);
+    if (v->climate) {
+        char hpa[24];
+        if (v->humidity_valid) snprintf(line, sizeof line, "%.1f°C %.0f%%", v->celsius, v->humidity);
+        else snprintf(line, sizeof line, "%.1f°C", v->celsius);
+        snprintf(hpa, sizeof hpa, T(T_HPA), v->hpa);
+        size_t l = strlen(line);
+        if (v->hpa > 300.0f && left_end + text_width_small(line) + text_width_small(hpa) + 2 * fb_small_w() <= OLED_W)
+            snprintf(line + l, sizeof line - l, " %s", hpa);                 // pressure only when it fits
+        int w = text_width_small(line);
+        if (left_end + fb_small_w() <= OLED_W - w) fb_text_small(OLED_W - w, 52, line, 12);
+    }
+    ssd1322_flush();
+}
+
 void ui_clock(const ui_clock_t *v) {
     char line[48];
     uint64_t now = to_ms_since_boot(get_absolute_time());
@@ -88,6 +158,7 @@ void ui_clock(const ui_clock_t *v) {
         ssd1322_flush();
         return;
     }
+    if (v->clock_face) { clock_large(v, now); return; }
     if (v->rtc_ok) {
         snprintf(line, sizeof line, "%02u:%02u", v->local.hour, v->local.minute);
         int x = (OLED_W - text_width_big(line)) / 2 - 12;
@@ -123,11 +194,7 @@ void ui_clock(const ui_clock_t *v) {
     }
     // Bottom line: status icons, then timers / music / a problem in words; pressure at the right.
     int bx = 0;
-    uint64_t blink = now / 500u;
-    if (v->wifi == UI_WIFI_OK) bx = icon_wifi(bx, 53, v->wifi_level, false, false);
-    else if (v->wifi == UI_WIFI_CONNECTING) bx = (blink & 1u) ? icon_wifi(bx, 53, 3, false, false) : bx + 16;
-    else if (v->wifi == UI_WIFI_OFFLINE) bx = icon_wifi(bx, 53, 3, true, true);
-    if (v->muted) bx = icon_muted(bx, 53);
+    bottom_icons_and(&bx, v, now);
     uint8_t grey = 15;
     if (timers_line[0]) snprintf(line, sizeof line, "%s", timers_line);
     else if (v->playing && v->playing[0]) snprintf(line, sizeof line, "%s", v->playing);
@@ -367,4 +434,12 @@ void ui_player(const ui_player_t *p) {
     if (p->sleep_min) snprintf(sl, sizeof sl, T(T_SLEEP_MIN), p->sleep_min); else snprintf(sl, sizeof sl, "%s", T(T_SLEEP_OFF));
     fb_text_small(OLED_W - text_width_small(sl), 51, sl, p->sleep_min ? 12 : 5);
     ssd1322_flush();
+}
+
+static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now) {
+    uint64_t blink = now / 500u;
+    if (v->wifi == UI_WIFI_OK) *bx = icon_wifi(*bx, 53, v->wifi_level, false, false);
+    else if (v->wifi == UI_WIFI_CONNECTING) *bx = (blink & 1u) ? icon_wifi(*bx, 53, 3, false, false) : *bx + 16;
+    else if (v->wifi == UI_WIFI_OFFLINE) *bx = icon_wifi(*bx, 53, 3, true, true);
+    if (v->muted) *bx = icon_muted(*bx, 53);
 }

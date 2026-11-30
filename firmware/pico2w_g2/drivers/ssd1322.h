@@ -35,6 +35,9 @@ int fb_big_colon_w(void);
 int fb_big_bottom(void);                                                // lowest digit row in the big cell
 int fb_text_width_big(const char *text);
 int fb_text_mid(int x, int y, const char *text, uint8_t max_grey);    // digits only, 12x24 / 15x24
+// Large clock digits (28x46): face 1 seven-segment, 2 pixel, 3 smooth; '0'-'9' and ':'.
+int fb_text_clock(int face, int x, int y, const char *text, uint8_t max_grey);
+int fb_clock_width(const char *text);
 int fb_mid_w(void);
 int fb_mid_bottom(void);
 uint32_t utf8_next(const char **text);                                  // next code point, advances

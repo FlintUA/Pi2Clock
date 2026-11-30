@@ -808,7 +808,7 @@ static void help(void) {
     puts("          (timer set works on a stopped timer; reset a paused one first)");
     puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
-    puts("          lang ru|de|en (OLED language) | font pixel|smooth");
+    puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
@@ -971,6 +971,13 @@ static void handle(char *line) {
         settings_save(&settings);
     } else if (!strcmp(line, "alarm-ramp") && arg) { settings.alarm_ramp = !strcmp(arg, "on"); settings_save(&settings); }
     else if (!strcmp(line, "next-alarm")) show_next_alarm();
+    else if (!strcmp(line, "clockface") && arg) {
+        static const char *const faces[] = {"classic", "seg", "pixel", "smooth"};
+        int f = -1;
+        for (int i = 0; i < 4; ++i) if (!strcmp(arg, faces[i])) f = i;
+        if (f < 0) puts("[UI] usage: clockface classic|seg|pixel|smooth");
+        else { settings.clock_face = (uint8_t)f; settings_save(&settings); printf("[UI] clock face %s\n", faces[f]); }
+    }
     else if (!strcmp(line, "font") && arg) {
         if (strcmp(arg, "pixel") && strcmp(arg, "smooth")) puts("[UI] usage: font pixel|smooth");
         else {
@@ -1107,9 +1114,17 @@ int main(void) {
             update_network_text(now);
             view.network = network_text;
             update_status_view(now);
-            static char playing[32];
-            if (mp.on) snprintf(playing, sizeof playing, "\u266A %03u %s", mp.track, mp.paused || player_paused() ? "||" : "");
+            static char playing[32], music_line[32];
+            if (mp.on) {
+                bool p = mp.paused || player_paused();
+                uint32_t el = music_playing_now() ? player_position_s() : 0;
+                snprintf(playing, sizeof playing, "\uE002 %03u %s", mp.track, p ? "||" : "");
+                snprintf(music_line, sizeof music_line, "\uE002 %03u  %s%lu:%02lu", mp.track, p ? "|| " : "",
+                         (unsigned long)(el / 60u), (unsigned long)(el % 60u));
+            }
             view.playing = mp.on ? playing : NULL;
+            view.music_line = mp.on ? music_line : NULL;
+            view.clock_face = settings.clock_face;
             update_alarm_view();
             for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
                 view.timers[i] = (ui_timer_t){timers[i].state, g2_timer_remaining_s(&timers[i], now), timers[i].started_s, timers[i].duration_s};

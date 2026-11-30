@@ -170,6 +170,25 @@ int fb_text_width_small(const char *text) {
     return n * fb_small_w();
 }
 
+// Clock faces for the large layout (0.4.5): 1 seven-segment, 2 pixel, 3 smooth; 28x46 digits.
+static const uint8_t (*clock_face_px(int face))[CLOCK_SEG_W * CLOCK_SEG_H] {
+    return face == 1 ? clock_seg_px : face == 3 ? clock_smooth_px : clock_pix_px;
+}
+int fb_clock_advance(char c) { return c == ':' ? CLOCK_FACE_COLON_W + 3 : CLOCK_SEG_W + 3; }
+int fb_clock_width(const char *text) {
+    int w = 0;
+    for (; *text; ++text) w += fb_clock_advance(*text);
+    return w;
+}
+int fb_text_clock(int face, int x, int y, const char *text, uint8_t max_grey) {
+    for (; *text; ++text) {
+        const char *hit = strchr(clock_seg_chars, *text);
+        if (hit && *text) draw_glyph(x, y, clock_face_px(face)[hit - clock_seg_chars], CLOCK_SEG_W, CLOCK_SEG_H, max_grey);
+        x += fb_clock_advance(*text);
+    }
+    return x;
+}
+
 // Medium digits (seconds beside the big time).
 int fb_mid_w(void) { return pixel_font ? FONT_MID_PIX_W : FONT_MID_W; }
 int fb_mid_bottom(void) { return pixel_font ? 18 : 20; }       // lowest row of the digits in the cell

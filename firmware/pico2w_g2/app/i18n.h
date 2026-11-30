@@ -116,3 +116,4 @@ const char *T(ui_text_t id);
 const char *i18n_text(ui_lang_t lang, ui_text_t id);
 const char *i18n_weekday(uint8_t weekday);     // 1 = Monday; "Пн" / "Mo" / "Mon"
 const char *i18n_code(ui_lang_t lang);         // "ru", "de", "en"
+const char *i18n_weekday_full(uint8_t weekday); // "Понедельник" / "Montag" / "Monday"

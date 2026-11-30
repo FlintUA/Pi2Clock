@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.4.5 (2026-11-30): large clock layout chosen from mock-ups — time 46 px high in seven-segment (DSEG7, OFL), pixel or smooth digits (Roboto, Apache 2.0), right column with date + ISO week "(49)", full weekday, timers, music or seconds; bottom row with status icons, next alarm and indoor climate; separator lines fading to their ends; earlier layout kept (`clockface`); drawn note icon instead of ♪; ISO week host test.
 - G2 firmware 0.4.4 (2026-11-30): 0.4.3 accepted. The clock screen shows a status strip instead of "Wi-Fi  NTP … min ago" (user choice): Wi-Fi icon with 1–3 arcs from the signal strength, blinking while connecting, crossed with "Нет сети" when lost, none when no network is set; crossed speaker while muted; "Время не сверено" after a day without a time check.
 - G2 firmware 0.4.3 (2026-11-30): 0.4.1 and 0.4.2 accepted on the prototype. Larger seconds on the clock screen (medium digits in both font styles, bottom-aligned with the big time); the quick alarm on/off in the alarm list needs a long SETTINGS press (accidental switching during tests).
 - G2 firmware 0.4.2 (2026-11-30): crisp pixel OLED font by default (user choice after a comparison: Terminus Font bold, SIL OFL 1.1, no anti-aliasing; 6×13 text, 16×32 digits), the anti-aliased font selectable with `font smooth`; the UI takes positions from the font metrics; settings records of 0.4.1 load (appended fields).

@@ -30,6 +30,15 @@ const char *i18n_weekday(uint8_t d) {
     return d >= 1 && d <= 7 ? names[current][d] : "";
 }
 
+const char *i18n_weekday_full(uint8_t d) {
+    static const char *const names[LANG_COUNT][8] = {
+        {"", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"},
+        {"", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"},
+        {"", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"},
+    };
+    return d >= 1 && d <= 7 ? names[current][d] : "";
+}
+
 const char *i18n_code(ui_lang_t lang) {
     return lang == LANG_DE ? "de" : lang == LANG_EN ? "en" : "ru";
 }

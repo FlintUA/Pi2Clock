@@ -19,6 +19,8 @@ typedef struct {
     uint8_t wifi_level;                // 0..3 arcs from the signal strength
     bool muted;
     const char *status_text;           // "Нет сети", "Время не сверено" or NULL
+    uint8_t clock_face;                // 0 classic (0.4.4 layout), 1 seven-segment, 2 pixel, 3 smooth (0.4.5)
+    const char *music_line;            // "\uE002 003  2:41" while the player is on, else NULL
     const char *playing;               // file name or NULL
     ui_timer_t timers[G2_TIMER_COUNT]; // running/paused timers appear on the clock screen
     const char *alarm_text;            // next alarm "A 07:00" or snooze "Zz 07:03", date line middle

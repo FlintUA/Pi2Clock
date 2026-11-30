@@ -123,6 +123,26 @@ T1
 
 The screen shows the mode, ▶ or ‖ with the track number, its place in the list, the elapsed time in large digits, running timers and the sleep timer. An alarm, a finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
 
+## Clock screen layouts
+
+**Decisions 2026-11-30 (from mock-ups), G2 0.4.5:** a large layout with three digit styles, the earlier layout kept as a fourth choice (`clockface classic|seg|pixel|smooth` over USB until the SETTINGS menu; default *pixel*).
+
+```text
+ ┌──────────────────────────┬─────────────────────┐
+ │                          │ 30.11.2026 (49)     │  date + ISO week number
+ │   2 0 : 0 0   (46 px)    │ Понедельник         │  full weekday
+ │                          │ T1 04:32            │  timers, music (♪ 003 2:41),
+ │                          │ ♪ 003  2:41         │  otherwise the seconds ":52"
+ ├──────────────────────────┴─────────────────────┤  lines fade towards their ends
+ │ Wi-Fi 🔔 07:00                23.6°C 39% 997 гПа│  icons + next alarm / problem; climate
+ └────────────────────────────────────────────────┘
+```
+
+- Digits 28×46: **seven-segment** (DSEG7 Classic Bold, SIL OFL 1.1), **pixel** and **smooth** (Roboto Bold, Apache 2.0, pixel = no anti-aliasing). Licences in `firmware/pico2w_g2/drivers/fonts/`.
+- Separators: a vertical and a horizontal line, brightest in the middle and fading to their ends (user choice over full, inset and dotted lines).
+- Seconds: shown as ":52" in the first free line of the right column; they give way to timers and music.
+- The bottom row: Wi-Fi and mute icons, then the next alarm (bell) or snooze (zz), or a problem in words; the indoor climate at the right, the pressure only when it fits. A missed alarm takes the whole row until acknowledged.
+
 ## Status strip on the clock screen
 
 **Decision 2026-11-30 (variant A of three mock-ups), G2 0.4.4:** the NTP text ("Wi-Fi  NTP 3 min ago") left the clock screen — it means nothing to most users. The bottom left shows icons instead:

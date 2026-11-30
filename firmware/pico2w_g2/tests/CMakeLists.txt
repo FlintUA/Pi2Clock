@@ -25,3 +25,5 @@ target_include_directories(g2_i18n_test PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../dr
 add_test(NAME g2_i18n COMMAND g2_i18n_test)
 add_executable(g2_signals_test signals_test.c "${G2_APP}/signals.c")
 add_test(NAME g2_signals COMMAND g2_signals_test)
+add_executable(g2_calendar_test calendar_test.c "${G2_APP}/calendar.c")
+add_test(NAME g2_calendar COMMAND g2_calendar_test)

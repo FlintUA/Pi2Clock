@@ -3,7 +3,7 @@
 
 Fonts: DejaVu Sans Mono (Bitstream Vera licence, free to embed).
 Usage: gen_oled_font.py <output.h>            ASCII small font (hardware test program)
-       gen_oled_font.py --unicode <output.h> <terminus-bold.otb>
+       gen_oled_font.py --unicode <output.h> <terminus-bold.otb> <DSEG7Classic-Bold.ttf> <Roboto-Bold.ttf>
            G2 firmware: two styles of the same character set (ASCII, German, Russian/Ukrainian,
            symbols, two drawn icons U+E000 bell and U+E001 "zz"):
            smooth - DejaVu Sans Mono with 4-bit anti-aliasing (7x13 text, 25x34 and 15x24 digits);
@@ -11,6 +11,10 @@ Usage: gen_oled_font.py <output.h>            ASCII small font (hardware test pr
                     monochrome OLED (user choice 2026-11-30). Terminus Font: SIL Open Font License 1.1,
                     licence in firmware/pico2w_g2/drivers/fonts/OFL-Terminus.txt; the bitmap file
                     comes from terminus-font.sourceforge.net or the Debian package fonts-terminus-otb.
+
+Clock faces (G2 0.4.5, user choice 2026-11-30): digits 28x46 for the large clock layout in three
+styles - seven-segment (DSEG7 Classic Bold, SIL OFL 1.1), pixel and smooth (Roboto Bold, Apache 2.0);
+licences in firmware/pico2w_g2/drivers/fonts/.
 """
 import sys
 from PIL import Image, ImageDraw, ImageFont
@@ -50,6 +54,8 @@ ICONS = {
              "#######", "       ", "  ###  ", "       ", "       "],                         # bell
     0xE001: ["       ", "       ", "####   ", "  #    ", " #     ", "####   ", "   ####", "    #  ",
              "   #   ", "   ####", "       ", "       ", "       "],                         # zz (snoozed)
+    0xE002: ["       ", "       ", "    ###", "    # #", "    # #", "    #  ", "    #  ", "  ###  ",
+             " ####  ", "  ##   ", "       ", "       ", "       "],                         # note (music)
 }
 
 
@@ -59,7 +65,40 @@ ICONS_PIX = {
              "##### ", "      ", "  #   ", "      ", "      "],
     0xE001: ["      ", "      ", "###   ", "  #   ", " #    ", "###   ", "  ### ", "   #  ",
              "  #   ", "  ### ", "      ", "      ", "      "],
+    0xE002: ["      ", "      ", "   ###", "   # #", "   # #", "   #  ", "   #  ", " ###  ", "####  ",
+             " ##   ", "      ", "      ", "      "],
 }
+
+CLOCK_W, CLOCK_H, CLOCK_COLON_W = 28, 46, 7
+CLOCK_CHARS = "0123456789:"
+
+
+def clock_face(font_path, aa):
+    """Digits scaled so that '8' fills CLOCK_H. All digits share one horizontal box (the union of
+    their ink, so the side bearings are dropped and a '1' keeps its place), condensed to CLOCK_W.
+    aa=False: threshold at 50 %."""
+    font = ImageFont.truetype(font_path, 400)
+    top = font.getbbox("8", anchor="ls")[1]
+
+    def render(ch):
+        img = Image.new("L", (900, 700), 0)
+        ImageDraw.Draw(img).text((100, 600), ch, font=font, fill=255, anchor="ls")
+        return img
+    boxes = [render(d).getbbox() for d in "0123456789"]
+    left, right = min(b[0] for b in boxes), max(b[2] for b in boxes)
+    out = []
+    for ch in CLOCK_CHARS:
+        img = render(ch)
+        if ch == ":":
+            bb = img.getbbox()
+            box = img.crop((bb[0], 600 + top, bb[2], 600)).resize((CLOCK_COLON_W - 2, CLOCK_H), Image.LANCZOS)
+            cell = Image.new("L", (CLOCK_W, CLOCK_H), 0)
+            cell.paste(box, (1, 0))
+        else:
+            cell = img.crop((left, 600 + top, right, 600)).resize((CLOCK_W, CLOCK_H), Image.LANCZOS)
+        px = list(cell.tobytes())
+        out.append([(v + 8) // 17 if aa else (15 if v >= 128 else 0) for v in px])
+    return out
 
 
 def pixel_glyphs(otb, size, cps, cell_w, cell_h, y0):
@@ -96,7 +135,7 @@ def emit_unicode(cps, data, name="font_small", w=7, h=13, with_cp=True):
     return "\n".join(lines)
 
 
-def main_unicode(out, otb):
+def main_unicode(out, otb, dseg, roboto):
     cps = unicode_chars() + sorted(ICONS)
     text = [c for c in cps if c not in ICONS]
     it = iter(glyphs(MONO, 11, [chr(c) for c in text], 7, 13, 10))
@@ -120,12 +159,17 @@ def main_unicode(out, otb):
         f.write(emit("font_big", big_chars, 25, 34, big) + "\n\n")
         f.write(emit("font_big_pix", big_chars, 16, 32, big_pix) + "\n\n")
         f.write(emit("font_mid", mid_chars, 15, 24, mid) + "\n\n")
-        f.write(emit("font_mid_pix", mid_chars, 12, 24, mid_pix) + "\n")
+        f.write(emit("font_mid_pix", mid_chars, 12, 24, mid_pix) + "\n\n")
+        f.write(f"// Clock faces {CLOCK_W}x{CLOCK_H}, ':' {CLOCK_COLON_W} wide in the same cell: DSEG7 Classic Bold\n")
+        f.write("// (SIL OFL 1.1, Copyright 2017-2020 keshikan), Roboto Bold (Apache 2.0, Copyright 2015 Google).\n")
+        f.write(f"#define CLOCK_FACE_COLON_W {CLOCK_COLON_W}\n")
+        for name, path, aa in (("clock_seg", dseg, False), ("clock_pix", roboto, False), ("clock_smooth", roboto, True)):
+            f.write(emit(name, CLOCK_CHARS, CLOCK_W, CLOCK_H, clock_face(path, aa)) + "\n\n")
 
 
 def main():
-    if len(sys.argv) == 4 and sys.argv[1] == "--unicode":
-        main_unicode(sys.argv[2], sys.argv[3])
+    if len(sys.argv) == 6 and sys.argv[1] == "--unicode":
+        main_unicode(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
         return
     small_chars = "".join(chr(c) for c in range(32, 127))
     small = glyphs(MONO, 11, small_chars, 7, 13, 10)
