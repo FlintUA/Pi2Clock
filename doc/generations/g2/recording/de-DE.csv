@@ -1,0 +1,325 @@
+no,path,text,note,section
+001,phrases/clock.midnight.wav,Mitternacht.,,UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА
+002,tokens/words/uhr.wav,Uhr,«vierzehn Uhr fünfundzwanzig»,UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА
+003,tokens/words/two_thousand.wav,zweitausend,год: «zweitausend | sechsundzwanzig»,UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА
+004,phrases/clock.time_synced.wav,Uhrzeit synchronisiert.,,UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА
+005,phrases/clock.sync_failed.wav,Die Uhrzeit konnte nicht synchronisiert werden.,,UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА
+006,phrases/system.no_valid_time.wav,Die Uhrzeit ist nicht eingestellt.,,UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА
+007,phrases/system.time_manual.wav,Uhrzeit manuell eingestellt.,,UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА
+008,tokens/num/000.wav,null,,ZAHLEN / ЧИСЛА 0–99
+009,tokens/num/001.wav,eins,«zwei Uhr eins»,ZAHLEN / ЧИСЛА 0–99
+010,tokens/num/002.wav,zwei,,ZAHLEN / ЧИСЛА 0–99
+011,tokens/num/003.wav,drei,,ZAHLEN / ЧИСЛА 0–99
+012,tokens/num/004.wav,vier,,ZAHLEN / ЧИСЛА 0–99
+013,tokens/num/005.wav,fünf,,ZAHLEN / ЧИСЛА 0–99
+014,tokens/num/006.wav,sechs,,ZAHLEN / ЧИСЛА 0–99
+015,tokens/num/007.wav,sieben,,ZAHLEN / ЧИСЛА 0–99
+016,tokens/num/008.wav,acht,,ZAHLEN / ЧИСЛА 0–99
+017,tokens/num/009.wav,neun,,ZAHLEN / ЧИСЛА 0–99
+018,tokens/num/010.wav,zehn,,ZAHLEN / ЧИСЛА 0–99
+019,tokens/num/011.wav,elf,,ZAHLEN / ЧИСЛА 0–99
+020,tokens/num/012.wav,zwölf,,ZAHLEN / ЧИСЛА 0–99
+021,tokens/num/013.wav,dreizehn,,ZAHLEN / ЧИСЛА 0–99
+022,tokens/num/014.wav,vierzehn,,ZAHLEN / ЧИСЛА 0–99
+023,tokens/num/015.wav,fünfzehn,,ZAHLEN / ЧИСЛА 0–99
+024,tokens/num/016.wav,sechzehn,,ZAHLEN / ЧИСЛА 0–99
+025,tokens/num/017.wav,siebzehn,,ZAHLEN / ЧИСЛА 0–99
+026,tokens/num/018.wav,achtzehn,,ZAHLEN / ЧИСЛА 0–99
+027,tokens/num/019.wav,neunzehn,,ZAHLEN / ЧИСЛА 0–99
+028,tokens/num/020.wav,zwanzig,,ZAHLEN / ЧИСЛА 0–99
+029,tokens/num/021.wav,einundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+030,tokens/num/022.wav,zweiundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+031,tokens/num/023.wav,dreiundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+032,tokens/num/024.wav,vierundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+033,tokens/num/025.wav,fünfundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+034,tokens/num/026.wav,sechsundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+035,tokens/num/027.wav,siebenundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+036,tokens/num/028.wav,achtundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+037,tokens/num/029.wav,neunundzwanzig,,ZAHLEN / ЧИСЛА 0–99
+038,tokens/num/030.wav,dreißig,,ZAHLEN / ЧИСЛА 0–99
+039,tokens/num/031.wav,einunddreißig,,ZAHLEN / ЧИСЛА 0–99
+040,tokens/num/032.wav,zweiunddreißig,,ZAHLEN / ЧИСЛА 0–99
+041,tokens/num/033.wav,dreiunddreißig,,ZAHLEN / ЧИСЛА 0–99
+042,tokens/num/034.wav,vierunddreißig,,ZAHLEN / ЧИСЛА 0–99
+043,tokens/num/035.wav,fünfunddreißig,,ZAHLEN / ЧИСЛА 0–99
+044,tokens/num/036.wav,sechsunddreißig,,ZAHLEN / ЧИСЛА 0–99
+045,tokens/num/037.wav,siebenunddreißig,,ZAHLEN / ЧИСЛА 0–99
+046,tokens/num/038.wav,achtunddreißig,,ZAHLEN / ЧИСЛА 0–99
+047,tokens/num/039.wav,neununddreißig,,ZAHLEN / ЧИСЛА 0–99
+048,tokens/num/040.wav,vierzig,,ZAHLEN / ЧИСЛА 0–99
+049,tokens/num/041.wav,einundvierzig,,ZAHLEN / ЧИСЛА 0–99
+050,tokens/num/042.wav,zweiundvierzig,,ZAHLEN / ЧИСЛА 0–99
+051,tokens/num/043.wav,dreiundvierzig,,ZAHLEN / ЧИСЛА 0–99
+052,tokens/num/044.wav,vierundvierzig,,ZAHLEN / ЧИСЛА 0–99
+053,tokens/num/045.wav,fünfundvierzig,,ZAHLEN / ЧИСЛА 0–99
+054,tokens/num/046.wav,sechsundvierzig,,ZAHLEN / ЧИСЛА 0–99
+055,tokens/num/047.wav,siebenundvierzig,,ZAHLEN / ЧИСЛА 0–99
+056,tokens/num/048.wav,achtundvierzig,,ZAHLEN / ЧИСЛА 0–99
+057,tokens/num/049.wav,neunundvierzig,,ZAHLEN / ЧИСЛА 0–99
+058,tokens/num/050.wav,fünfzig,,ZAHLEN / ЧИСЛА 0–99
+059,tokens/num/051.wav,einundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+060,tokens/num/052.wav,zweiundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+061,tokens/num/053.wav,dreiundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+062,tokens/num/054.wav,vierundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+063,tokens/num/055.wav,fünfundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+064,tokens/num/056.wav,sechsundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+065,tokens/num/057.wav,siebenundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+066,tokens/num/058.wav,achtundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+067,tokens/num/059.wav,neunundfünfzig,,ZAHLEN / ЧИСЛА 0–99
+068,tokens/num/060.wav,sechzig,,ZAHLEN / ЧИСЛА 0–99
+069,tokens/num/061.wav,einundsechzig,,ZAHLEN / ЧИСЛА 0–99
+070,tokens/num/062.wav,zweiundsechzig,,ZAHLEN / ЧИСЛА 0–99
+071,tokens/num/063.wav,dreiundsechzig,,ZAHLEN / ЧИСЛА 0–99
+072,tokens/num/064.wav,vierundsechzig,,ZAHLEN / ЧИСЛА 0–99
+073,tokens/num/065.wav,fünfundsechzig,,ZAHLEN / ЧИСЛА 0–99
+074,tokens/num/066.wav,sechsundsechzig,,ZAHLEN / ЧИСЛА 0–99
+075,tokens/num/067.wav,siebenundsechzig,,ZAHLEN / ЧИСЛА 0–99
+076,tokens/num/068.wav,achtundsechzig,,ZAHLEN / ЧИСЛА 0–99
+077,tokens/num/069.wav,neunundsechzig,,ZAHLEN / ЧИСЛА 0–99
+078,tokens/num/070.wav,siebzig,,ZAHLEN / ЧИСЛА 0–99
+079,tokens/num/071.wav,einundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+080,tokens/num/072.wav,zweiundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+081,tokens/num/073.wav,dreiundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+082,tokens/num/074.wav,vierundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+083,tokens/num/075.wav,fünfundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+084,tokens/num/076.wav,sechsundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+085,tokens/num/077.wav,siebenundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+086,tokens/num/078.wav,achtundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+087,tokens/num/079.wav,neunundsiebzig,,ZAHLEN / ЧИСЛА 0–99
+088,tokens/num/080.wav,achtzig,,ZAHLEN / ЧИСЛА 0–99
+089,tokens/num/081.wav,einundachtzig,,ZAHLEN / ЧИСЛА 0–99
+090,tokens/num/082.wav,zweiundachtzig,,ZAHLEN / ЧИСЛА 0–99
+091,tokens/num/083.wav,dreiundachtzig,,ZAHLEN / ЧИСЛА 0–99
+092,tokens/num/084.wav,vierundachtzig,,ZAHLEN / ЧИСЛА 0–99
+093,tokens/num/085.wav,fünfundachtzig,,ZAHLEN / ЧИСЛА 0–99
+094,tokens/num/086.wav,sechsundachtzig,,ZAHLEN / ЧИСЛА 0–99
+095,tokens/num/087.wav,siebenundachtzig,,ZAHLEN / ЧИСЛА 0–99
+096,tokens/num/088.wav,achtundachtzig,,ZAHLEN / ЧИСЛА 0–99
+097,tokens/num/089.wav,neunundachtzig,,ZAHLEN / ЧИСЛА 0–99
+098,tokens/num/090.wav,neunzig,,ZAHLEN / ЧИСЛА 0–99
+099,tokens/num/091.wav,einundneunzig,,ZAHLEN / ЧИСЛА 0–99
+100,tokens/num/092.wav,zweiundneunzig,,ZAHLEN / ЧИСЛА 0–99
+101,tokens/num/093.wav,dreiundneunzig,,ZAHLEN / ЧИСЛА 0–99
+102,tokens/num/094.wav,vierundneunzig,,ZAHLEN / ЧИСЛА 0–99
+103,tokens/num/095.wav,fünfundneunzig,,ZAHLEN / ЧИСЛА 0–99
+104,tokens/num/096.wav,sechsundneunzig,,ZAHLEN / ЧИСЛА 0–99
+105,tokens/num/097.wav,siebenundneunzig,,ZAHLEN / ЧИСЛА 0–99
+106,tokens/num/098.wav,achtundneunzig,,ZAHLEN / ЧИСЛА 0–99
+107,tokens/num/099.wav,neunundneunzig,,ZAHLEN / ЧИСЛА 0–99
+108,tokens/num/100.wav,hundert,,ZAHLEN / ЧИСЛА 0–99
+109,tokens/num/200.wav,zweihundert,,ZAHLEN / ЧИСЛА 0–99
+110,tokens/num/300.wav,dreihundert,,ZAHLEN / ЧИСЛА 0–99
+111,tokens/num/400.wav,vierhundert,,ZAHLEN / ЧИСЛА 0–99
+112,tokens/num/500.wav,fünfhundert,,ZAHLEN / ЧИСЛА 0–99
+113,tokens/num/600.wav,sechshundert,,ZAHLEN / ЧИСЛА 0–99
+114,tokens/num/700.wav,siebenhundert,,ZAHLEN / ЧИСЛА 0–99
+115,tokens/num/800.wav,achthundert,,ZAHLEN / ЧИСЛА 0–99
+116,tokens/num/900.wav,neunhundert,,ZAHLEN / ЧИСЛА 0–99
+117,tokens/num/1000.wav,tausend,давление: «tausend | zwölf»,ZAHLEN / ЧИСЛА 0–99
+118,tokens/num_ein/001.wav,ein,"«ein Uhr», «ein Grad», «ein Jahr»",ZAHLEN / ЧИСЛА 0–99
+119,tokens/num_f/001.wav,eine,"«eine Minute», «eine Stunde», «eine Sekunde»",ZAHLEN / ЧИСЛА 0–99
+120,tokens/num_f_dat/001.wav,einer,«in einer Minute»,ZAHLEN / ЧИСЛА 0–99
+121,tokens/ord_n/001.wav,der erste,,DATUM / ДАТА
+122,tokens/ord_n/002.wav,der zweite,,DATUM / ДАТА
+123,tokens/ord_n/003.wav,der dritte,,DATUM / ДАТА
+124,tokens/ord_n/004.wav,der vierte,,DATUM / ДАТА
+125,tokens/ord_n/005.wav,der fünfte,,DATUM / ДАТА
+126,tokens/ord_n/006.wav,der sechste,,DATUM / ДАТА
+127,tokens/ord_n/007.wav,der siebte,,DATUM / ДАТА
+128,tokens/ord_n/008.wav,der achte,,DATUM / ДАТА
+129,tokens/ord_n/009.wav,der neunte,,DATUM / ДАТА
+130,tokens/ord_n/010.wav,der zehnte,,DATUM / ДАТА
+131,tokens/ord_n/011.wav,der elfte,,DATUM / ДАТА
+132,tokens/ord_n/012.wav,der zwölfte,,DATUM / ДАТА
+133,tokens/ord_n/013.wav,der dreizehnte,,DATUM / ДАТА
+134,tokens/ord_n/014.wav,der vierzehnte,,DATUM / ДАТА
+135,tokens/ord_n/015.wav,der fünfzehnte,,DATUM / ДАТА
+136,tokens/ord_n/016.wav,der sechzehnte,,DATUM / ДАТА
+137,tokens/ord_n/017.wav,der siebzehnte,,DATUM / ДАТА
+138,tokens/ord_n/018.wav,der achtzehnte,,DATUM / ДАТА
+139,tokens/ord_n/019.wav,der neunzehnte,,DATUM / ДАТА
+140,tokens/ord_n/020.wav,der zwanzigste,,DATUM / ДАТА
+141,tokens/ord_n/021.wav,der einundzwanzigste,,DATUM / ДАТА
+142,tokens/ord_n/022.wav,der zweiundzwanzigste,,DATUM / ДАТА
+143,tokens/ord_n/023.wav,der dreiundzwanzigste,,DATUM / ДАТА
+144,tokens/ord_n/024.wav,der vierundzwanzigste,,DATUM / ДАТА
+145,tokens/ord_n/025.wav,der fünfundzwanzigste,,DATUM / ДАТА
+146,tokens/ord_n/026.wav,der sechsundzwanzigste,,DATUM / ДАТА
+147,tokens/ord_n/027.wav,der siebenundzwanzigste,,DATUM / ДАТА
+148,tokens/ord_n/028.wav,der achtundzwanzigste,,DATUM / ДАТА
+149,tokens/ord_n/029.wav,der neunundzwanzigste,,DATUM / ДАТА
+150,tokens/ord_n/030.wav,der dreißigste,,DATUM / ДАТА
+151,tokens/ord_n/031.wav,der einunddreißigste,,DATUM / ДАТА
+152,tokens/weekday/1.wav,Montag,,DATUM / ДАТА
+153,tokens/weekday/2.wav,Dienstag,,DATUM / ДАТА
+154,tokens/weekday/3.wav,Mittwoch,,DATUM / ДАТА
+155,tokens/weekday/4.wav,Donnerstag,,DATUM / ДАТА
+156,tokens/weekday/5.wav,Freitag,,DATUM / ДАТА
+157,tokens/weekday/6.wav,Samstag,,DATUM / ДАТА
+158,tokens/weekday/7.wav,Sonntag,,DATUM / ДАТА
+159,tokens/month/01.wav,Januar,,DATUM / ДАТА
+160,tokens/month/02.wav,Februar,,DATUM / ДАТА
+161,tokens/month/03.wav,März,,DATUM / ДАТА
+162,tokens/month/04.wav,April,,DATUM / ДАТА
+163,tokens/month/05.wav,Mai,,DATUM / ДАТА
+164,tokens/month/06.wav,Juni,,DATUM / ДАТА
+165,tokens/month/07.wav,Juli,,DATUM / ДАТА
+166,tokens/month/08.wav,August,,DATUM / ДАТА
+167,tokens/month/09.wav,September,,DATUM / ДАТА
+168,tokens/month/10.wav,Oktober,,DATUM / ДАТА
+169,tokens/month/11.wav,November,,DATUM / ДАТА
+170,tokens/month/12.wav,Dezember,,DATUM / ДАТА
+171,tokens/units/hour_1.wav,Stunde,eine Stunde,EINHEITEN / ЕДИНИЦЫ
+172,tokens/units/hour_n.wav,Stunden,zwei Stunden,EINHEITEN / ЕДИНИЦЫ
+173,tokens/units/minute_1.wav,Minute,eine Minute,EINHEITEN / ЕДИНИЦЫ
+174,tokens/units/minute_n.wav,Minuten,vierzehn Minuten,EINHEITEN / ЕДИНИЦЫ
+175,tokens/units/second_1.wav,Sekunde,eine Sekunde,EINHEITEN / ЕДИНИЦЫ
+176,tokens/units/second_n.wav,Sekunden,fünf Sekunden,EINHEITEN / ЕДИНИЦЫ
+177,tokens/units/years_old_1.wav,Jahr alt,wird ein Jahr alt,EINHEITEN / ЕДИНИЦЫ
+178,tokens/units/years_old_n.wav,Jahre alt,wird vierzig Jahre alt,EINHEITEN / ЕДИНИЦЫ
+179,tokens/units/percent.wav,Prozent,vierzig Prozent,EINHEITEN / ЕДИНИЦЫ
+180,tokens/units/degree.wav,Grad,fünf Grad,EINHEITEN / ЕДИНИЦЫ
+181,tokens/units/hpa.wav,Hektopascal,tausend zwölf Hektopascal,EINHEITEN / ЕДИНИЦЫ
+182,tokens/words/timer_1.wav,Timer eins,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+183,tokens/words/timer_2.wav,Timer zwei,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+184,tokens/words/timer_1_on.wav,Timer eins auf,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+185,tokens/words/timer_2_on.wav,Timer zwei auf,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+186,tokens/words/set.wav,gestellt,конец фразы,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+187,tokens/words/timer_1_over.wav,Timer eins über,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+188,tokens/words/timer_2_over.wav,Timer zwei über,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+189,tokens/words/finished.wav,ist abgelaufen,конец фразы,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+190,tokens/words/left.wav,noch,"«Timer zwei, noch zwei Minuten»",TIMER / ТАЙМЕРЫ (в G2 два таймера)
+191,tokens/words/cancelled.wav,abgebrochen,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+192,tokens/words/paused.wav,angehalten,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+193,tokens/words/resumed.wav,fortgesetzt,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+194,tokens/words/acknowledged.wav,bestätigt,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+195,tokens/words/running.wav,läuft,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+196,tokens/words/not_running.wav,ist nicht gestartet,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+197,phrases/timer.setup_1.wav,Timer eins einstellen.,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+198,phrases/timer.setup_2.wav,Timer zwei einstellen.,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+199,phrases/timer.both_running.wav,Beide Timer laufen bereits.,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+200,phrases/timer.both_finished.wav,Beide Timer sind abgelaufen.,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+201,phrases/timer.time_invalid.wav,Ungültige Timerdauer.,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+202,tokens/words/alarm_1.wav,Wecker eins,,WECKER / БУДИЛЬНИКИ
+203,tokens/words/alarm_2.wav,Wecker zwei,,WECKER / БУДИЛЬНИКИ
+204,tokens/words/alarm_3.wav,Wecker drei,,WECKER / БУДИЛЬНИКИ
+205,tokens/words/alarm_4.wav,Wecker vier,,WECKER / БУДИЛЬНИКИ
+206,tokens/words/alarm_5.wav,Wecker fünf,,WECKER / БУДИЛЬНИКИ
+207,tokens/words/enabled.wav,aktiviert,"«Wecker zwei aktiviert, sieben Uhr dreißig»",WECKER / БУДИЛЬНИКИ
+208,tokens/words/disabled.wav,deaktiviert,,WECKER / БУДИЛЬНИКИ
+209,tokens/words/saved.wav,gespeichert,,WECKER / БУДИЛЬНИКИ
+210,tokens/words/stopped.wav,gestoppt,,WECKER / БУДИЛЬНИКИ
+211,tokens/words/next_alarm.wav,Nächster Wecker,,WECKER / БУДИЛЬНИКИ
+212,tokens/words/today_at.wav,heute um,,WECKER / БУДИЛЬНИКИ
+213,tokens/words/tomorrow_at.wav,morgen um,,WECKER / БУДИЛЬНИКИ
+214,tokens/words/on_weekday_1.wav,am Montag um,,WECKER / БУДИЛЬНИКИ
+215,tokens/words/on_weekday_2.wav,am Dienstag um,,WECKER / БУДИЛЬНИКИ
+216,tokens/words/on_weekday_3.wav,am Mittwoch um,,WECKER / БУДИЛЬНИКИ
+217,tokens/words/on_weekday_4.wav,am Donnerstag um,,WECKER / БУДИЛЬНИКИ
+218,tokens/words/on_weekday_5.wav,am Freitag um,,WECKER / БУДИЛЬНИКИ
+219,tokens/words/on_weekday_6.wav,am Samstag um,,WECKER / БУДИЛЬНИКИ
+220,tokens/words/on_weekday_7.wav,am Sonntag um,,WECKER / БУДИЛЬНИКИ
+221,phrases/alarm.none.wav,Alle Wecker sind ausgeschaltet.,,WECKER / БУДИЛЬНИКИ
+222,phrases/alarm.snoozed.wav,Wecker um drei Minuten verschoben.,,WECKER / БУДИЛЬНИКИ
+223,phrases/alarm.missed.wav,Verpasster Wecker.,,WECKER / БУДИЛЬНИКИ
+224,phrases/birthday.today.wav,Alles Gute zum Geburtstag!,радостно,GEBURTSTAGE / ДНИ РОЖДЕНИЯ
+225,phrases/birthday.tomorrow.wav,Morgen ist ein Geburtstag.,,GEBURTSTAGE / ДНИ РОЖДЕНИЯ
+226,tokens/words/turns.wav,Wird,«Wird vierzig Jahre alt»,GEBURTSTAGE / ДНИ РОЖДЕНИЯ
+227,tokens/words/next_birthday.wav,Nächster Geburtstag,,GEBURTSTAGE / ДНИ РОЖДЕНИЯ
+228,tokens/words/volume.wav,Lautstärke,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+229,phrases/sound.enabled.wav,Ton eingeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+230,phrases/sound.disabled.wav,Ton ausgeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+231,phrases/sound.night_mode_on.wav,Nachtmodus eingeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+232,phrases/sound.night_mode_off.wav,Nachtmodus ausgeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+233,phrases/sound.silent_mode_on.wav,Lautlos-Modus eingeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+234,phrases/sound.silent_mode_off.wav,Lautlos-Modus ausgeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+235,phrases/system.ready.wav,Die Uhr ist bereit.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+236,phrases/system.first_setup.wav,Ersteinrichtung der Uhr.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+237,phrases/system.language_selected.wav,Deutsch ausgewählt.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+238,phrases/system.settings_saved.wav,Einstellungen gespeichert.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+239,phrases/system.cancelled.wav,Abgebrochen.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+240,phrases/system.error.wav,Fehler.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+241,phrases/system.reset_confirm.wav,Bitte das Zurücksetzen der Einstellungen bestätigen.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+242,phrases/system.audio_unavailable.wav,Sprachansagen sind nicht verfügbar.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+243,phrases/system.storage_full.wav,Die Speicherkarte ist voll.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+244,phrases/system.battery_low.wav,Akku schwach.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+245,phrases/system.battery_critical.wav,Akku fast leer.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+246,phrases/system.battery_power.wav,Betrieb mit Akku.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+247,phrases/system.external_power.wav,Externe Stromversorgung angeschlossen.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+248,phrases/voice.selected.wav,Stimme ausgewählt.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+249,phrases/voice.preview.wav,Hallo. Das ist eine Probe meiner Stimme.,приветливо,TON UND SYSTEM / ЗВУК И СИСТЕМА
+250,tokens/words/music_stop_in.wav,Musik stoppt in,,MUSIK / МУЗЫКА
+251,phrases/music.started.wav,Musikwiedergabe.,,MUSIK / МУЗЫКА
+252,phrases/music.stopped.wav,Wiedergabe gestoppt.,,MUSIK / МУЗЫКА
+253,phrases/music.paused.wav,Pause.,,MUSIK / МУЗЫКА
+254,phrases/music.next.wav,Nächster Titel.,,MUSIK / МУЗЫКА
+255,phrases/music.previous.wav,Vorheriger Titel.,,MUSIK / МУЗЫКА
+256,phrases/music.shuffle_on.wav,Zufällige Reihenfolge.,,MUSIK / МУЗЫКА
+257,phrases/music.repeat_one.wav,Einen Titel wiederholen.,,MUSIK / МУЗЫКА
+258,phrases/music.normal_order.wav,Normale Reihenfolge.,,MUSIK / МУЗЫКА
+259,phrases/music.empty.wav,Keine Musikdateien gefunden.,,MUSIK / МУЗЫКА
+260,phrases/music.collection_empty.wav,Die ausgewählte Sammlung ist leer.,,MUSIK / МУЗЫКА
+261,phrases/music.track_missing.wav,Der ausgewählte Titel ist nicht verfügbar.,,MUSIK / МУЗЫКА
+262,tokens/words/devices_found.wav,Gefundene Geräte:,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+263,phrases/bt.connected.wav,Bluetooth-Lautsprecher verbunden.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+264,phrases/bt.disconnected.wav,Bluetooth-Lautsprecher getrennt.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+265,phrases/bt.connecting.wav,Verbindung mit dem Bluetooth-Lautsprecher.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+266,phrases/bt.reconnecting.wav,Erneute Verbindung mit dem Bluetooth-Lautsprecher.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+267,phrases/bt.connection_failed.wav,Verbindung mit dem Bluetooth-Lautsprecher fehlgeschlagen.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+268,phrases/bt.searching.wav,Suche nach Bluetooth-Geräten.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+269,phrases/bt.no_devices.wav,Keine Bluetooth-Geräte gefunden.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+270,phrases/bt.preferred_saved.wav,Bluetooth-Lautsprecher gespeichert.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+271,phrases/bt.output_local.wav,Ton über den eingebauten Lautsprecher.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+272,phrases/bt.output_remote.wav,Ton über den Bluetooth-Lautsprecher.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+273,phrases/wifi.connected.wav,WLAN verbunden.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+274,phrases/wifi.connecting.wav,Verbindung mit dem WLAN.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+275,phrases/wifi.disconnected.wav,WLAN nicht verfügbar. Die Uhr läuft ohne Netzwerk weiter.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+276,phrases/wifi.ap_enabled.wav,Zugangspunkt eingeschaltet.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+277,phrases/wifi.ntp_pending.wav,Warten auf die Zeitsynchronisierung.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+278,phrases/network.no_internet.wav,Keine Internetverbindung.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+279,phrases/network.web_started.wav,Weboberfläche verfügbar.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+280,phrases/network.web_closed.wav,Weboberfläche ausgeschaltet.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+281,phrases/ota.checking.wav,Suche nach Updates.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+282,phrases/ota.available.wav,Update verfügbar.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+283,phrases/ota.downloading.wav,Update wird heruntergeladen.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+284,phrases/ota.installing.wav,Update wird installiert.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+285,phrases/ota.success.wav,Update installiert.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+286,phrases/ota.failed.wav,Das Update konnte nicht installiert werden.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+287,phrases/ota.rollback.wav,Rückkehr zur vorherigen Version.,,"BLUETOOTH, WLAN, NETZWERK, UPDATES"
+288,tokens/words/minus.wav,minus,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+289,tokens/words/outside.wav,Draußen,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+290,tokens/words/feels_like.wav,Gefühlt,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+291,tokens/words/indoor.wav,Innen,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+292,tokens/words/humidity.wav,Luftfeuchtigkeit,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+293,tokens/words/pressure.wav,Luftdruck,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+294,tokens/words/rain_probability.wav,Regenwahrscheinlichkeit,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+295,tokens/words/temp_max.wav,Höchsttemperatur,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+296,tokens/words/temp_min.wav,Tiefsttemperatur,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+297,tokens/words/updated_at.wav,Zuletzt aktualisiert um,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+298,phrases/weather.clear.wav,Klar.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+299,phrases/weather.cloudy.wav,Bewölkt.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+300,phrases/weather.part_cloudy.wav,Teilweise bewölkt.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+301,phrases/weather.rain.wav,Regen.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+302,phrases/weather.snow.wav,Schnee.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+303,phrases/weather.thunderstorm.wav,Gewitter.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+304,phrases/weather.fog.wav,Nebel.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+305,phrases/weather.today_clear.wav,Heute klar.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+306,phrases/weather.today_cloudy.wav,Heute bewölkt.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+307,phrases/weather.today_part_cloudy.wav,Heute teilweise bewölkt.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+308,phrases/weather.today_rain.wav,Heute Regen.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+309,phrases/weather.today_snow.wav,Heute Schnee.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+310,phrases/weather.today_thunderstorm.wav,Heute Gewitter.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+311,phrases/weather.today_fog.wav,Heute Nebel.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+312,phrases/weather.tomorrow_clear.wav,Morgen klar.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+313,phrases/weather.tomorrow_cloudy.wav,Morgen bewölkt.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+314,phrases/weather.tomorrow_part_cloudy.wav,Morgen teilweise bewölkt.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+315,phrases/weather.tomorrow_rain.wav,Morgen Regen.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+316,phrases/weather.tomorrow_snow.wav,Morgen Schnee.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+317,phrases/weather.tomorrow_thunderstorm.wav,Morgen Gewitter.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+318,phrases/weather.tomorrow_fog.wav,Morgen Nebel.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+319,phrases/weather.not_installed.wav,Kein Temperatursensor eingebaut.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+320,phrases/weather.stale.wav,Die Wetterdaten sind veraltet.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+321,phrases/weather.unavailable.wav,Keine aktuellen Wetterdaten.,,WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)
+322,phrases/recording.start.wav,Aufnahme beginnt.,,MIKROFON / МИКРОФОН (позже)
+323,phrases/recording.stopped.wav,Aufnahme gespeichert.,,MIKROFON / МИКРОФОН (позже)
+324,phrases/recording.failed.wav,Die Aufnahme konnte nicht gespeichert werden.,,MIKROFON / МИКРОФОН (позже)

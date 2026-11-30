@@ -9,7 +9,7 @@ Numbers are frozen: the CSV is the register (a file keeps its number, new files 
 free number, removed numbers are listed in ru-RU_retired.txt and never reused); every run
 prints the NEW / CHANGED / REMOVED files, which is the list to record or re-record.
 
-Usage: voice_script.py ru-RU <output.txt> <output.csv> [<tts.txt>]
+Usage: voice_script.py ru-RU|de-DE <output.txt> <output.csv> [<tts.txt>]
 The optional TTS file has one numbered line per file ("001. Полночь."): capital first letter,
 a full stop at the end, Bluetooth and Wi-Fi spelled as spoken, for text-to-speech services.
 """
@@ -254,12 +254,207 @@ def ru_sections():
     return S
 
 
-HEADER_RU = """Pi2Clock G2 — сценарий записи голосового пакета ru-RU
+# ---- German (de-DE) ------------------------------------------------------------------------
+DE_UNITS = ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn",
+            "elf", "zwölf", "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn",
+            "neunzehn"]
+DE_TENS = {2: "zwanzig", 3: "dreißig", 4: "vierzig", 5: "fünfzig", 6: "sechzig", 7: "siebzig",
+           8: "achtzig", 9: "neunzig"}
+
+
+def de_cardinal(n):           # 0..99; 1 = "eins" (standalone, after "Uhr")
+    if n < 20:
+        return DE_UNITS[n]
+    t, u = divmod(n, 10)
+    return DE_TENS[t] if u == 0 else ("ein" if u == 1 else DE_UNITS[u]) + "und" + DE_TENS[t]
+
+
+def de_ordinal(n):            # 1..31 nominative after "der": erste, zweite, dritte, ..., einunddreißigste
+    special = {1: "erste", 3: "dritte", 7: "siebte", 8: "achte"}
+    if n < 20:
+        return special.get(n, DE_UNITS[n] + "te")
+    return de_cardinal(n) + "ste"
+
+
+def de_sections():
+    S = []
+
+    def sec(title, intro, items):
+        S.append((title, intro, items))
+
+    sec("UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА",
+        "Сборка: «Vierzehn | Uhr | fünfundzwanzig»; «Ein | Uhr»; «Montag | der erste | Dezember | "
+        "zweitausend | sechsundzwanzig».",
+        [("phrases/clock.midnight.wav", "Mitternacht.", ""),
+         ("tokens/words/uhr.wav", "Uhr", "«vierzehn Uhr fünfundzwanzig»"),
+         ("tokens/words/two_thousand.wav", "zweitausend", "год: «zweitausend | sechsundzwanzig»"),
+         ("phrases/clock.time_synced.wav", "Uhrzeit synchronisiert.", ""),
+         ("phrases/clock.sync_failed.wav", "Die Uhrzeit konnte nicht synchronisiert werden.", ""),
+         ("phrases/system.no_valid_time.wav", "Die Uhrzeit ist nicht eingestellt.", ""),
+         ("phrases/system.time_manual.wav", "Uhrzeit manuell eingestellt.", "")])
+
+    sec("ZAHLEN / ЧИСЛА 0–99",
+        "Часы, минуты, количества, громкость, возраст, температура. Читать ровно, как в середине фразы.",
+        [("tokens/num/%03d.wav" % n, de_cardinal(n), "«zwei Uhr eins»" if n == 1 else "") for n in range(0, 100)] +
+        [("tokens/num/%03d.wav" % (h * 100), w, "") for h, w in
+         enumerate(["hundert", "zweihundert", "dreihundert", "vierhundert", "fünfhundert", "sechshundert",
+                    "siebenhundert", "achthundert", "neunhundert"], 1)] +
+        [("tokens/num/1000.wav", "tausend", "давление: «tausend | zwölf»"),
+         ("tokens/num_ein/001.wav", "ein", "«ein Uhr», «ein Grad», «ein Jahr»"),
+         ("tokens/num_f/001.wav", "eine", "«eine Minute», «eine Stunde», «eine Sekunde»"),
+         ("tokens/num_f_dat/001.wav", "einer", "«in einer Minute»")])
+
+    sec("DATUM / ДАТА",
+        "«Montag, der erste Dezember»; «Nächster Geburtstag: der vierzehnte Mai».",
+        [("tokens/ord_n/%03d.wav" % n, "der " + de_ordinal(n), "") for n in range(1, 32)] +
+        [("tokens/weekday/%d.wav" % i, w, "") for i, w in enumerate(
+            ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"], 1)] +
+        [("tokens/month/%02d.wav" % i, w, "") for i, w in enumerate(
+            ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
+             "November", "Dezember"], 1)])
+
+    sec("EINHEITEN / ЕДИНИЦЫ", "",
+        [("tokens/units/%s.wav" % f, w, n) for f, w, n in [
+            ("hour_1", "Stunde", "eine Stunde"), ("hour_n", "Stunden", "zwei Stunden"),
+            ("minute_1", "Minute", "eine Minute"), ("minute_n", "Minuten", "vierzehn Minuten"),
+            ("second_1", "Sekunde", "eine Sekunde"), ("second_n", "Sekunden", "fünf Sekunden"),
+            ("years_old_1", "Jahr alt", "wird ein Jahr alt"), ("years_old_n", "Jahre alt", "wird vierzig Jahre alt"),
+            ("percent", "Prozent", "vierzig Prozent"), ("degree", "Grad", "fünf Grad"),
+            ("hpa", "Hektopascal", "tausend zwölf Hektopascal")]])
+
+    sec("TIMER / ТАЙМЕРЫ (в G2 два таймера)",
+        "Старт «Timer eins auf | vierzehn | Minuten | gestellt»; конец «Timer eins über | vierzehn | Minuten | "
+        "ist abgelaufen»; «Timer zwei | noch | zwei | Minuten».",
+        [("tokens/words/timer_1.wav", "Timer eins", ""),
+         ("tokens/words/timer_2.wav", "Timer zwei", ""),
+         ("tokens/words/timer_1_on.wav", "Timer eins auf", ""),
+         ("tokens/words/timer_2_on.wav", "Timer zwei auf", ""),
+         ("tokens/words/set.wav", "gestellt", "конец фразы"),
+         ("tokens/words/timer_1_over.wav", "Timer eins über", ""),
+         ("tokens/words/timer_2_over.wav", "Timer zwei über", ""),
+         ("tokens/words/finished.wav", "ist abgelaufen", "конец фразы"),
+         ("tokens/words/left.wav", "noch", "«Timer zwei, noch zwei Minuten»"),
+         ("tokens/words/cancelled.wav", "abgebrochen", ""),
+         ("tokens/words/paused.wav", "angehalten", ""),
+         ("tokens/words/resumed.wav", "fortgesetzt", ""),
+         ("tokens/words/acknowledged.wav", "bestätigt", ""),
+         ("tokens/words/running.wav", "läuft", ""),
+         ("tokens/words/not_running.wav", "ist nicht gestartet", ""),
+         ("phrases/timer.setup_1.wav", "Timer eins einstellen.", ""),
+         ("phrases/timer.setup_2.wav", "Timer zwei einstellen.", ""),
+         ("phrases/timer.both_running.wav", "Beide Timer laufen bereits.", ""),
+         ("phrases/timer.both_finished.wav", "Beide Timer sind abgelaufen.", ""),
+         ("phrases/timer.time_invalid.wav", "Ungültige Timerdauer.", "")])
+
+    sec("WECKER / БУДИЛЬНИКИ",
+        "«Wecker vier | sieben | Uhr | dreißig»; «Wecker zwei | aktiviert | sieben | Uhr | dreißig»; "
+        "«Nächster Wecker | morgen um | sieben | Uhr».",
+        [("tokens/words/alarm_%d.wav" % n, "Wecker " + w, "") for n, w in
+         enumerate(["eins", "zwei", "drei", "vier", "fünf"], 1)] +
+        [("tokens/words/enabled.wav", "aktiviert", "«Wecker zwei aktiviert, sieben Uhr dreißig»"),
+         ("tokens/words/disabled.wav", "deaktiviert", ""),
+         ("tokens/words/saved.wav", "gespeichert", ""),
+         ("tokens/words/stopped.wav", "gestoppt", ""),
+         ("tokens/words/next_alarm.wav", "Nächster Wecker", ""),
+         ("tokens/words/today_at.wav", "heute um", ""),
+         ("tokens/words/tomorrow_at.wav", "morgen um", "")] +
+        [("tokens/words/on_weekday_%d.wav" % i, "am " + w + " um", "") for i, w in enumerate(
+            ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"], 1)] +
+        [("phrases/alarm.none.wav", "Alle Wecker sind ausgeschaltet.", ""),
+         ("phrases/alarm.snoozed.wav", "Wecker um drei Minuten verschoben.", ""),
+         ("phrases/alarm.missed.wav", "Verpasster Wecker.", "")])
+
+    sec("GEBURTSTAGE / ДНИ РОЖДЕНИЯ",
+        "Имена не озвучиваются. «Wird | vierzig | Jahre alt»; «Nächster Geburtstag | der vierzehnte | Mai».",
+        [("phrases/birthday.today.wav", "Alles Gute zum Geburtstag!", "радостно"),
+         ("phrases/birthday.tomorrow.wav", "Morgen ist ein Geburtstag.", ""),
+         ("tokens/words/turns.wav", "Wird", "«Wird vierzig Jahre alt»"),
+         ("tokens/words/next_birthday.wav", "Nächster Geburtstag", "")])
+
+    sec("TON UND SYSTEM / ЗВУК И СИСТЕМА", "«Lautstärke | vierzig | Prozent».",
+        [("tokens/words/volume.wav", "Lautstärke", "")] +
+        [("phrases/%s.wav" % e, t, n) for e, t, n in [
+            ("sound.enabled", "Ton eingeschaltet.", ""), ("sound.disabled", "Ton ausgeschaltet.", ""),
+            ("sound.night_mode_on", "Nachtmodus eingeschaltet.", ""), ("sound.night_mode_off", "Nachtmodus ausgeschaltet.", ""),
+            ("sound.silent_mode_on", "Lautlos-Modus eingeschaltet.", ""), ("sound.silent_mode_off", "Lautlos-Modus ausgeschaltet.", ""),
+            ("system.ready", "Die Uhr ist bereit.", ""), ("system.first_setup", "Ersteinrichtung der Uhr.", ""),
+            ("system.language_selected", "Deutsch ausgewählt.", ""), ("system.settings_saved", "Einstellungen gespeichert.", ""),
+            ("system.cancelled", "Abgebrochen.", ""), ("system.error", "Fehler.", ""),
+            ("system.reset_confirm", "Bitte das Zurücksetzen der Einstellungen bestätigen.", ""),
+            ("system.audio_unavailable", "Sprachansagen sind nicht verfügbar.", ""),
+            ("system.storage_full", "Die Speicherkarte ist voll.", ""),
+            ("system.battery_low", "Akku schwach.", ""),
+            ("system.battery_critical", "Akku fast leer.", ""),
+            ("system.battery_power", "Betrieb mit Akku.", ""),
+            ("system.external_power", "Externe Stromversorgung angeschlossen.", ""),
+            ("voice.selected", "Stimme ausgewählt.", ""),
+            ("voice.preview", "Hallo. Das ist eine Probe meiner Stimme.", "приветливо")]])
+
+    sec("MUSIK / МУЗЫКА", "«Musik stoppt in | dreißig | Minuten»; «Musik stoppt in | einer | Minute».",
+        [("tokens/words/music_stop_in.wav", "Musik stoppt in", "")] +
+        [("phrases/%s.wav" % e, t, "") for e, t in [
+            ("music.started", "Musikwiedergabe."), ("music.stopped", "Wiedergabe gestoppt."),
+            ("music.paused", "Pause."), ("music.next", "Nächster Titel."),
+            ("music.previous", "Vorheriger Titel."), ("music.shuffle_on", "Zufällige Reihenfolge."),
+            ("music.repeat_one", "Einen Titel wiederholen."), ("music.normal_order", "Normale Reihenfolge."),
+            ("music.empty", "Keine Musikdateien gefunden."), ("music.collection_empty", "Die ausgewählte Sammlung ist leer."),
+            ("music.track_missing", "Der ausgewählte Titel ist nicht verfügbar.")]])
+
+    sec("BLUETOOTH, WLAN, NETZWERK, UPDATES", "«Gefundene Geräte: | drei».",
+        [("tokens/words/devices_found.wav", "Gefundene Geräte:", "")] +
+        [("phrases/%s.wav" % e, t, "") for e, t in [
+            ("bt.connected", "Bluetooth-Lautsprecher verbunden."), ("bt.disconnected", "Bluetooth-Lautsprecher getrennt."),
+            ("bt.connecting", "Verbindung mit dem Bluetooth-Lautsprecher."),
+            ("bt.reconnecting", "Erneute Verbindung mit dem Bluetooth-Lautsprecher."),
+            ("bt.connection_failed", "Verbindung mit dem Bluetooth-Lautsprecher fehlgeschlagen."),
+            ("bt.searching", "Suche nach Bluetooth-Geräten."), ("bt.no_devices", "Keine Bluetooth-Geräte gefunden."),
+            ("bt.preferred_saved", "Bluetooth-Lautsprecher gespeichert."),
+            ("bt.output_local", "Ton über den eingebauten Lautsprecher."),
+            ("bt.output_remote", "Ton über den Bluetooth-Lautsprecher."),
+            ("wifi.connected", "WLAN verbunden."), ("wifi.connecting", "Verbindung mit dem WLAN."),
+            ("wifi.disconnected", "WLAN nicht verfügbar. Die Uhr läuft ohne Netzwerk weiter."),
+            ("wifi.ap_enabled", "Zugangspunkt eingeschaltet."), ("wifi.ntp_pending", "Warten auf die Zeitsynchronisierung."),
+            ("network.no_internet", "Keine Internetverbindung."),
+            ("network.web_started", "Weboberfläche verfügbar."), ("network.web_closed", "Weboberfläche ausgeschaltet."),
+            ("ota.checking", "Suche nach Updates."), ("ota.available", "Update verfügbar."),
+            ("ota.downloading", "Update wird heruntergeladen."), ("ota.installing", "Update wird installiert."),
+            ("ota.success", "Update installiert."), ("ota.failed", "Das Update konnte nicht installiert werden."),
+            ("ota.rollback", "Rückkehr zur vorherigen Version.")]])
+
+    sec("WETTER UND RAUMKLIMA / ПОГОДА (вариант Full)",
+        "«Draußen | minus | fünf | Grad»; «Innen | zweiundzwanzig | Grad | Luftfeuchtigkeit | vierzig | Prozent»; "
+        "«Luftdruck | tausend | zwölf | Hektopascal»; «Höchsttemperatur | fünf | Grad».",
+        [("tokens/words/%s.wav" % f, t, "") for f, t in [
+            ("minus", "minus"), ("outside", "Draußen"), ("feels_like", "Gefühlt"),
+            ("indoor", "Innen"), ("humidity", "Luftfeuchtigkeit"), ("pressure", "Luftdruck"),
+            ("rain_probability", "Regenwahrscheinlichkeit"), ("temp_max", "Höchsttemperatur"),
+            ("temp_min", "Tiefsttemperatur"), ("updated_at", "Zuletzt aktualisiert um")]] +
+        [("phrases/weather.%s.wav" % e, t, "") for e, t in [
+            ("clear", "Klar."), ("cloudy", "Bewölkt."), ("part_cloudy", "Teilweise bewölkt."),
+            ("rain", "Regen."), ("snow", "Schnee."), ("thunderstorm", "Gewitter."), ("fog", "Nebel."),
+            ("today_clear", "Heute klar."), ("today_cloudy", "Heute bewölkt."),
+            ("today_part_cloudy", "Heute teilweise bewölkt."), ("today_rain", "Heute Regen."),
+            ("today_snow", "Heute Schnee."), ("today_thunderstorm", "Heute Gewitter."), ("today_fog", "Heute Nebel."),
+            ("tomorrow_clear", "Morgen klar."), ("tomorrow_cloudy", "Morgen bewölkt."),
+            ("tomorrow_part_cloudy", "Morgen teilweise bewölkt."), ("tomorrow_rain", "Morgen Regen."),
+            ("tomorrow_snow", "Morgen Schnee."), ("tomorrow_thunderstorm", "Morgen Gewitter."),
+            ("tomorrow_fog", "Morgen Nebel."),
+            ("not_installed", "Kein Temperatursensor eingebaut."),
+            ("stale", "Die Wetterdaten sind veraltet."), ("unavailable", "Keine aktuellen Wetterdaten.")]])
+
+    sec("MIKROFON / МИКРОФОН (позже)", "",
+        [("phrases/%s.wav" % e, t, "") for e, t in [
+            ("recording.start", "Aufnahme beginnt."), ("recording.stopped", "Aufnahme gespeichert."),
+            ("recording.failed", "Die Aufnahme konnte nicht gespeichert werden.")]])
+    return S
+
+
+HEADER = """Pi2Clock G2 — сценарий записи голосового пакета {lang}
 =====================================================
 
 Один и тот же список для каждого голоса языка (male_01, female_01, ...): имена файлов от голоса
-не зависят. Папка пакета: PI2CLOCK/voices/ru-RU/<голос>/ — путь файла в списке указан от неё,
-например voices/ru-RU/male_01/tokens/num/014.wav.
+не зависят. Папка пакета: PI2CLOCK/voices/{lang}/<голос>/ — путь файла в списке указан от неё,
+например voices/{lang}/male_01/tokens/num/014.wav.
 
 Формат: WAV, 44,1 кГц, 16 бит, моно. Исходники лучше хранить отдельно (48 кГц / 24 бит).
 Номер закреплён за файлом навсегда (с 30.11.2026): при правках списка новые файлы получают
@@ -275,21 +470,24 @@ HEADER_RU = """Pi2Clock G2 — сценарий записи голосовог�
 - Одинаковая громкость, темп и расстояние до микрофона для всех файлов.
 - Тишину в начале и в конце обрезать (оставить 10–20 мс), короткое затухание на краях.
 - Пик не выше −1 дБ; без сильного шумоподавления (делает голос глухим).
-- Буква «ё» в тексте важна для ударения: «включён», «завершён», «четвёртое».
-
+{extra}
 Нумерация: NNN  путь  —  текст   [пояснение]
 """
 
 
-def tts_text(text):
-    t = text.replace("Bluetooth", "блютус").replace("Wi-Fi", "вай-фай").rstrip(":")
+def tts_text(text, lang):
+    t = text.rstrip(":")
+    if lang == "ru-RU":
+        t = t.replace("Bluetooth", "блютус").replace("Wi-Fi", "вай-фай")
     t = t[0].upper() + t[1:]
     return t if t.endswith((".", "!", "?")) else t + "."
 
 
 def main():
-    if len(sys.argv) not in (4, 5) or sys.argv[1] != "ru-RU":
-        sys.exit("usage: voice_script.py ru-RU <output.txt> <output.csv> [<tts.txt>]")
+    if len(sys.argv) not in (4, 5) or sys.argv[1] not in LANGS:
+        sys.exit("usage: voice_script.py ru-RU|de-DE <output.txt> <output.csv> [<tts.txt>]")
+    lang = sys.argv[1]
+    sections_fn, extra = LANGS[lang]
     csv_path = sys.argv[3]
     # Numbers are frozen (since 2026-11-30, when recording started): the existing CSV is the
     # register. A file keeps its number for good; a new file gets the next free number; a
@@ -299,17 +497,17 @@ def main():
         with open(csv_path, encoding="utf-8") as f:
             old = {r["path"]: r for r in csv.DictReader(f)}
     retired = set()
-    reg = os.path.join(os.path.dirname(csv_path) or ".", "ru-RU_retired.txt")
+    reg = os.path.join(os.path.dirname(csv_path) or ".", lang + "_retired.txt")
     if os.path.exists(reg):
         with open(reg, encoding="utf-8") as f:
             retired = {int(l.split()[0]) for l in f if l.strip() and l[0].isdigit()}
     used = {int(r["no"]) for r in old.values()} | retired
     next_no = max(used, default=0) + 1
 
-    lines = [HEADER_RU]
+    lines = [HEADER.format(lang=lang, extra=extra)]
     rows, seen = [], set()
     added, changed = [], []
-    for title, intro, items in ru_sections():
+    for title, intro, items in sections_fn():
         lines += ["", "== " + title + " =="] + ([intro] if intro else []) + [""]
         for path, text, note in items:
             assert path not in seen, path
@@ -338,7 +536,7 @@ def main():
                 f.write("%03d  %s  —  %s\n" % (no, path, text))
     if len(sys.argv) == 5:
         with open(sys.argv[4], "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join("%s. %s" % (r["no"], tts_text(r["text"])) for r in rows) + "\n")
+            f.write("\n".join("%s. %s" % (r["no"], tts_text(r["text"], lang)) for r in rows) + "\n")
     for no, path, text in added:
         print("NEW      %03d  %s  —  %s" % (no, path, text))
     for no, path, was, text in changed:
@@ -346,6 +544,13 @@ def main():
     for no, path, text in removed:
         print("REMOVED  %03d  %s  —  %s" % (no, path, text))
     print("%d files, %d new, %d changed, %d removed" % (len(rows), len(added), len(changed), len(removed)))
+
+
+LANGS = {
+    "ru-RU": (ru_sections, "- Буква «ё» в тексте важна для ударения: «включён», «завершён», «четвёртое».\n"),
+    "de-DE": (de_sections, "- Немецкие тексты — обычное литературное произношение (Hochdeutsch); «Bluetooth»\n"
+                           "  по-английски, «WLAN» — «вэ-лан».\n"),
+}
 
 
 if __name__ == "__main__":

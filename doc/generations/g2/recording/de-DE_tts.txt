@@ -1,0 +1,324 @@
+001. Mitternacht.
+002. Uhr.
+003. Zweitausend.
+004. Uhrzeit synchronisiert.
+005. Die Uhrzeit konnte nicht synchronisiert werden.
+006. Die Uhrzeit ist nicht eingestellt.
+007. Uhrzeit manuell eingestellt.
+008. Null.
+009. Eins.
+010. Zwei.
+011. Drei.
+012. Vier.
+013. Fünf.
+014. Sechs.
+015. Sieben.
+016. Acht.
+017. Neun.
+018. Zehn.
+019. Elf.
+020. Zwölf.
+021. Dreizehn.
+022. Vierzehn.
+023. Fünfzehn.
+024. Sechzehn.
+025. Siebzehn.
+026. Achtzehn.
+027. Neunzehn.
+028. Zwanzig.
+029. Einundzwanzig.
+030. Zweiundzwanzig.
+031. Dreiundzwanzig.
+032. Vierundzwanzig.
+033. Fünfundzwanzig.
+034. Sechsundzwanzig.
+035. Siebenundzwanzig.
+036. Achtundzwanzig.
+037. Neunundzwanzig.
+038. Dreißig.
+039. Einunddreißig.
+040. Zweiunddreißig.
+041. Dreiunddreißig.
+042. Vierunddreißig.
+043. Fünfunddreißig.
+044. Sechsunddreißig.
+045. Siebenunddreißig.
+046. Achtunddreißig.
+047. Neununddreißig.
+048. Vierzig.
+049. Einundvierzig.
+050. Zweiundvierzig.
+051. Dreiundvierzig.
+052. Vierundvierzig.
+053. Fünfundvierzig.
+054. Sechsundvierzig.
+055. Siebenundvierzig.
+056. Achtundvierzig.
+057. Neunundvierzig.
+058. Fünfzig.
+059. Einundfünfzig.
+060. Zweiundfünfzig.
+061. Dreiundfünfzig.
+062. Vierundfünfzig.
+063. Fünfundfünfzig.
+064. Sechsundfünfzig.
+065. Siebenundfünfzig.
+066. Achtundfünfzig.
+067. Neunundfünfzig.
+068. Sechzig.
+069. Einundsechzig.
+070. Zweiundsechzig.
+071. Dreiundsechzig.
+072. Vierundsechzig.
+073. Fünfundsechzig.
+074. Sechsundsechzig.
+075. Siebenundsechzig.
+076. Achtundsechzig.
+077. Neunundsechzig.
+078. Siebzig.
+079. Einundsiebzig.
+080. Zweiundsiebzig.
+081. Dreiundsiebzig.
+082. Vierundsiebzig.
+083. Fünfundsiebzig.
+084. Sechsundsiebzig.
+085. Siebenundsiebzig.
+086. Achtundsiebzig.
+087. Neunundsiebzig.
+088. Achtzig.
+089. Einundachtzig.
+090. Zweiundachtzig.
+091. Dreiundachtzig.
+092. Vierundachtzig.
+093. Fünfundachtzig.
+094. Sechsundachtzig.
+095. Siebenundachtzig.
+096. Achtundachtzig.
+097. Neunundachtzig.
+098. Neunzig.
+099. Einundneunzig.
+100. Zweiundneunzig.
+101. Dreiundneunzig.
+102. Vierundneunzig.
+103. Fünfundneunzig.
+104. Sechsundneunzig.
+105. Siebenundneunzig.
+106. Achtundneunzig.
+107. Neunundneunzig.
+108. Hundert.
+109. Zweihundert.
+110. Dreihundert.
+111. Vierhundert.
+112. Fünfhundert.
+113. Sechshundert.
+114. Siebenhundert.
+115. Achthundert.
+116. Neunhundert.
+117. Tausend.
+118. Ein.
+119. Eine.
+120. Einer.
+121. Der erste.
+122. Der zweite.
+123. Der dritte.
+124. Der vierte.
+125. Der fünfte.
+126. Der sechste.
+127. Der siebte.
+128. Der achte.
+129. Der neunte.
+130. Der zehnte.
+131. Der elfte.
+132. Der zwölfte.
+133. Der dreizehnte.
+134. Der vierzehnte.
+135. Der fünfzehnte.
+136. Der sechzehnte.
+137. Der siebzehnte.
+138. Der achtzehnte.
+139. Der neunzehnte.
+140. Der zwanzigste.
+141. Der einundzwanzigste.
+142. Der zweiundzwanzigste.
+143. Der dreiundzwanzigste.
+144. Der vierundzwanzigste.
+145. Der fünfundzwanzigste.
+146. Der sechsundzwanzigste.
+147. Der siebenundzwanzigste.
+148. Der achtundzwanzigste.
+149. Der neunundzwanzigste.
+150. Der dreißigste.
+151. Der einunddreißigste.
+152. Montag.
+153. Dienstag.
+154. Mittwoch.
+155. Donnerstag.
+156. Freitag.
+157. Samstag.
+158. Sonntag.
+159. Januar.
+160. Februar.
+161. März.
+162. April.
+163. Mai.
+164. Juni.
+165. Juli.
+166. August.
+167. September.
+168. Oktober.
+169. November.
+170. Dezember.
+171. Stunde.
+172. Stunden.
+173. Minute.
+174. Minuten.
+175. Sekunde.
+176. Sekunden.
+177. Jahr alt.
+178. Jahre alt.
+179. Prozent.
+180. Grad.
+181. Hektopascal.
+182. Timer eins.
+183. Timer zwei.
+184. Timer eins auf.
+185. Timer zwei auf.
+186. Gestellt.
+187. Timer eins über.
+188. Timer zwei über.
+189. Ist abgelaufen.
+190. Noch.
+191. Abgebrochen.
+192. Angehalten.
+193. Fortgesetzt.
+194. Bestätigt.
+195. Läuft.
+196. Ist nicht gestartet.
+197. Timer eins einstellen.
+198. Timer zwei einstellen.
+199. Beide Timer laufen bereits.
+200. Beide Timer sind abgelaufen.
+201. Ungültige Timerdauer.
+202. Wecker eins.
+203. Wecker zwei.
+204. Wecker drei.
+205. Wecker vier.
+206. Wecker fünf.
+207. Aktiviert.
+208. Deaktiviert.
+209. Gespeichert.
+210. Gestoppt.
+211. Nächster Wecker.
+212. Heute um.
+213. Morgen um.
+214. Am Montag um.
+215. Am Dienstag um.
+216. Am Mittwoch um.
+217. Am Donnerstag um.
+218. Am Freitag um.
+219. Am Samstag um.
+220. Am Sonntag um.
+221. Alle Wecker sind ausgeschaltet.
+222. Wecker um drei Minuten verschoben.
+223. Verpasster Wecker.
+224. Alles Gute zum Geburtstag!
+225. Morgen ist ein Geburtstag.
+226. Wird.
+227. Nächster Geburtstag.
+228. Lautstärke.
+229. Ton eingeschaltet.
+230. Ton ausgeschaltet.
+231. Nachtmodus eingeschaltet.
+232. Nachtmodus ausgeschaltet.
+233. Lautlos-Modus eingeschaltet.
+234. Lautlos-Modus ausgeschaltet.
+235. Die Uhr ist bereit.
+236. Ersteinrichtung der Uhr.
+237. Deutsch ausgewählt.
+238. Einstellungen gespeichert.
+239. Abgebrochen.
+240. Fehler.
+241. Bitte das Zurücksetzen der Einstellungen bestätigen.
+242. Sprachansagen sind nicht verfügbar.
+243. Die Speicherkarte ist voll.
+244. Akku schwach.
+245. Akku fast leer.
+246. Betrieb mit Akku.
+247. Externe Stromversorgung angeschlossen.
+248. Stimme ausgewählt.
+249. Hallo. Das ist eine Probe meiner Stimme.
+250. Musik stoppt in.
+251. Musikwiedergabe.
+252. Wiedergabe gestoppt.
+253. Pause.
+254. Nächster Titel.
+255. Vorheriger Titel.
+256. Zufällige Reihenfolge.
+257. Einen Titel wiederholen.
+258. Normale Reihenfolge.
+259. Keine Musikdateien gefunden.
+260. Die ausgewählte Sammlung ist leer.
+261. Der ausgewählte Titel ist nicht verfügbar.
+262. Gefundene Geräte.
+263. Bluetooth-Lautsprecher verbunden.
+264. Bluetooth-Lautsprecher getrennt.
+265. Verbindung mit dem Bluetooth-Lautsprecher.
+266. Erneute Verbindung mit dem Bluetooth-Lautsprecher.
+267. Verbindung mit dem Bluetooth-Lautsprecher fehlgeschlagen.
+268. Suche nach Bluetooth-Geräten.
+269. Keine Bluetooth-Geräte gefunden.
+270. Bluetooth-Lautsprecher gespeichert.
+271. Ton über den eingebauten Lautsprecher.
+272. Ton über den Bluetooth-Lautsprecher.
+273. WLAN verbunden.
+274. Verbindung mit dem WLAN.
+275. WLAN nicht verfügbar. Die Uhr läuft ohne Netzwerk weiter.
+276. Zugangspunkt eingeschaltet.
+277. Warten auf die Zeitsynchronisierung.
+278. Keine Internetverbindung.
+279. Weboberfläche verfügbar.
+280. Weboberfläche ausgeschaltet.
+281. Suche nach Updates.
+282. Update verfügbar.
+283. Update wird heruntergeladen.
+284. Update wird installiert.
+285. Update installiert.
+286. Das Update konnte nicht installiert werden.
+287. Rückkehr zur vorherigen Version.
+288. Minus.
+289. Draußen.
+290. Gefühlt.
+291. Innen.
+292. Luftfeuchtigkeit.
+293. Luftdruck.
+294. Regenwahrscheinlichkeit.
+295. Höchsttemperatur.
+296. Tiefsttemperatur.
+297. Zuletzt aktualisiert um.
+298. Klar.
+299. Bewölkt.
+300. Teilweise bewölkt.
+301. Regen.
+302. Schnee.
+303. Gewitter.
+304. Nebel.
+305. Heute klar.
+306. Heute bewölkt.
+307. Heute teilweise bewölkt.
+308. Heute Regen.
+309. Heute Schnee.
+310. Heute Gewitter.
+311. Heute Nebel.
+312. Morgen klar.
+313. Morgen bewölkt.
+314. Morgen teilweise bewölkt.
+315. Morgen Regen.
+316. Morgen Schnee.
+317. Morgen Gewitter.
+318. Morgen Nebel.
+319. Kein Temperatursensor eingebaut.
+320. Die Wetterdaten sind veraltet.
+321. Keine aktuellen Wetterdaten.
+322. Aufnahme beginnt.
+323. Aufnahme gespeichert.
+324. Die Aufnahme konnte nicht gespeichert werden.

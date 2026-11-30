@@ -1,0 +1,398 @@
+Pi2Clock G2 — сценарий записи голосового пакета de-DE
+=====================================================
+
+Один и тот же список для каждого голоса языка (male_01, female_01, ...): имена файлов от голоса
+не зависят. Папка пакета: PI2CLOCK/voices/de-DE/<голос>/ — путь файла в списке указан от неё,
+например voices/de-DE/male_01/tokens/num/014.wav.
+
+Формат: WAV, 44,1 кГц, 16 бит, моно. Исходники лучше хранить отдельно (48 кГц / 24 бит).
+Номер закреплён за файлом навсегда (с 30.11.2026): при правках списка новые файлы получают
+следующие свободные номера, удалённые номера не используются повторно. Прошивка ищет файлы
+по пути, номер — для записи и нарезки. Список изменений к перезаписи присылается отдельно.
+
+Как записывать
+- phrases/ — целые фразы: обычная интонация законченного предложения.
+- tokens/ — слова и числа, из которых прошивка собирает фразы: ровная, спокойная интонация,
+  как в середине предложения, без понижения в конце и без вопросительной интонации.
+  Примеры сборки даны в начале каждого раздела — полезно прочитать пример целиком и
+  произнести слово так же, как оно звучит в нём.
+- Одинаковая громкость, темп и расстояние до микрофона для всех файлов.
+- Тишину в начале и в конце обрезать (оставить 10–20 мс), короткое затухание на краях.
+- Пик не выше −1 дБ; без сильного шумоподавления (делает голос глухим).
+- Немецкие тексты — обычное литературное произношение (Hochdeutsch); «Bluetooth»
+  по-английски, «WLAN» — «вэ-лан».
+
+Нумерация: NNN  путь  —  текст   [пояснение]
+
+
+== UHR: ZEIT UND DATUM / ЧАСЫ: ВРЕМЯ И ДАТА ==
+Сборка: «Vierzehn | Uhr | fünfundzwanzig»; «Ein | Uhr»; «Montag | der erste | Dezember | zweitausend | sechsundzwanzig».
+
+001  phrases/clock.midnight.wav             —  Mitternacht.
+002  tokens/words/uhr.wav                   —  Uhr   [«vierzehn Uhr fünfundzwanzig»]
+003  tokens/words/two_thousand.wav          —  zweitausend   [год: «zweitausend | sechsundzwanzig»]
+004  phrases/clock.time_synced.wav          —  Uhrzeit synchronisiert.
+005  phrases/clock.sync_failed.wav          —  Die Uhrzeit konnte nicht synchronisiert werden.
+006  phrases/system.no_valid_time.wav       —  Die Uhrzeit ist nicht eingestellt.
+007  phrases/system.time_manual.wav         —  Uhrzeit manuell eingestellt.
+
+== ZAHLEN / ЧИСЛА 0–99 ==
+Часы, минуты, количества, громкость, возраст, температура. Читать ровно, как в середине фразы.
+
+008  tokens/num/000.wav                     —  null
+009  tokens/num/001.wav                     —  eins   [«zwei Uhr eins»]
+010  tokens/num/002.wav                     —  zwei
+011  tokens/num/003.wav                     —  drei
+012  tokens/num/004.wav                     —  vier
+013  tokens/num/005.wav                     —  fünf
+014  tokens/num/006.wav                     —  sechs
+015  tokens/num/007.wav                     —  sieben
+016  tokens/num/008.wav                     —  acht
+017  tokens/num/009.wav                     —  neun
+018  tokens/num/010.wav                     —  zehn
+019  tokens/num/011.wav                     —  elf
+020  tokens/num/012.wav                     —  zwölf
+021  tokens/num/013.wav                     —  dreizehn
+022  tokens/num/014.wav                     —  vierzehn
+023  tokens/num/015.wav                     —  fünfzehn
+024  tokens/num/016.wav                     —  sechzehn
+025  tokens/num/017.wav                     —  siebzehn
+026  tokens/num/018.wav                     —  achtzehn
+027  tokens/num/019.wav                     —  neunzehn
+028  tokens/num/020.wav                     —  zwanzig
+029  tokens/num/021.wav                     —  einundzwanzig
+030  tokens/num/022.wav                     —  zweiundzwanzig
+031  tokens/num/023.wav                     —  dreiundzwanzig
+032  tokens/num/024.wav                     —  vierundzwanzig
+033  tokens/num/025.wav                     —  fünfundzwanzig
+034  tokens/num/026.wav                     —  sechsundzwanzig
+035  tokens/num/027.wav                     —  siebenundzwanzig
+036  tokens/num/028.wav                     —  achtundzwanzig
+037  tokens/num/029.wav                     —  neunundzwanzig
+038  tokens/num/030.wav                     —  dreißig
+039  tokens/num/031.wav                     —  einunddreißig
+040  tokens/num/032.wav                     —  zweiunddreißig
+041  tokens/num/033.wav                     —  dreiunddreißig
+042  tokens/num/034.wav                     —  vierunddreißig
+043  tokens/num/035.wav                     —  fünfunddreißig
+044  tokens/num/036.wav                     —  sechsunddreißig
+045  tokens/num/037.wav                     —  siebenunddreißig
+046  tokens/num/038.wav                     —  achtunddreißig
+047  tokens/num/039.wav                     —  neununddreißig
+048  tokens/num/040.wav                     —  vierzig
+049  tokens/num/041.wav                     —  einundvierzig
+050  tokens/num/042.wav                     —  zweiundvierzig
+051  tokens/num/043.wav                     —  dreiundvierzig
+052  tokens/num/044.wav                     —  vierundvierzig
+053  tokens/num/045.wav                     —  fünfundvierzig
+054  tokens/num/046.wav                     —  sechsundvierzig
+055  tokens/num/047.wav                     —  siebenundvierzig
+056  tokens/num/048.wav                     —  achtundvierzig
+057  tokens/num/049.wav                     —  neunundvierzig
+058  tokens/num/050.wav                     —  fünfzig
+059  tokens/num/051.wav                     —  einundfünfzig
+060  tokens/num/052.wav                     —  zweiundfünfzig
+061  tokens/num/053.wav                     —  dreiundfünfzig
+062  tokens/num/054.wav                     —  vierundfünfzig
+063  tokens/num/055.wav                     —  fünfundfünfzig
+064  tokens/num/056.wav                     —  sechsundfünfzig
+065  tokens/num/057.wav                     —  siebenundfünfzig
+066  tokens/num/058.wav                     —  achtundfünfzig
+067  tokens/num/059.wav                     —  neunundfünfzig
+068  tokens/num/060.wav                     —  sechzig
+069  tokens/num/061.wav                     —  einundsechzig
+070  tokens/num/062.wav                     —  zweiundsechzig
+071  tokens/num/063.wav                     —  dreiundsechzig
+072  tokens/num/064.wav                     —  vierundsechzig
+073  tokens/num/065.wav                     —  fünfundsechzig
+074  tokens/num/066.wav                     —  sechsundsechzig
+075  tokens/num/067.wav                     —  siebenundsechzig
+076  tokens/num/068.wav                     —  achtundsechzig
+077  tokens/num/069.wav                     —  neunundsechzig
+078  tokens/num/070.wav                     —  siebzig
+079  tokens/num/071.wav                     —  einundsiebzig
+080  tokens/num/072.wav                     —  zweiundsiebzig
+081  tokens/num/073.wav                     —  dreiundsiebzig
+082  tokens/num/074.wav                     —  vierundsiebzig
+083  tokens/num/075.wav                     —  fünfundsiebzig
+084  tokens/num/076.wav                     —  sechsundsiebzig
+085  tokens/num/077.wav                     —  siebenundsiebzig
+086  tokens/num/078.wav                     —  achtundsiebzig
+087  tokens/num/079.wav                     —  neunundsiebzig
+088  tokens/num/080.wav                     —  achtzig
+089  tokens/num/081.wav                     —  einundachtzig
+090  tokens/num/082.wav                     —  zweiundachtzig
+091  tokens/num/083.wav                     —  dreiundachtzig
+092  tokens/num/084.wav                     —  vierundachtzig
+093  tokens/num/085.wav                     —  fünfundachtzig
+094  tokens/num/086.wav                     —  sechsundachtzig
+095  tokens/num/087.wav                     —  siebenundachtzig
+096  tokens/num/088.wav                     —  achtundachtzig
+097  tokens/num/089.wav                     —  neunundachtzig
+098  tokens/num/090.wav                     —  neunzig
+099  tokens/num/091.wav                     —  einundneunzig
+100  tokens/num/092.wav                     —  zweiundneunzig
+101  tokens/num/093.wav                     —  dreiundneunzig
+102  tokens/num/094.wav                     —  vierundneunzig
+103  tokens/num/095.wav                     —  fünfundneunzig
+104  tokens/num/096.wav                     —  sechsundneunzig
+105  tokens/num/097.wav                     —  siebenundneunzig
+106  tokens/num/098.wav                     —  achtundneunzig
+107  tokens/num/099.wav                     —  neunundneunzig
+108  tokens/num/100.wav                     —  hundert
+109  tokens/num/200.wav                     —  zweihundert
+110  tokens/num/300.wav                     —  dreihundert
+111  tokens/num/400.wav                     —  vierhundert
+112  tokens/num/500.wav                     —  fünfhundert
+113  tokens/num/600.wav                     —  sechshundert
+114  tokens/num/700.wav                     —  siebenhundert
+115  tokens/num/800.wav                     —  achthundert
+116  tokens/num/900.wav                     —  neunhundert
+117  tokens/num/1000.wav                    —  tausend   [давление: «tausend | zwölf»]
+118  tokens/num_ein/001.wav                 —  ein   [«ein Uhr», «ein Grad», «ein Jahr»]
+119  tokens/num_f/001.wav                   —  eine   [«eine Minute», «eine Stunde», «eine Sekunde»]
+120  tokens/num_f_dat/001.wav               —  einer   [«in einer Minute»]
+
+== DATUM / ДАТА ==
+«Montag, der erste Dezember»; «Nächster Geburtstag: der vierzehnte Mai».
+
+121  tokens/ord_n/001.wav                   —  der erste
+122  tokens/ord_n/002.wav                   —  der zweite
+123  tokens/ord_n/003.wav                   —  der dritte
+124  tokens/ord_n/004.wav                   —  der vierte
+125  tokens/ord_n/005.wav                   —  der fünfte
+126  tokens/ord_n/006.wav                   —  der sechste
+127  tokens/ord_n/007.wav                   —  der siebte
+128  tokens/ord_n/008.wav                   —  der achte
+129  tokens/ord_n/009.wav                   —  der neunte
+130  tokens/ord_n/010.wav                   —  der zehnte
+131  tokens/ord_n/011.wav                   —  der elfte
+132  tokens/ord_n/012.wav                   —  der zwölfte
+133  tokens/ord_n/013.wav                   —  der dreizehnte
+134  tokens/ord_n/014.wav                   —  der vierzehnte
+135  tokens/ord_n/015.wav                   —  der fünfzehnte
+136  tokens/ord_n/016.wav                   —  der sechzehnte
+137  tokens/ord_n/017.wav                   —  der siebzehnte
+138  tokens/ord_n/018.wav                   —  der achtzehnte
+139  tokens/ord_n/019.wav                   —  der neunzehnte
+140  tokens/ord_n/020.wav                   —  der zwanzigste
+141  tokens/ord_n/021.wav                   —  der einundzwanzigste
+142  tokens/ord_n/022.wav                   —  der zweiundzwanzigste
+143  tokens/ord_n/023.wav                   —  der dreiundzwanzigste
+144  tokens/ord_n/024.wav                   —  der vierundzwanzigste
+145  tokens/ord_n/025.wav                   —  der fünfundzwanzigste
+146  tokens/ord_n/026.wav                   —  der sechsundzwanzigste
+147  tokens/ord_n/027.wav                   —  der siebenundzwanzigste
+148  tokens/ord_n/028.wav                   —  der achtundzwanzigste
+149  tokens/ord_n/029.wav                   —  der neunundzwanzigste
+150  tokens/ord_n/030.wav                   —  der dreißigste
+151  tokens/ord_n/031.wav                   —  der einunddreißigste
+152  tokens/weekday/1.wav                   —  Montag
+153  tokens/weekday/2.wav                   —  Dienstag
+154  tokens/weekday/3.wav                   —  Mittwoch
+155  tokens/weekday/4.wav                   —  Donnerstag
+156  tokens/weekday/5.wav                   —  Freitag
+157  tokens/weekday/6.wav                   —  Samstag
+158  tokens/weekday/7.wav                   —  Sonntag
+159  tokens/month/01.wav                    —  Januar
+160  tokens/month/02.wav                    —  Februar
+161  tokens/month/03.wav                    —  März
+162  tokens/month/04.wav                    —  April
+163  tokens/month/05.wav                    —  Mai
+164  tokens/month/06.wav                    —  Juni
+165  tokens/month/07.wav                    —  Juli
+166  tokens/month/08.wav                    —  August
+167  tokens/month/09.wav                    —  September
+168  tokens/month/10.wav                    —  Oktober
+169  tokens/month/11.wav                    —  November
+170  tokens/month/12.wav                    —  Dezember
+
+== EINHEITEN / ЕДИНИЦЫ ==
+
+171  tokens/units/hour_1.wav                —  Stunde   [eine Stunde]
+172  tokens/units/hour_n.wav                —  Stunden   [zwei Stunden]
+173  tokens/units/minute_1.wav              —  Minute   [eine Minute]
+174  tokens/units/minute_n.wav              —  Minuten   [vierzehn Minuten]
+175  tokens/units/second_1.wav              —  Sekunde   [eine Sekunde]
+176  tokens/units/second_n.wav              —  Sekunden   [fünf Sekunden]
+177  tokens/units/years_old_1.wav           —  Jahr alt   [wird ein Jahr alt]
+178  tokens/units/years_old_n.wav           —  Jahre alt   [wird vierzig Jahre alt]
+179  tokens/units/percent.wav               —  Prozent   [vierzig Prozent]
+180  tokens/units/degree.wav                —  Grad   [fünf Grad]
+181  tokens/units/hpa.wav                   —  Hektopascal   [tausend zwölf Hektopascal]
+
+== TIMER / ТАЙМЕРЫ (в G2 два таймера) ==
+Старт «Timer eins auf | vierzehn | Minuten | gestellt»; конец «Timer eins über | vierzehn | Minuten | ist abgelaufen»; «Timer zwei | noch | zwei | Minuten».
+
+182  tokens/words/timer_1.wav               —  Timer eins
+183  tokens/words/timer_2.wav               —  Timer zwei
+184  tokens/words/timer_1_on.wav            —  Timer eins auf
+185  tokens/words/timer_2_on.wav            —  Timer zwei auf
+186  tokens/words/set.wav                   —  gestellt   [конец фразы]
+187  tokens/words/timer_1_over.wav          —  Timer eins über
+188  tokens/words/timer_2_over.wav          —  Timer zwei über
+189  tokens/words/finished.wav              —  ist abgelaufen   [конец фразы]
+190  tokens/words/left.wav                  —  noch   [«Timer zwei, noch zwei Minuten»]
+191  tokens/words/cancelled.wav             —  abgebrochen
+192  tokens/words/paused.wav                —  angehalten
+193  tokens/words/resumed.wav               —  fortgesetzt
+194  tokens/words/acknowledged.wav          —  bestätigt
+195  tokens/words/running.wav               —  läuft
+196  tokens/words/not_running.wav           —  ist nicht gestartet
+197  phrases/timer.setup_1.wav              —  Timer eins einstellen.
+198  phrases/timer.setup_2.wav              —  Timer zwei einstellen.
+199  phrases/timer.both_running.wav         —  Beide Timer laufen bereits.
+200  phrases/timer.both_finished.wav        —  Beide Timer sind abgelaufen.
+201  phrases/timer.time_invalid.wav         —  Ungültige Timerdauer.
+
+== WECKER / БУДИЛЬНИКИ ==
+«Wecker vier | sieben | Uhr | dreißig»; «Wecker zwei | aktiviert | sieben | Uhr | dreißig»; «Nächster Wecker | morgen um | sieben | Uhr».
+
+202  tokens/words/alarm_1.wav               —  Wecker eins
+203  tokens/words/alarm_2.wav               —  Wecker zwei
+204  tokens/words/alarm_3.wav               —  Wecker drei
+205  tokens/words/alarm_4.wav               —  Wecker vier
+206  tokens/words/alarm_5.wav               —  Wecker fünf
+207  tokens/words/enabled.wav               —  aktiviert   [«Wecker zwei aktiviert, sieben Uhr dreißig»]
+208  tokens/words/disabled.wav              —  deaktiviert
+209  tokens/words/saved.wav                 —  gespeichert
+210  tokens/words/stopped.wav               —  gestoppt
+211  tokens/words/next_alarm.wav            —  Nächster Wecker
+212  tokens/words/today_at.wav              —  heute um
+213  tokens/words/tomorrow_at.wav           —  morgen um
+214  tokens/words/on_weekday_1.wav          —  am Montag um
+215  tokens/words/on_weekday_2.wav          —  am Dienstag um
+216  tokens/words/on_weekday_3.wav          —  am Mittwoch um
+217  tokens/words/on_weekday_4.wav          —  am Donnerstag um
+218  tokens/words/on_weekday_5.wav          —  am Freitag um
+219  tokens/words/on_weekday_6.wav          —  am Samstag um
+220  tokens/words/on_weekday_7.wav          —  am Sonntag um
+221  phrases/alarm.none.wav                 —  Alle Wecker sind ausgeschaltet.
+222  phrases/alarm.snoozed.wav              —  Wecker um drei Minuten verschoben.
+223  phrases/alarm.missed.wav               —  Verpasster Wecker.
+
+== GEBURTSTAGE / ДНИ РОЖДЕНИЯ ==
+Имена не озвучиваются. «Wird | vierzig | Jahre alt»; «Nächster Geburtstag | der vierzehnte | Mai».
+
+224  phrases/birthday.today.wav             —  Alles Gute zum Geburtstag!   [радостно]
+225  phrases/birthday.tomorrow.wav          —  Morgen ist ein Geburtstag.
+226  tokens/words/turns.wav                 —  Wird   [«Wird vierzig Jahre alt»]
+227  tokens/words/next_birthday.wav         —  Nächster Geburtstag
+
+== TON UND SYSTEM / ЗВУК И СИСТЕМА ==
+«Lautstärke | vierzig | Prozent».
+
+228  tokens/words/volume.wav                —  Lautstärke
+229  phrases/sound.enabled.wav              —  Ton eingeschaltet.
+230  phrases/sound.disabled.wav             —  Ton ausgeschaltet.
+231  phrases/sound.night_mode_on.wav        —  Nachtmodus eingeschaltet.
+232  phrases/sound.night_mode_off.wav       —  Nachtmodus ausgeschaltet.
+233  phrases/sound.silent_mode_on.wav       —  Lautlos-Modus eingeschaltet.
+234  phrases/sound.silent_mode_off.wav      —  Lautlos-Modus ausgeschaltet.
+235  phrases/system.ready.wav               —  Die Uhr ist bereit.
+236  phrases/system.first_setup.wav         —  Ersteinrichtung der Uhr.
+237  phrases/system.language_selected.wav   —  Deutsch ausgewählt.
+238  phrases/system.settings_saved.wav      —  Einstellungen gespeichert.
+239  phrases/system.cancelled.wav           —  Abgebrochen.
+240  phrases/system.error.wav               —  Fehler.
+241  phrases/system.reset_confirm.wav       —  Bitte das Zurücksetzen der Einstellungen bestätigen.
+242  phrases/system.audio_unavailable.wav   —  Sprachansagen sind nicht verfügbar.
+243  phrases/system.storage_full.wav        —  Die Speicherkarte ist voll.
+244  phrases/system.battery_low.wav         —  Akku schwach.
+245  phrases/system.battery_critical.wav    —  Akku fast leer.
+246  phrases/system.battery_power.wav       —  Betrieb mit Akku.
+247  phrases/system.external_power.wav      —  Externe Stromversorgung angeschlossen.
+248  phrases/voice.selected.wav             —  Stimme ausgewählt.
+249  phrases/voice.preview.wav              —  Hallo. Das ist eine Probe meiner Stimme.   [приветливо]
+
+== MUSIK / МУЗЫКА ==
+«Musik stoppt in | dreißig | Minuten»; «Musik stoppt in | einer | Minute».
+
+250  tokens/words/music_stop_in.wav         —  Musik stoppt in
+251  phrases/music.started.wav              —  Musikwiedergabe.
+252  phrases/music.stopped.wav              —  Wiedergabe gestoppt.
+253  phrases/music.paused.wav               —  Pause.
+254  phrases/music.next.wav                 —  Nächster Titel.
+255  phrases/music.previous.wav             —  Vorheriger Titel.
+256  phrases/music.shuffle_on.wav           —  Zufällige Reihenfolge.
+257  phrases/music.repeat_one.wav           —  Einen Titel wiederholen.
+258  phrases/music.normal_order.wav         —  Normale Reihenfolge.
+259  phrases/music.empty.wav                —  Keine Musikdateien gefunden.
+260  phrases/music.collection_empty.wav     —  Die ausgewählte Sammlung ist leer.
+261  phrases/music.track_missing.wav        —  Der ausgewählte Titel ist nicht verfügbar.
+
+== BLUETOOTH, WLAN, NETZWERK, UPDATES ==
+«Gefundene Geräte: | drei».
+
+262  tokens/words/devices_found.wav         —  Gefundene Geräte:
+263  phrases/bt.connected.wav               —  Bluetooth-Lautsprecher verbunden.
+264  phrases/bt.disconnected.wav            —  Bluetooth-Lautsprecher getrennt.
+265  phrases/bt.connecting.wav              —  Verbindung mit dem Bluetooth-Lautsprecher.
+266  phrases/bt.reconnecting.wav            —  Erneute Verbindung mit dem Bluetooth-Lautsprecher.
+267  phrases/bt.connection_failed.wav       —  Verbindung mit dem Bluetooth-Lautsprecher fehlgeschlagen.
+268  phrases/bt.searching.wav               —  Suche nach Bluetooth-Geräten.
+269  phrases/bt.no_devices.wav              —  Keine Bluetooth-Geräte gefunden.
+270  phrases/bt.preferred_saved.wav         —  Bluetooth-Lautsprecher gespeichert.
+271  phrases/bt.output_local.wav            —  Ton über den eingebauten Lautsprecher.
+272  phrases/bt.output_remote.wav           —  Ton über den Bluetooth-Lautsprecher.
+273  phrases/wifi.connected.wav             —  WLAN verbunden.
+274  phrases/wifi.connecting.wav            —  Verbindung mit dem WLAN.
+275  phrases/wifi.disconnected.wav          —  WLAN nicht verfügbar. Die Uhr läuft ohne Netzwerk weiter.
+276  phrases/wifi.ap_enabled.wav            —  Zugangspunkt eingeschaltet.
+277  phrases/wifi.ntp_pending.wav           —  Warten auf die Zeitsynchronisierung.
+278  phrases/network.no_internet.wav        —  Keine Internetverbindung.
+279  phrases/network.web_started.wav        —  Weboberfläche verfügbar.
+280  phrases/network.web_closed.wav         —  Weboberfläche ausgeschaltet.
+281  phrases/ota.checking.wav               —  Suche nach Updates.
+282  phrases/ota.available.wav              —  Update verfügbar.
+283  phrases/ota.downloading.wav            —  Update wird heruntergeladen.
+284  phrases/ota.installing.wav             —  Update wird installiert.
+285  phrases/ota.success.wav                —  Update installiert.
+286  phrases/ota.failed.wav                 —  Das Update konnte nicht installiert werden.
+287  phrases/ota.rollback.wav               —  Rückkehr zur vorherigen Version.
+
+== WETTER UND RAUMKLIMA / ПОГОДА (вариант Full) ==
+«Draußen | minus | fünf | Grad»; «Innen | zweiundzwanzig | Grad | Luftfeuchtigkeit | vierzig | Prozent»; «Luftdruck | tausend | zwölf | Hektopascal»; «Höchsttemperatur | fünf | Grad».
+
+288  tokens/words/minus.wav                 —  minus
+289  tokens/words/outside.wav               —  Draußen
+290  tokens/words/feels_like.wav            —  Gefühlt
+291  tokens/words/indoor.wav                —  Innen
+292  tokens/words/humidity.wav              —  Luftfeuchtigkeit
+293  tokens/words/pressure.wav              —  Luftdruck
+294  tokens/words/rain_probability.wav      —  Regenwahrscheinlichkeit
+295  tokens/words/temp_max.wav              —  Höchsttemperatur
+296  tokens/words/temp_min.wav              —  Tiefsttemperatur
+297  tokens/words/updated_at.wav            —  Zuletzt aktualisiert um
+298  phrases/weather.clear.wav              —  Klar.
+299  phrases/weather.cloudy.wav             —  Bewölkt.
+300  phrases/weather.part_cloudy.wav        —  Teilweise bewölkt.
+301  phrases/weather.rain.wav               —  Regen.
+302  phrases/weather.snow.wav               —  Schnee.
+303  phrases/weather.thunderstorm.wav       —  Gewitter.
+304  phrases/weather.fog.wav                —  Nebel.
+305  phrases/weather.today_clear.wav        —  Heute klar.
+306  phrases/weather.today_cloudy.wav       —  Heute bewölkt.
+307  phrases/weather.today_part_cloudy.wav  —  Heute teilweise bewölkt.
+308  phrases/weather.today_rain.wav         —  Heute Regen.
+309  phrases/weather.today_snow.wav         —  Heute Schnee.
+310  phrases/weather.today_thunderstorm.wav —  Heute Gewitter.
+311  phrases/weather.today_fog.wav          —  Heute Nebel.
+312  phrases/weather.tomorrow_clear.wav     —  Morgen klar.
+313  phrases/weather.tomorrow_cloudy.wav    —  Morgen bewölkt.
+314  phrases/weather.tomorrow_part_cloudy.wav —  Morgen teilweise bewölkt.
+315  phrases/weather.tomorrow_rain.wav      —  Morgen Regen.
+316  phrases/weather.tomorrow_snow.wav      —  Morgen Schnee.
+317  phrases/weather.tomorrow_thunderstorm.wav —  Morgen Gewitter.
+318  phrases/weather.tomorrow_fog.wav       —  Morgen Nebel.
+319  phrases/weather.not_installed.wav      —  Kein Temperatursensor eingebaut.
+320  phrases/weather.stale.wav              —  Die Wetterdaten sind veraltet.
+321  phrases/weather.unavailable.wav        —  Keine aktuellen Wetterdaten.
+
+== MIKROFON / МИКРОФОН (позже) ==
+
+322  phrases/recording.start.wav            —  Aufnahme beginnt.
+323  phrases/recording.stopped.wav          —  Aufnahme gespeichert.
+324  phrases/recording.failed.wav           —  Die Aufnahme konnte nicht gespeichert werden.
+
+Всего файлов: 324
