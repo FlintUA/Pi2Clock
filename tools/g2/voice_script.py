@@ -5,11 +5,16 @@ The same list serves every voice of a language (male_01, female_01, ...): file n
 depend on the voice. Messages with variables are assembled by the firmware from these files
 (templates); see doc/generations/g2/VOICE.md#language-packs.
 
+Numbers are frozen: the CSV is the register (a file keeps its number, new files get the next
+free number, removed numbers are listed in ru-RU_retired.txt and never reused); every run
+prints the NEW / CHANGED / REMOVED files, which is the list to record or re-record.
+
 Usage: voice_script.py ru-RU <output.txt> <output.csv> [<tts.txt>]
 The optional TTS file has one numbered line per file ("001. Полночь."): capital first letter,
 a full stop at the end, Bluetooth and Wi-Fi spelled as spoken, for text-to-speech services.
 """
 import csv
+import os
 import sys
 
 # ---- Russian (ru-RU) -----------------------------------------------------------------------
@@ -257,7 +262,9 @@ HEADER_RU = """Pi2Clock G2 — сценарий записи голосовог�
 например voices/ru-RU/male_01/tokens/num/014.wav.
 
 Формат: WAV, 44,1 кГц, 16 бит, моно. Исходники лучше хранить отдельно (48 кГц / 24 бит).
-Номер в списке — только для удобства записи; прошивка ищет файлы по пути.
+Номер закреплён за файлом навсегда (с 30.11.2026): при правках списка новые файлы получают
+следующие свободные номера, удалённые номера не используются повторно. Прошивка ищет файлы
+по пути, номер — для записи и нарезки. Список изменений к перезаписи присылается отдельно.
 
 Как записывать
 - phrases/ — целые фразы: обычная интонация законченного предложения.
@@ -274,45 +281,71 @@ HEADER_RU = """Pi2Clock G2 — сценарий записи голосовог�
 """
 
 
+def tts_text(text):
+    t = text.replace("Bluetooth", "блютус").replace("Wi-Fi", "вай-фай").rstrip(":")
+    t = t[0].upper() + t[1:]
+    return t if t.endswith((".", "!", "?")) else t + "."
+
+
 def main():
     if len(sys.argv) not in (4, 5) or sys.argv[1] != "ru-RU":
         sys.exit("usage: voice_script.py ru-RU <output.txt> <output.csv> [<tts.txt>]")
-    sections = ru_sections()
-    n = 0
-    seen = set()
+    csv_path = sys.argv[3]
+    # Numbers are frozen (since 2026-11-30, when recording started): the existing CSV is the
+    # register. A file keeps its number for good; a new file gets the next free number; a
+    # removed file's number is never reused. Changes are reported for re-recording.
+    old = {}
+    if os.path.exists(csv_path):
+        with open(csv_path, encoding="utf-8") as f:
+            old = {r["path"]: r for r in csv.DictReader(f)}
+    retired = set()
+    reg = os.path.join(os.path.dirname(csv_path) or ".", "ru-RU_retired.txt")
+    if os.path.exists(reg):
+        with open(reg, encoding="utf-8") as f:
+            retired = {int(l.split()[0]) for l in f if l.strip() and l[0].isdigit()}
+    used = {int(r["no"]) for r in old.values()} | retired
+    next_no = max(used, default=0) + 1
+
     lines = [HEADER_RU]
-    rows = []
-    for title, intro, items in sections:
-        lines.append("")
-        lines.append("== " + title + " ==")
-        if intro:
-            lines.append(intro)
-        lines.append("")
+    rows, seen = [], set()
+    added, changed = [], []
+    for title, intro, items in ru_sections():
+        lines += ["", "== " + title + " =="] + ([intro] if intro else []) + [""]
         for path, text, note in items:
             assert path not in seen, path
             seen.add(path)
-            n += 1
-            lines.append("%03d  %-38s —  %s%s" % (n, path, text, "   [" + note + "]" if note else ""))
-            rows.append({"no": "%03d" % n, "path": path, "text": text, "note": note, "section": title})
-    lines.append("")
-    lines.append("Всего файлов: %d" % n)
+            if path in old:
+                no = int(old[path]["no"])
+                if old[path]["text"] != text:
+                    changed.append((no, path, old[path]["text"], text))
+            else:
+                no, next_no = next_no, next_no + 1
+                if old:
+                    added.append((no, path, text))
+            lines.append("%03d  %-38s —  %s%s" % (no, path, text, "   [" + note + "]" if note else ""))
+            rows.append({"no": "%03d" % no, "path": path, "text": text, "note": note, "section": title})
+    removed = sorted((int(r["no"]), p, r["text"]) for p, r in old.items() if p not in seen)
+    lines += ["", "Всего файлов: %d" % len(rows)]
     with open(sys.argv[2], "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")
-    with open(sys.argv[3], "w", encoding="utf-8", newline="") as f:
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=["no", "path", "text", "note", "section"], lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
+    if removed:
+        with open(reg, "a", encoding="utf-8", newline="\n") as f:
+            for no, path, text in removed:
+                f.write("%03d  %s  —  %s\n" % (no, path, text))
     if len(sys.argv) == 5:
-        tts = []
-        for r in rows:
-            t = r["text"].replace("Bluetooth", "блютус").replace("Wi-Fi", "вай-фай").rstrip(":")
-            t = t[0].upper() + t[1:]
-            if not t.endswith((".", "!", "?")):
-                t += "."
-            tts.append("%s. %s" % (r["no"], t))
         with open(sys.argv[4], "w", encoding="utf-8", newline="\n") as f:
-            f.write("\n".join(tts) + "\n")
-    print("%d files" % n)
+            f.write("\n".join("%s. %s" % (r["no"], tts_text(r["text"])) for r in rows) + "\n")
+    for no, path, text in added:
+        print("NEW      %03d  %s  —  %s" % (no, path, text))
+    for no, path, was, text in changed:
+        print("CHANGED  %03d  %s  —  %s   (было: %s)" % (no, path, text, was))
+    for no, path, text in removed:
+        print("REMOVED  %03d  %s  —  %s" % (no, path, text))
+    print("%d files, %d new, %d changed, %d removed" % (len(rows), len(added), len(changed), len(removed)))
 
 
 if __name__ == "__main__":
