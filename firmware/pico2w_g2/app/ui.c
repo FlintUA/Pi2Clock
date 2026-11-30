@@ -86,10 +86,15 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now);
 static void clock_large(const ui_clock_t *v, uint64_t now) {
     char line[64], t[8];
     int face = v->clock_face;
-    if (v->rtc_ok) snprintf(t, sizeof t, "%02u:%02u", v->local.hour, v->local.minute);
+    // smooth face: the colon blinks once per second (user request 2026-11-30)
+    bool colon = face != 3 || now % 1000u < 500u;
+    if (v->rtc_ok) snprintf(t, sizeof t, colon ? "%02u:%02u" : "%02u;%02u", v->local.hour, v->local.minute);
     else snprintf(t, sizeof t, "--:--");
-    int end = v->rtc_ok ? fb_text_clock(face, 2, 1, t, v->rtc_osf ? 7 : 15) : 2 + fb_clock_width("00:00");
-    if (!v->rtc_ok) fb_rect(2, 23, end - 2, 2, 6);
+    // the block (time, gap, a column of 15 characters) is centred: equal margins left and right
+    int block = fb_clock_width("00:00") + 11 + 15 * fb_small_w(), x0 = (OLED_W - block) / 2;
+    if (x0 < 0) x0 = 0;
+    int end = v->rtc_ok ? fb_text_clock(face, x0, 1, t, v->rtc_osf ? 7 : 15) : x0 + fb_clock_width("00:00");
+    if (!v->rtc_ok) fb_rect(x0, 23, end - x0, 2, 6);
     int sx = end + 4, rx = sx + 7;
     fade_line(sx, 1, 48, true, 11);
     fade_line(0, 50, OLED_W, false, 7);

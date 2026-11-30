@@ -140,7 +140,8 @@ The screen shows the mode, ▶ or ‖ with the track number, its place in the li
 
 - Digits 28×46: **seven-segment** (DSEG7 Classic Bold, SIL OFL 1.1), **pixel** and **smooth** (Roboto Bold, Apache 2.0, pixel = no anti-aliasing). Licences in `firmware/pico2w_g2/drivers/fonts/`.
 - Separators: a vertical and a horizontal line, brightest in the middle and fading to their ends (user choice over full, inset and dotted lines).
-- Seconds: shown as ":52" in the first free line of the right column; they give way to timers and music.
+- Seconds: shown as ":52" in the first free line of the right column; they give way to timers and music. The smooth face's colon blinks once per second (0.4.6, user request). The block of time and column is centred with equal margins (0.4.6).
+- Later: show how the clock is connected (home network or the clock's own access point) once the direct mode exists (user request 2026-11-30).
 - The bottom row: Wi-Fi and mute icons, then the next alarm (bell) or snooze (zz), or a problem in words; the indoor climate at the right, the pressure only when it fits. A missed alarm takes the whole row until acknowledged.
 
 ## Status strip on the clock screen

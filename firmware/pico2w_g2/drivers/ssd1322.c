@@ -174,7 +174,8 @@ int fb_text_width_small(const char *text) {
 static const uint8_t (*clock_face_px(int face))[CLOCK_SEG_W * CLOCK_SEG_H] {
     return face == 1 ? clock_seg_px : face == 3 ? clock_smooth_px : clock_pix_px;
 }
-int fb_clock_advance(char c) { return c == ':' ? CLOCK_FACE_COLON_W + 3 : CLOCK_SEG_W + 3; }
+// ';' = a colon that is switched off (blinking): same advance, nothing drawn.
+int fb_clock_advance(char c) { return c == ':' || c == ';' ? CLOCK_FACE_COLON_W + 3 : CLOCK_SEG_W + 3; }
 int fb_clock_width(const char *text) {
     int w = 0;
     for (; *text; ++text) w += fb_clock_advance(*text);

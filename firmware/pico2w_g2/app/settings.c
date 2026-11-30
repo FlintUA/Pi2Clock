@@ -14,7 +14,7 @@
 //   -1:     RP2350-E10 UF2 workaround: the bootrom ERASES it on every UF2 copy. 0.1.0/0.1.1
 //           kept the settings there, so every UF2 update reset them.
 #define SLOT_OFFSET(i) (PICO_FLASH_SIZE_BYTES - (6u - (i)) * FLASH_SECTOR_SIZE)
-#define SETTINGS_MAGIC 0x32533247u   // "G2S2": record with a sequence number
+#define SETTINGS_MAGIC 0x33533247u   // "G2S3": sequence number, size = end of the data
 
 typedef struct { uint32_t magic, size, sequence, crc; g2_settings_t data; } record_t;
 _Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE * 2, "settings record must stay small");
@@ -36,6 +36,14 @@ _Static_assert(offsetof(settings_five_alarms_t, alarms) == offsetof(g2_settings_
 _Static_assert(CLOCK_ALARM_COUNT >= 5u, "five-alarm records must fit");
 _Static_assert(sizeof(settings_five_alarms_t) < offsetof(g2_settings_t, ui_lang), "the two layouts must not overlap");
 
+// Record schemas. G2S2 (0.1.2 - 0.4.5) stored sizeof(g2_settings_t) including the padding at the end
+// of the struct, so a field appended later could sit in bytes an older version had saved as padding:
+// 0.4.5's clock_face read 0 (classic) from 0.4.2-0.4.4 records instead of its default. G2S3 (0.4.6)
+// stores the real end of the data (SETTINGS_DATA_END), so appended fields always lie beyond it.
+// From a G2S2 record with ten alarms only the fields up to font_smooth are taken.
+#define SETTINGS_MAGIC_V2 0x32533247u   // "G2S2"
+#define END_OF(field) (offsetof(g2_settings_t, field) + sizeof(((g2_settings_t *)0)->field))
+
 static uint32_t crc32(const void *p, size_t n) {
     const uint8_t *b = p; uint32_t c = 0xFFFFFFFFu;
     while (n--) { c ^= *b++; for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & -(c & 1u)); }
@@ -45,9 +53,8 @@ static uint32_t crc32(const void *p, size_t n) {
 static uint32_t record_crc(const record_t *r) { return crc32(&r->sequence, sizeof r->sequence) ^ crc32(&r->data, r->size); }
 static const record_t *slot(unsigned i) { return (const record_t *)(XIP_BASE + SLOT_OFFSET(i)); }
 static bool valid(const record_t *r) {
-    return r->magic == SETTINGS_MAGIC && r->size >= 103u && r->size <= sizeof(g2_settings_t) && r->crc == record_crc(r) &&
-           (r->size <= offsetof(g2_settings_t, alarms) || r->size <= sizeof(settings_five_alarms_t) ||
-            r->size > sizeof(settings_five_alarms_t));   // ten alarms: newer fields are appended
+    return (r->magic == SETTINGS_MAGIC || r->magic == SETTINGS_MAGIC_V2) && r->size >= 103u &&
+           r->size <= sizeof(g2_settings_t) && r->crc == record_crc(r);
 }
 
 static int newest = -1;     // slot holding the loaded record
@@ -85,6 +92,8 @@ bool settings_load(g2_settings_t *s) {
         memcpy(s->birthdays, old.birthdays, sizeof old.birthdays);
         s->ui_lang = old.ui_lang;
         printf("[SETTINGS] record with five alarms converted (%lu bytes)\n", (unsigned long)r->size);
+    } else if (r->magic == SETTINGS_MAGIC_V2 && r->size > sizeof(settings_five_alarms_t)) {
+        memcpy(s, &r->data, END_OF(font_smooth));        // padding after it is not data (see above)
     } else memcpy(s, &r->data, r->size);
     for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) {
         alarm_entry_t d[CLOCK_ALARM_COUNT];
@@ -110,7 +119,7 @@ static void write_flash(void *arg) {
 
 bool settings_save(const g2_settings_t *s) {
     unsigned to = newest == 0 ? 1u : 0u;      // never erase the slot holding the current record
-    record_t r = {SETTINGS_MAGIC, sizeof(g2_settings_t), sequence + 1u, 0, *s};
+    record_t r = {SETTINGS_MAGIC, SETTINGS_DATA_END, sequence + 1u, 0, *s};
     r.crc = record_crc(&r);
     memset(page, 0xFF, sizeof page);
     memcpy(page, &r, sizeof r);

@@ -1,6 +1,7 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include <stddef.h>
 #include "alarm_engine.h"
 #include "birthday.h"
 
@@ -29,6 +30,8 @@ typedef struct {
     // Added in 0.4.5.
     uint8_t clock_face;      // 0 classic layout, 1 seven-segment, 2 pixel (default), 3 smooth
 } g2_settings_t;
+// The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, clock_face) + sizeof(uint8_t))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)
