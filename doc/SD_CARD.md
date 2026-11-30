@@ -2,7 +2,16 @@
 
 Reference for the files the G1 firmware ([firmware/pico2w_c](../firmware/pico2w_c/)) requests, checked against the source on 2026-11-29. G1 uses two cards with **identical** contents: card A in the DFPlayer (local speaker) and card B on SPI1 (Bluetooth: the Pico decodes the same file with Helix). Both use numbered folders in the card root and numbered MP3 files: `FF/NNN.mp3` (two digits, three digits, 8.3 names). The G2 card is described in [generations/g2/SD_LAYOUT.md](generations/g2/SD_LAYOUT.md).
 
-The repository copy is [sound/_sdcard](../sound/_sdcard/); copy its numbered folders to the root of both cards. **The repository copy of folders 07 and 17 is older than the user's working card** (for example `17/017.mp3` "Minuten" is on the card but not in the repository); it is to be updated from the real card. [sound/_sdcard/FOLDER_LAYOUT.txt](../sound/_sdcard/FOLDER_LAYOUT.txt) keeps the historical folder notes; where it differs, this table follows the firmware.
+The repository copy is [sound/_sdcard](../sound/_sdcard/); copy its numbered folders to the root of both cards. **The repository copy of folders 07 and 17 is older than the user's working card** and is to be updated from it. Comparison with the working card on 2026-11-30 (file names only):
+
+| Folder | Working card | Repository | Missing in the repository |
+| --- | --- | --- | --- |
+| 07 | 000–016 (17 files) | 000–014 | `015` (half-hour double beep, used by the firmware), `016` (content not documented) |
+| 17 | 000–017 (18 files) | 007, 008, 009, 014, 015 | 13 files, among them `017` ("Minuten", used by the firmware) |
+| 18 | 000–012 | 000–012 | — |
+| 19 | 001–002 | 001–002 | — |
+
+Other folders were not compared. [sound/_sdcard/FOLDER_LAYOUT.txt](../sound/_sdcard/FOLDER_LAYOUT.txt) keeps the historical folder notes; where it differs, this table follows the firmware.
 
 ## Speech: numbers and dates
 

@@ -95,6 +95,7 @@ T1
 | Volume screen | TIMER encoder rotate / press, SETTINGS | Alarm volume (the signal plays at that level) / save, fade-in on/off (the preview restarts with the fade-in) |
 | Ringing | ALARM / TIMER_MODE / volume encoder | Stop / snooze 3 minutes / volume of this ring; other keys do nothing |
 
+- Editors (timer, alarm, alarm volume) are cancelled without saving after 60 s without input (G2 0.3.1), so an editor left open cannot be changed by accident later.
 - Editor fields: ON/OFF → hour → minute → days (Daily, Mon-Fri, Sat-Sun, Custom; Custom continues with the seven single days, at least one must stay on) → sound → track (MUSIC only). Opening the editor proposes ON; nothing is applied until the last field is confirmed.
 - **Ringing:** OLED `ALARM N` with the time, all four LEDs flash white once per second. Without a reaction the alarm stops after **5 minutes** and leaves a **missed** mark (LED 4 steady yellow, bottom line of the clock "Missed alarm N HH:MM"); the next key press acknowledges it and does nothing else.
 - **Snooze:** 3 minutes (as G1), RAM only; LED 4 breathes yellow and the clock's date line shows `Zz 07:03`. A random track is kept for the repeat. Editing or disabling an alarm cancels its snooze and missed mark.

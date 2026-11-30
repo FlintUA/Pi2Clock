@@ -129,11 +129,12 @@ static void apply_volume(uint64_t now) {
     unsigned v;
     if (alarms.ringing >= 0)
         v = ring_volume >= 0 ? (unsigned)ring_volume :
-            g2_alarm_ramp_volume(settings.alarm_volume, settings.alarm_ramp, now - alarms.ring_started_ms);
+            g2_alarm_ramp_volume(settings.alarm_volume, settings.alarm_ramp,
+                                 now > alarms.ring_started_ms ? now - alarms.ring_started_ms : 0);
     else if (alarm_preview) {
         bool vol_screen = screen == SCREEN_ALARM_VOLUME;
         v = g2_alarm_ramp_volume(vol_screen ? volume_draft : settings.alarm_volume, vol_screen ? ramp_draft : settings.alarm_ramp,
-                                 now - preview_started_ms);
+                                 now > preview_started_ms ? now - preview_started_ms : 0);
     } else v = muted ? 0u : settings.volume;
     if (v != audio_out_get_volume()) audio_out_volume(v);
 }
@@ -152,6 +153,8 @@ static int swallow_release = -1;                // key whose release belongs to 
 static bool alert_owner;                        // the player plays the timer signal
 static uint64_t alert_started_ms;
 #define TIMER_VIEW_MS 10000u
+#define EDITOR_IDLE_MS 60000u                   // an editor left alone is cancelled (draft discarded)
+static uint64_t last_input_ms;
 #define ALERT_MAX_MS 60000u                     // the sound stops after a minute; screen and LEDs stay
 
 static int finished_index(void) {               // oldest unacknowledged finished timer, or -1
@@ -320,6 +323,7 @@ static void alarms_service(uint64_t now) {
     if (ev == G2_ALARM_RING) ring_begin(now);
     else if (ev == G2_ALARM_MISSED) {
         player_stop();
+        last_input_ms = now;          // an editor open under the alarm gets its full idle time again
         printf("[ALARM] %d not stopped within 5 min: missed\n", g2_alarms_first_missed(&alarms) + 1);
     }
     if (alarms.ringing >= 0 && !player_active()) play_alarm_sound(ring_choice[alarms.ringing]);   // the track ended
@@ -336,7 +340,7 @@ static void alarms_service(uint64_t now) {
             settings_save(&settings);
         }
     }
-    if (birthday_mask && birthday_wait_expired(birthday_since_ms, now)) {
+    if (birthday_mask && now >= birthday_since_ms && birthday_wait_expired(birthday_since_ms, now)) {
         puts("[BIRTHDAY] notice ended after 30 min");
         birthday_mask = 0; birthday_melody_pending = false;
         if (birthday_melody_playing) { player_stop(); birthday_melody_playing = false; }
@@ -529,6 +533,7 @@ static void update_alarm_view(void) {
 }
 
 static void handle_input(const input_event_t *e) {
+    last_input_ms = to_ms_since_boot(get_absolute_time());
     if (e->type == INPUT_TURN) printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
     else if (e->type == INPUT_PRESS) printf("[INPUT] %s pressed\n", inputs_key_name(e->key));
     else printf("[INPUT] %s released after %lu ms%s\n", inputs_key_name(e->key), (unsigned long)e->held_ms,
@@ -618,6 +623,12 @@ static void draw(uint64_t now) {
         unsigned age = b->birth_year && view.local.year > b->birth_year ? view.local.year - b->birth_year : 0;
         ui_birthday(i, b, age, more);
         return;
+    }
+    if ((screen == SCREEN_EDIT || screen == SCREEN_ALARM_EDIT || screen == SCREEN_ALARM_VOLUME) &&
+        now > last_input_ms && now - last_input_ms >= EDITOR_IDLE_MS) {
+        preview_stop();
+        puts("[UI] editor idle for 60 s: cancelled, nothing saved");
+        screen = SCREEN_HOME;
     }
     if (ui_overlay_active(now) || screen == SCREEN_HOME) { ui_clock(&view); return; }
     if (screen == SCREEN_EDIT) { ui_timer_editor(selected, &editor); return; }
@@ -903,6 +914,10 @@ int main(void) {
         poll_serial();
         input_event_t ev;
         while (inputs_poll(&ev)) handle_input(&ev);
+        // Commands and keys stamp their own times (alarm-test, bday-test, snooze); take the loop
+        // time after them so no stamp lies in the future (0.3.0 compared a later stamp with an
+        // earlier `now`: the unsigned difference wrapped and a test alarm was "missed" at once).
+        now = to_ms_since_boot(get_absolute_time());
         player_service();
         alarms_service(now);
         timers_service(now);

@@ -43,6 +43,12 @@ int main(void) {
     t = (ds1302_datetime_t){2026, 12, 5, 0, 7, 0, 0};
     assert(g2_alarms_service(&s, a, &t, 0) == G2_ALARM_NONE);
 
+    // a ring stamped after the caller's `now` (USB test) is not "missed" at once (0.3.0 bug)
+    g2_alarms_init(&s);
+    assert(g2_alarms_ring_now(&s, 0, 7, 0, 5000));
+    assert(g2_alarms_service(&s, a, NULL, 4990) == G2_ALARM_NONE && s.ringing == 0);
+    assert(g2_alarms_service(&s, a, NULL, 5000 + G2_ALARM_RING_MS) == G2_ALARM_MISSED);
+
     // stop, cancel snoozes, forget
     g2_alarms_init(&s);
     assert(g2_alarms_ring_now(&s, 2, 9, 0, 0) && g2_alarms_stop(&s) == 2 && g2_alarms_stop(&s) == -1);

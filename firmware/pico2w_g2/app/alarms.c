@@ -18,7 +18,8 @@ static void start_ring(g2_alarms_t *s, unsigned slot, uint8_t hour, uint8_t minu
 
 g2_alarm_event_t g2_alarms_service(g2_alarms_t *s, const alarm_entry_t alarms[CLOCK_ALARM_COUNT],
                                    const ds1302_datetime_t *local, uint64_t now) {
-    if (s->ringing >= 0 && now - s->ring_started_ms >= G2_ALARM_RING_MS) {
+    // now may be slightly older than a ring started from a command: never a negative age.
+    if (s->ringing >= 0 && now >= s->ring_started_ms && now - s->ring_started_ms >= G2_ALARM_RING_MS) {
         unsigned i = (unsigned)s->ringing;
         s->missed_mask |= (uint8_t)(1u << i);
         s->missed_hour[i] = s->ring_hour; s->missed_minute[i] = s->ring_minute;
