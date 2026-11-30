@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.4.7 (2026-11-30): the colon blinks once per second on every clock layout; the classic layout's time and seconds are centred with equal margins.
 - G2 firmware 0.4.6 (2026-11-30): fix — 0.4.5 read the new clock-face setting from the tail padding of 0.4.2–0.4.4 settings records (0 = classic layout instead of the default); settings schema `G2S3` now stores the real end of the data so appended fields never overlap old padding. The smooth face's colon blinks once per second; the clock block is centred.
 - G2 firmware 0.4.5 (2026-11-30): large clock layout chosen from mock-ups — time 46 px high in seven-segment (DSEG7, OFL), pixel or smooth digits (Roboto, Apache 2.0), right column with date + ISO week "(49)", full weekday, timers, music or seconds; bottom row with status icons, next alarm and indoor climate; separator lines fading to their ends; earlier layout kept (`clockface`); drawn note icon instead of ♪; ISO week host test.
 - G2 firmware 0.4.4 (2026-11-30): 0.4.3 accepted. The clock screen shows a status strip instead of "Wi-Fi  NTP … min ago" (user choice): Wi-Fi icon with 1–3 arcs from the signal strength, blinking while connecting, crossed with "Нет сети" when lost, none when no network is set; crossed speaker while muted; "Время не сверено" after a day without a time check.

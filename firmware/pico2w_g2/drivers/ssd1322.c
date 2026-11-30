@@ -213,7 +213,7 @@ int fb_big_bottom(void) { return pixel_font ? 26 : 31; }      // lowest row of t
 
 int fb_text_width_big(const char *text) {
     int w = 0;
-    for (; *text; ++text) w += *text == ':' ? fb_big_colon_w() : fb_big_digit_w();
+    for (; *text; ++text) w += *text == ':' || *text == ';' ? fb_big_colon_w() : fb_big_digit_w();
     return w;
 }
 
@@ -221,7 +221,7 @@ int fb_text_big(int x, int y, const char *text) {
     const char *chars = pixel_font ? font_big_pix_chars : font_big_chars;
     for (; *text; ++text) {
         const char *hit = strchr(chars, *text);
-        bool colon = *text == ':';
+        bool colon = *text == ':' || *text == ';';     // ';' = colon switched off (blinking)
         if (hit && *text) {
             int shift = colon ? (pixel_font ? -4 : -5) : 0;
             if (pixel_font) draw_glyph(x + shift, y, font_big_pix_px[hit - chars], FONT_BIG_PIX_W, FONT_BIG_PIX_H, 15);

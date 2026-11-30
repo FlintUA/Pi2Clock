@@ -86,8 +86,8 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now);
 static void clock_large(const ui_clock_t *v, uint64_t now) {
     char line[64], t[8];
     int face = v->clock_face;
-    // smooth face: the colon blinks once per second (user request 2026-11-30)
-    bool colon = face != 3 || now % 1000u < 500u;
+    // the colon blinks once per second on every layout (user request 2026-11-30)
+    bool colon = now % 1000u < 500u;
     if (v->rtc_ok) snprintf(t, sizeof t, colon ? "%02u:%02u" : "%02u;%02u", v->local.hour, v->local.minute);
     else snprintf(t, sizeof t, "--:--");
     // the block (time, gap, a column of 15 characters) is centred: equal margins left and right
@@ -165,8 +165,9 @@ void ui_clock(const ui_clock_t *v) {
     }
     if (v->clock_face) { clock_large(v, now); return; }
     if (v->rtc_ok) {
-        snprintf(line, sizeof line, "%02u:%02u", v->local.hour, v->local.minute);
-        int x = (OLED_W - text_width_big(line)) / 2 - 12;
+        snprintf(line, sizeof line, now % 1000u < 500u ? "%02u:%02u" : "%02u;%02u", v->local.hour, v->local.minute);
+        // time and seconds centred together (equal margins, user request 2026-11-30)
+        int x = (OLED_W - (text_width_big("00:00") + 5 + 2 * fb_mid_w())) / 2;
         fb_text_big(x, 0, line);
         snprintf(line, sizeof line, "%02u", v->local.second);
         // seconds in medium digits, bottom-aligned with the big time (larger since 0.4.3, user request)
