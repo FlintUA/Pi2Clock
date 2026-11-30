@@ -129,11 +129,11 @@ Example template `timer.finished` (RU): `timer_first + timer_on + number_14 + mi
 
 ## 7. Audio formats and resources
 
-- Short speech tokens: preferably PCM WAV mono 16-bit at 16 or 24 kHz (no MP3 encoder delay, no audible joins). Long messages and music may be MP3. Confirm the conversion to the I2S and Bluetooth rate and the RAM needed.
+- Speech (decision 2026-11-30): PCM WAV mono 16-bit at **44.1 kHz** for phrases and tokens (no MP3 encoder delay, no audible joins, no resampling). Music stays MP3.
 - OLED 256×64 at 4 bits per pixel = 8,192 bytes of frame buffer. Never hold a whole MP3 in RAM; read in chunks. Serialise the shared SPI1 between SD and OLED (separate CS).
 - An early build may use 8.3 names, but that is not the requested folder hierarchy; the real plan needs VFAT long names and recursive traversal. A `manifest.json` validator is required for a G2 release.
 
-**Review:** the G1 pipeline converts everything to 44.1 kHz (Bluetooth requires it; the I2S clock can stay at 44.1 kHz too). Speech recorded at 22.05 kHz converts by an exact factor of two; 16 or 24 kHz needs fractional resampling, which G1 already has (linear interpolation for 32 and 48 kHz). Either works; 22.05 kHz is the simplest and about the same card space as 24 kHz.
+**Review:** the G1 pipeline converts everything to 44.1 kHz (Bluetooth requires it; the I2S clock can stay at 44.1 kHz too). Speech recorded at 22.05 kHz converts by an exact factor of two; 16 or 24 kHz needs fractional resampling, which G1 already has (linear interpolation for 32 and 48 kHz). Either works; 22.05 kHz is the simplest and about the same card space as 24 kHz. **Decided 2026-11-30: 44.1 kHz** (the user prefers a clear, bright voice; card space is no concern: about 40 MB per voice).
 
 ## 8. Open questions
 
