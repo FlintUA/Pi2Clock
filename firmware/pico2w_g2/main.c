@@ -442,6 +442,8 @@ static bool alarm_screen_input(const input_event_t *e) {
                 preview_start(NULL);
             }
         } else if (e->key == KEY_SETTINGS) {
+            // long press only (0.4.3): short touches switched alarms on by accident during the tests
+            if (e->held_ms < INPUT_LONG_PRESS_MS) { alarm_hint = T(T_HINT_ONOFF); feedback(false); return true; }
             if (alarm_selected < CLOCK_ALARM_COUNT) {
                 alarm_entry_t a = settings.alarms[alarm_selected];
                 a.enabled = !a.enabled;

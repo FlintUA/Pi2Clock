@@ -67,7 +67,8 @@ void ui_clock(const ui_clock_t *v) {
         int x = (OLED_W - text_width_big(line)) / 2 - 12;
         fb_text_big(x, 0, line);
         snprintf(line, sizeof line, "%02u", v->local.second);
-        fb_text_small(x + text_width_big("00:00") + 6, fb_big_bottom() - 10, line, 8);   // seconds on the digit baseline
+        // seconds in medium digits, bottom-aligned with the big time (larger since 0.4.3, user request)
+        fb_text_mid(x + text_width_big("00:00") + 5, fb_big_bottom() - fb_mid_bottom(), line, 9);
         snprintf(line, sizeof line, "%s %02u.%02u.%04u", i18n_weekday(v->local.weekday), v->local.day, v->local.month, v->local.year);
     } else snprintf(line, sizeof line, "%s", T(T_RTC_FAIL));
     fb_text_small(0, 37, line, v->rtc_osf ? 6 : 15);

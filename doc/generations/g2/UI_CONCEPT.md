@@ -87,7 +87,7 @@ T1
 | Clock | ALARM long | Music (placeholder until the player screen exists) |
 | Clock | MINUS long | Show the next alarm or snooze |
 | List | TIMER encoder rotate / press | Choose a row / open the editor (on the volume row: the volume screen) |
-| List | SETTINGS | Switch the selected alarm on/off (on the volume row: fade-in on/off) |
+| List | SETTINGS **long** | Switch the selected alarm on/off (on the volume row: fade-in on/off). Long press only since G2 0.4.3: short touches switched alarms on by accident during the tests; a short touch shows the hint |
 | List | MINUS, ALARM, 10 s without input | Back to the clock |
 | Editor | TIMER encoder rotate / press | Change the field / next field; the last field saves |
 | Editor | MINUS / TIMER_MODE | Previous field (cancel from the first) / cancel without saving |
@@ -127,7 +127,7 @@ The screen shows the mode, ▶ or ‖ with the track number, its place in the li
 
 **Decision 2026-11-30:** the OLED texts are Russian and German (English stays for development and kits); `lang ru|de|en` over USB until the SETTINGS menu, saved. The OLED font covers ASCII, German umlauts and ß, Russian and Ukrainian Cyrillic, ° and a few symbols, plus two drawn icons: a bell for the next alarm and "zz" for a snoozed one. All texts live in one table (`firmware/pico2w_g2/app/i18n.h`); a host test checks that every text exists in every language, fits one line, can be drawn and starts with a capital letter where it stands alone.
 
-**Font style (decision 2026-11-30, G2 0.4.2):** the SSD1322 draws every pixel exactly; the soft look of 0.4.0/0.4.1 came from the anti-aliased font (grey pixels at the letter edges). The default is now a **crisp pixel font** without anti-aliasing (Terminus Font bold, SIL OFL 1.1: 6×13 text, 16×32 digits), as on a monochrome OLED; the anti-aliased DejaVu font stays selectable (`font pixel|smooth`, saved). Grey levels are still used for whole dimmed lines.
+**Font style (decision 2026-11-30, G2 0.4.2):** the SSD1322 draws every pixel exactly; the soft look of 0.4.0/0.4.1 came from the anti-aliased font (grey pixels at the letter edges). The default is now a **crisp pixel font** without anti-aliasing (Terminus Font bold, SIL OFL 1.1: 6×13 text, 16×32 digits), as on a monochrome OLED; the anti-aliased DejaVu font stays selectable (`font pixel|smooth`, saved). Grey levels are still used for whole dimmed lines. The user likes both styles; the choice goes into the SETTINGS menu (0.5). The seconds beside the big time use medium digits (12×24 pixel, 15×24 smooth) since 0.4.3 (user request).
 
 ## Touch keys
 

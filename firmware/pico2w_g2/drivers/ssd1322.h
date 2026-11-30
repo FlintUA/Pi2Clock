@@ -34,5 +34,8 @@ int fb_big_digit_w(void);
 int fb_big_colon_w(void);
 int fb_big_bottom(void);                                                // lowest digit row in the big cell
 int fb_text_width_big(const char *text);
+int fb_text_mid(int x, int y, const char *text, uint8_t max_grey);    // digits only, 12x24 / 15x24
+int fb_mid_w(void);
+int fb_mid_bottom(void);
 uint32_t utf8_next(const char **text);                                  // next code point, advances
 int fb_text_big(int x, int y, const char *text);

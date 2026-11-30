@@ -170,6 +170,22 @@ int fb_text_width_small(const char *text) {
     return n * fb_small_w();
 }
 
+// Medium digits (seconds beside the big time).
+int fb_mid_w(void) { return pixel_font ? FONT_MID_PIX_W : FONT_MID_W; }
+int fb_mid_bottom(void) { return pixel_font ? 18 : 20; }       // lowest row of the digits in the cell
+int fb_text_mid(int x, int y, const char *text, uint8_t max_grey) {
+    const char *chars = pixel_font ? font_mid_pix_chars : font_mid_chars;
+    for (; *text; ++text) {
+        const char *hit = strchr(chars, *text);
+        if (hit && *text) {
+            if (pixel_font) draw_glyph(x, y, font_mid_pix_px[hit - chars], FONT_MID_PIX_W, FONT_MID_PIX_H, max_grey);
+            else draw_glyph(x, y, font_mid_px[hit - chars], FONT_MID_W, FONT_MID_H, max_grey);
+        }
+        x += fb_mid_w();
+    }
+    return x;
+}
+
 // Big digits: a narrower advance for ':' keeps HH:MM:SS within 256 pixels.
 int fb_big_digit_w(void) { return pixel_font ? FONT_BIG_PIX_W : FONT_BIG_W; }
 int fb_big_colon_w(void) { return pixel_font ? 8 : 15; }
