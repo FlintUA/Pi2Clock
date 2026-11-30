@@ -148,7 +148,12 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_I_TRACKS,         "Music tracks",                "Музыкальных треков",            "Musiktitel") \
     X(T_I_SENSOR,         "Climate sensor",              "Датчик климата",                "Klimasensor") \
     X(T_I_YES,            "Yes",                         "Есть",                          "Ja") \
-    X(T_I_NO,             "No",                          "Нет",                           "Nein")
+    X(T_I_NO,             "No",                          "Нет",                           "Nein") \
+    X(T_M_LEDS,           "LEDs",                        "Светодиоды",                    "LEDs") \
+    X(T_M_LED_BRIGHTNESS, "LED brightness",              "Яркость светодиодов",           "LED-Helligkeit") \
+    X(T_HINT_SYNCING,     "Checking...",                 "Сверка...",                     "Abgleich...") \
+    X(T_HINT_SYNC_OK,     "Time checked",                "Время сверено",                 "Zeit abgeglichen") \
+    X(T_HINT_SYNC_FAIL,   "Check failed",                "Сверить не удалось",            "Fehlgeschlagen")
 
 typedef enum {
 #define UI_TEXT_ID(id, en, ru, de) id,

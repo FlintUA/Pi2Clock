@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.5.1 (2026-11-30): 0.5.0 accepted on the prototype. "Сверить по сети" now reports the result ("Сверка...", then "Время сверено" with a green flash or "Сверить не удалось" with a red one; user request). New menu item LEDs → brightness 10–100 %, shown live on all four LEDs.
 - G2 firmware 0.5.0 (2026-11-30): SETTINGS menu, first part (structure approved by the user): opened by a long 5-SETTINGS press; Display (clock face with live full-screen preview, text font, brightness, flip), Language, Time and date (check with the Internet now, set manually), Network and About information pages. Values apply live and are saved on confirmation; MINUS, leaving or 60 s idle restore them. Navigation in `app/menu.c` with host test `g2_menu`; USB command `menu`. 0.4.9 accepted (0.5 Hz confirmed); the colon no longer fades but blinks hard at that rate, one second on, one off, following the RTC seconds (user decision).
 - G2 firmware 0.4.9 (2026-11-30): 0.4.8 accepted on the prototype (smooth fade and centring on all four layouts). The colon fade is slowed to one cycle every two seconds (0.5 Hz) at the user's request.
 - G2 firmware 0.4.8 (2026-11-30): 0.4.6/0.4.7 accepted. The clock colon fades smoothly (cosine, one cycle per second) instead of switching; only the colon's box is sent to the OLED between full frames. The colon is centred between the ink of its neighbouring digits on every layout (a narrow "1" pushed it off centre).

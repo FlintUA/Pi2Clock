@@ -228,6 +228,7 @@ static void update_status_view(uint64_t now) {
 // LEDs: the state for the signal dictionary (app/signals.c, host-tested).
 static sig_flash_t flash_kind;
 static uint64_t flash_ms, volume_led_until_ms, wifi_watch_until_ms;
+static bool led_preview;                         // SETTINGS → LEDs → brightness is being changed
 static void feedback(bool ok) { flash_kind = ok ? SIG_FLASH_OK : SIG_FLASH_ERROR; flash_ms = to_ms_since_boot(get_absolute_time()); }
 
 static void leds_update(uint64_t now, int f) {
@@ -255,6 +256,7 @@ static void leds_update(uint64_t now, int f) {
     }
     sig_rgb_t rgb[4];
     signals_compute(&st, rgb);
+    if (led_preview) for (unsigned i = 0; i < 4; ++i) rgb[i] = (sig_rgb_t){255, 255, 255};   // menu: LED brightness
     for (unsigned i = 0; i < 4; ++i) leds_set(i, rgb[i].r, rgb[i].g, rgb[i].b);
     leds_show();
 }
@@ -683,13 +685,15 @@ static void player_input(const input_event_t *e, bool hold) {
 // ---- SETTINGS menu (0.5.0, structure approved 2026-11-30) --------------------------------------
 // Navigation is app/menu.c (host-tested); here the values are applied and the screens filled.
 static menu_t menu;
+static uint64_t sync_watch_until_ms;           // "Сверить по сети": waiting for the result (0.5.1)
 static const char *menu_hint;
 static bool menu_hint_strong;
 static uint64_t menu_hint_until_ms;
 static const ui_text_t menu_label[MI_COUNT] = {
     [MI_DISPLAY] = T_M_DISPLAY, [MI_LANGUAGE] = T_M_LANGUAGE, [MI_TIME] = T_M_TIME, [MI_NETWORK] = T_M_NETWORK,
     [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
-    [MI_FLIP] = T_M_FLIP, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME};
+    [MI_FLIP] = T_M_FLIP, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
+    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS};
 static const ui_text_t face_names[4] = {T_FACE_CLASSIC, T_FACE_SEG, T_FACE_PIXEL, T_FACE_SMOOTH};
 
 static int brightness_level(void) { int l = ((int)settings.oled_contrast + 1) / 16; return l < 1 ? 1 : l > 16 ? 16 : l; }
@@ -701,6 +705,7 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_FONT] = settings.font_smooth ? 1 : 0;
     c->value[MI_BRIGHTNESS] = brightness_level();
     c->value[MI_FLIP] = settings.oled_flip ? 1 : 0;
+    c->value[MI_LED_BRIGHTNESS] = (settings.led_brightness + 5) / 10;
     if (view.rtc_ok && !view.rtc_osf) {
         c->year = view.local.year; c->month = view.local.month; c->day = view.local.day;
         c->hour = view.local.hour; c->minute = view.local.minute;
@@ -714,6 +719,7 @@ static void menu_apply(menu_item_t it, int v) {
     case MI_FONT: fb_font_pixel(v == 0); break;
     case MI_BRIGHTNESS: ssd1322_contrast((uint8_t)(v * 16 - 1)); break;
     case MI_FLIP: ssd1322_flip(v != 0); break;
+    case MI_LED_BRIGHTNESS: leds_brightness((unsigned)v * 10u); break;   // leds_update() lights them while editing
     default: break;
     }
 }
@@ -721,6 +727,20 @@ static void menu_apply(menu_item_t it, int v) {
 static void menu_say(ui_text_t id, bool strong) {
     menu_hint = T(id); menu_hint_strong = strong;
     menu_hint_until_ms = to_ms_since_boot(get_absolute_time()) + 3000u;
+}
+
+// Result of "Сверить по сети" (0.5.1, user request: show the success, not only "request sent").
+static void sync_result(bool ok) {
+    sync_watch_until_ms = 0;
+    feedback(ok);
+    printf("[MENU] NTP check %s\n", ok ? "succeeded" : "failed");
+    if (screen == SCREEN_MENU) menu_say(ok ? T_HINT_SYNC_OK : T_HINT_SYNC_FAIL, true);
+    else ui_overlay(T(ok ? T_HINT_SYNC_OK : T_HINT_SYNC_FAIL), "", 2000);
+}
+static void sync_watch(uint64_t now) {
+    if (!sync_watch_until_ms) return;
+    network_reference_status_t ref = network_time_reference_status(now);
+    if (now >= sync_watch_until_ms || (ref.failed && !ref.requesting)) sync_result(false);
 }
 
 static void menu_exit(void) { screen = SCREEN_HOME; menu_hint = NULL; puts("[MENU] closed"); }
@@ -737,6 +757,7 @@ static void menu_handle(menu_result_t r) {
         case MI_FONT: settings.font_smooth = (uint8_t)r.value; break;
         case MI_BRIGHTNESS: settings.oled_contrast = (uint8_t)(r.value * 16 - 1); break;
         case MI_FLIP: settings.oled_flip = (uint8_t)r.value; break;
+        case MI_LED_BRIGHTNESS: settings.led_brightness = (uint8_t)(r.value * 10); break;
         default: break;
         }
         settings_save(&settings);
@@ -746,7 +767,13 @@ static void menu_handle(menu_result_t r) {
         break;
     case MENU_R_ACTION: {                      // MI_SYNC: compare the clock with the Internet now
         bool ready = radio_ok && network_time_home_status(to_ms_since_boot(get_absolute_time())).state == NETWORK_HOME_READY;
-        if (ready) { network_time_request(); menu_say(T_HINT_SYNC_SENT, true); feedback(true); puts("[MENU] NTP requested"); }
+        if (ready) {
+            network_time_request();
+            sync_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 20000u;
+            menu_say(T_HINT_SYNCING, false);
+            menu_hint_until_ms = sync_watch_until_ms;          // until the result arrives
+            puts("[MENU] NTP requested");
+        }
         else { menu_say(T_NO_NETWORK, true); feedback(false); puts("[MENU] NTP refused: no network"); }
         break;
     }
@@ -823,6 +850,7 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_FONT: return T(v ? T_FACE_SMOOTH : T_FACE_PIXEL);
     case MI_BRIGHTNESS: snprintf(buf, size, "%d / 16", v); return buf;
     case MI_FLIP: return T(v ? T_ON : T_OFF);
+    case MI_LED_BRIGHTNESS: snprintf(buf, size, "%d %%", v * 10); return buf;
     default: return "";
     }
 }
@@ -961,6 +989,7 @@ static void handle_input(const input_event_t *e) {
 
 static void draw(uint64_t now) {
     fb_time_forget();               // only ui_clock() leaves a colon for ui_clock_colon_tick()
+    led_preview = screen == SCREEN_MENU && menu.mode == MENU_VALUE && menu.open == MI_LED_BRIGHTNESS;
     if (alarms.ringing >= 0) {
         ui_alarm_ringing((unsigned)alarms.ringing, alarms.ring_hour, alarms.ring_minute, audio_out_get_volume(),
                          (now - alarms.ring_started_ms) % 1000u < 300u);
@@ -1326,7 +1355,12 @@ int main(void) {
         apply_volume(now);
         if (radio_ok) {
             ds1302_datetime_t local;
-            if (network_time_service(now, true, true, &local)) network_time_applied(apply_network_time(&local));
+            if (network_time_service(now, true, true, &local)) {
+                bool ok = apply_network_time(&local);
+                network_time_applied(ok);
+                if (sync_watch_until_ms) sync_result(ok);
+            }
+            sync_watch(now);
         }
         static uint64_t next_colon;
         if (now >= next_colon && now < next_frame) { next_colon = now + 40u; ui_clock_colon_tick(now); }

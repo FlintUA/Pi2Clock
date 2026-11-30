@@ -5,6 +5,7 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_DISPLAY]    = {MK_SUB, 0, 0},
     [MI_LANGUAGE]   = {MK_CHOICE, 0, 2},     // ui_lang_t
     [MI_TIME]       = {MK_SUB, 0, 0},
+    [MI_LEDS]       = {MK_SUB, 0, 0},
     [MI_NETWORK]    = {MK_INFO, 0, 0},
     [MI_ABOUT]      = {MK_INFO, 0, 0},
     [MI_FACE]       = {MK_CHOICE, 0, 3},     // 0 classic, 1 seven-segment, 2 pixel, 3 smooth
@@ -13,9 +14,11 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_FLIP]       = {MK_CHOICE, 0, 1},
     [MI_SYNC]       = {MK_ACTION, 0, 0},
     [MI_SET_TIME]   = {MK_DATETIME, 0, 0},
+    [MI_LED_BRIGHTNESS] = {MK_RANGE, 1, 10},   // 10..100 %
 };
 
-static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_NETWORK, MI_ABOUT};
+static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_LEDS, MI_NETWORK, MI_ABOUT};
+static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS};
 static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_FLIP};
 static const menu_item_t time_rows[] = {MI_SYNC, MI_SET_TIME};
 
@@ -26,6 +29,7 @@ unsigned menu_children(menu_item_t parent, menu_item_t out[], unsigned max) {
     unsigned n = sizeof root_rows / sizeof root_rows[0];
     if (parent == MI_DISPLAY) { rows = display_rows; n = sizeof display_rows / sizeof display_rows[0]; }
     else if (parent == MI_TIME) { rows = time_rows; n = sizeof time_rows / sizeof time_rows[0]; }
+    else if (parent == MI_LEDS) { rows = led_rows; n = sizeof led_rows / sizeof led_rows[0]; }
     else if (parent != MI_ROOT) n = 0;
     for (unsigned i = 0; i < n && i < max; ++i) out[i] = rows[i];
     return n;

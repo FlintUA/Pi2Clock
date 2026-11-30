@@ -77,8 +77,21 @@ int main(void) {
     assert(r.kind == MENU_R_SET_TIME && m.mode == MENU_LIST);
     assert(menu_days_in_month(2100, 2) == 28 && menu_days_in_month(2000, 2) == 29);
 
-    // information page scrolls within its lines
+    // LEDs > brightness 1..10
     menu_back(&m);
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_LEDS);
+    menu_press(&m, &ctx);
+    assert(menu_selected(&m) == MI_LED_BRIGHTNESS);
+    ctx.value[MI_LED_BRIGHTNESS] = 4;
+    r = menu_press(&m, &ctx);
+    assert(r.kind == MENU_R_PREVIEW && r.value == 4);
+    r = menu_rotate(&m, 9, &ctx);
+    assert(r.value == 10);
+    assert(menu_press(&m, &ctx).kind == MENU_R_COMMIT);
+    menu_back(&m);
+
+    // information page scrolls within its lines
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_NETWORK);
     menu_press(&m, &ctx);

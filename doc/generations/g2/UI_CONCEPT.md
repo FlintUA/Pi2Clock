@@ -146,7 +146,7 @@ The screen shows the mode, ▶ or ‖ with the track number, its place in the li
 
 ## SETTINGS menu
 
-**Structure approved 2026-11-30; G2 0.5.0 has the menu itself and the first five items, 0.5.1 adds the rest.** Navigation logic: `firmware/pico2w_g2/app/menu.c` (host test `g2_menu`).
+**Structure approved 2026-11-30; G2 0.5.0 has the menu itself and the first five items (accepted on the prototype 2026-11-30), 0.5.1 adds LED brightness and the result of the time check; the other items follow with their functions.** Navigation logic: `firmware/pico2w_g2/app/menu.c` (host test `g2_menu`).
 
 | Control | Action |
 | --- | --- |
@@ -163,8 +163,9 @@ Values are applied **live** while they are changed — the clock face is shown f
 | --- | --- | --- |
 | Экран / Anzeige | yes | Clock face (classic, seven-segment, pixel, smooth) with live preview; text font (pixel / smooth); brightness 1–16; flip display. Day/night/auto brightness follows with quiet hours (0.5.1). |
 | Язык / Sprache | yes | Русский, Deutsch, English, each in its own name |
-| Время и дата | yes | Check with the Internet now; set manually (day, month, year, hour, minute; seconds start at 0; the hour skipped when the clocks go forward is refused) |
-| Тихие часы, сигналы, таймеры, дни рождения, светодиоды, кнопки | 0.5.1 | As approved: quiet hours; hourly strike or beep and half-hour beep; timer warning and end sound; birthday editor; LED brightness, night dimming, hourly wave, visual alerts mode; touch polarity |
+| Время и дата | yes | Check with the Internet now ("Сверка...", then "Время сверено" with a green flash or "Сверить не удалось" with a red one, at most 20 s; 0.5.1, user request); set manually (day, month, year, hour, minute; seconds start at 0; the hour skipped when the clocks go forward is refused) |
+| Светодиоды / LEDs | 0.5.1 | Brightness 10–100 % (all four LEDs light white while it is changed). Night dimming, hourly wave and visual alerts mode follow with those functions. |
+| Тихие часы, сигналы, таймеры, дни рождения, кнопки | later | As approved: quiet hours; hourly strike or beep and half-hour beep; timer warning and end sound; birthday editor; touch polarity (needs a safe way back if a wrong polarity makes the keys unusable) |
 | Сеть / Netzwerk | yes | Information: state, network name, IP address, signal in dBm, when the time was last checked. The network name is shown on the OLED only, never in the USB log. |
 | О часах / Über die Uhr | yes | Model, version, build date, SD card, number of music tracks, climate sensor. (Free space on the card needs a scan of the FAT and is left out.) |
 
