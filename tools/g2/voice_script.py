@@ -155,7 +155,7 @@ def ru_sections():
             ["в понедельник в", "во вторник в", "в среду в", "в четверг в", "в пятницу в", "в субботу в",
              "в воскресенье в"], 1)] +
         [("phrases/alarm.none.wav", "Все будильники выключены.", ""),
-         ("phrases/alarm.snoozed.wav", "Отложено на три минуты.", ""),
+         ("phrases/alarm.snoozed.wav", "Будильник отложен на три минуты.", ""),
          ("phrases/alarm.missed.wav", "Пропущенный будильник.", "")])
 
     # 5. Birthdays
@@ -174,60 +174,60 @@ def ru_sections():
             ("sound.enabled", "Звук включён.", ""), ("sound.disabled", "Звук выключен.", ""),
             ("sound.night_mode_on", "Ночной режим включён.", ""), ("sound.night_mode_off", "Ночной режим выключен.", ""),
             ("sound.silent_mode_on", "Тихий режим включён.", ""), ("sound.silent_mode_off", "Тихий режим выключен.", ""),
-            ("system.ready", "Часы готовы.", ""), ("system.first_setup", "Первоначальная настройка.", ""),
-            ("system.language_selected", "Русский язык.", ""), ("system.settings_saved", "Сохранено.", ""),
+            ("system.ready", "Часы готовы к работе.", ""), ("system.first_setup", "Первоначальная настройка часов.", ""),
+            ("system.language_selected", "Выбран русский язык.", ""), ("system.settings_saved", "Настройки сохранены.", ""),
             ("system.cancelled", "Отменено.", ""), ("system.error", "Ошибка.", ""),
             ("system.reset_confirm", "Подтвердите сброс настроек.", ""),
             ("system.audio_unavailable", "Голосовые сообщения недоступны.", ""),
             ("system.storage_full", "Карта памяти заполнена.", ""),
-            ("system.battery_low", "Низкий заряд.", ""),
+            ("system.battery_low", "Низкий заряд аккумулятора.", ""),
             ("system.battery_critical", "Аккумулятор почти разряжен.", ""),
             ("system.battery_power", "Работа от аккумулятора.", ""),
-            ("system.external_power", "Питание от сети.", ""),
+            ("system.external_power", "Внешнее питание подключено.", ""),
             ("voice.selected", "Голос выбран.", ""),
             ("voice.preview", "Здравствуйте. Это образец моего голоса.", "приветливо")]])
 
     # 7. Music
-    sec("МУЗЫКА", "«Музыка выключится через | тридцать | минут».",
-        [("tokens/words/music_stop_in.wav", "Музыка выключится через", "")] +
+    sec("МУЗЫКА", "«Музыка будет остановлена через | тридцать | минут».",
+        [("tokens/words/music_stop_in.wav", "Музыка будет остановлена через", "")] +
         [("phrases/%s.wav" % e, t, "") for e, t in [
-            ("music.started", "Музыка."), ("music.stopped", "Музыка остановлена."),
-            ("music.paused", "Пауза."), ("music.next", "Следующая."),
-            ("music.previous", "Предыдущая."), ("music.shuffle_on", "Случайный порядок."),
-            ("music.repeat_one", "Повтор трека."), ("music.normal_order", "По порядку."),
-            ("music.empty", "Нет музыки."), ("music.collection_empty", "Коллекция пуста."),
-            ("music.track_missing", "Мелодия не найдена.")]])
+            ("music.started", "Воспроизведение музыки."), ("music.stopped", "Воспроизведение остановлено."),
+            ("music.paused", "Пауза."), ("music.next", "Следующая композиция."),
+            ("music.previous", "Предыдущая композиция."), ("music.shuffle_on", "Случайный порядок."),
+            ("music.repeat_one", "Повтор одной композиции."), ("music.normal_order", "Обычный порядок."),
+            ("music.empty", "Музыкальные файлы не найдены."), ("music.collection_empty", "Выбранная коллекция пуста."),
+            ("music.track_missing", "Выбранная мелодия недоступна.")]])
 
     # 8. Bluetooth, Wi-Fi, network, updates
     sec("BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ",
         "Bluetooth читать «блютус», Wi-Fi — «вай-фай». «Найдено устройств: | три».",
         [("tokens/words/devices_found.wav", "Найдено устройств:", "")] +
         [("phrases/%s.wav" % e, t, "") for e, t in [
-            ("bt.connected", "Колонка подключена."), ("bt.disconnected", "Колонка отключена."),
-            ("bt.connecting", "Подключение к колонке."), ("bt.reconnecting", "Повторное подключение."),
-            ("bt.connection_failed", "Не удалось подключиться."),
-            ("bt.searching", "Поиск устройств."), ("bt.no_devices", "Устройства не найдены."),
-            ("bt.preferred_saved", "Колонка сохранена."),
-            ("bt.output_local", "Встроенный динамик."), ("bt.output_remote", "Bluetooth-колонка."),
+            ("bt.connected", "Bluetooth-колонка подключена."), ("bt.disconnected", "Bluetooth-колонка отключена."),
+            ("bt.connecting", "Подключение к Bluetooth-колонке."), ("bt.reconnecting", "Повторное подключение к Bluetooth-колонке."),
+            ("bt.connection_failed", "Не удалось подключиться к Bluetooth-колонке."),
+            ("bt.searching", "Поиск Bluetooth-устройств."), ("bt.no_devices", "Bluetooth-устройства не найдены."),
+            ("bt.preferred_saved", "Bluetooth-колонка сохранена."),
+            ("bt.output_local", "Звук через встроенный динамик."), ("bt.output_remote", "Звук через Bluetooth-колонку."),
             ("wifi.connected", "Wi-Fi подключён."), ("wifi.connecting", "Подключение к Wi-Fi."),
-            ("wifi.disconnected", "Нет Wi-Fi."),
-            ("wifi.ap_enabled", "Точка доступа включена."), ("wifi.ntp_pending", "Синхронизация времени."),
-            ("network.no_internet", "Нет интернета."),
+            ("wifi.disconnected", "Wi-Fi недоступен. Часы работают автономно."),
+            ("wifi.ap_enabled", "Точка доступа включена."), ("wifi.ntp_pending", "Ожидание синхронизации времени."),
+            ("network.no_internet", "Нет подключения к интернету."),
             ("network.web_started", "Веб-интерфейс доступен."), ("network.web_closed", "Веб-интерфейс отключён."),
             ("ota.checking", "Проверка обновлений."), ("ota.available", "Доступно обновление."),
             ("ota.downloading", "Загрузка обновления."), ("ota.installing", "Установка обновления."),
-            ("ota.success", "Обновление установлено."), ("ota.failed", "Ошибка обновления."),
+            ("ota.success", "Обновление установлено."), ("ota.failed", "Не удалось установить обновление."),
             ("ota.rollback", "Возврат к предыдущей версии.")]])
 
     # 9. Weather and climate (Full option)
     sec("ПОГОДА И КЛИМАТ (вариант Full)",
         "«На улице | минус | пять | градусов»; «В помещении | двадцать два | градуса | влажность | сорок | "
-        "процентов»; «Давление | тысяча | двенадцать | гектопаскалей»; «Максимум | пять | градусов».",
+        "процентов»; «Атмосферное давление | тысяча | двенадцать | гектопаскалей»; «Максимальная температура | пять | градусов».",
         [("tokens/words/%s.wav" % f, t, "") for f, t in [
             ("minus", "минус"), ("outside", "На улице"), ("feels_like", "Ощущается как"),
-            ("indoor", "В помещении"), ("humidity", "влажность"), ("pressure", "Давление"),
-            ("rain_probability", "Вероятность осадков"), ("temp_max", "Максимум"),
-            ("temp_min", "Минимум"), ("updated_at", "Обновлено в")]] +
+            ("indoor", "В помещении"), ("humidity", "влажность"), ("pressure", "Атмосферное давление"),
+            ("rain_probability", "Вероятность осадков"), ("temp_max", "Максимальная температура"),
+            ("temp_min", "Минимальная температура"), ("updated_at", "Последнее обновление в")]] +
         [("phrases/weather.%s.wav" % e, t, "") for e, t in [
             ("clear", "Ясно."), ("cloudy", "Облачно."), ("part_cloudy", "Переменная облачность."),
             ("rain", "Дождь."), ("snow", "Снег."), ("thunderstorm", "Гроза."), ("fog", "Туман."),
@@ -238,14 +238,14 @@ def ru_sections():
             ("tomorrow_part_cloudy", "Завтра переменная облачность."), ("tomorrow_rain", "Завтра дождь."),
             ("tomorrow_snow", "Завтра снег."), ("tomorrow_thunderstorm", "Завтра гроза."),
             ("tomorrow_fog", "Завтра туман."),
-            ("not_installed", "Нет датчика температуры."),
-            ("stale", "Данные о погоде устарели."), ("unavailable", "Нет данных о погоде.")]])
+            ("not_installed", "Датчик температуры не установлен."),
+            ("stale", "Данные о погоде устарели."), ("unavailable", "Нет актуальных данных о погоде.")]])
 
     # 10. Microphone
     sec("МИКРОФОН (позже)", "",
         [("phrases/%s.wav" % e, t, "") for e, t in [
-            ("recording.start", "Запись."), ("recording.stopped", "Запись сохранена."),
-            ("recording.failed", "Ошибка записи.")]])
+            ("recording.start", "Начинается запись."), ("recording.stopped", "Запись сохранена."),
+            ("recording.failed", "Не удалось сохранить запись.")]])
     return S
 
 

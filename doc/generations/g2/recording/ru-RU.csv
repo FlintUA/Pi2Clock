@@ -235,7 +235,7 @@ no,path,text,note,section
 234,tokens/words/on_weekday_6.wav,в субботу в,,БУДИЛЬНИКИ
 235,tokens/words/on_weekday_7.wav,в воскресенье в,,БУДИЛЬНИКИ
 236,phrases/alarm.none.wav,Все будильники выключены.,,БУДИЛЬНИКИ
-237,phrases/alarm.snoozed.wav,Отложено на три минуты.,,БУДИЛЬНИКИ
+237,phrases/alarm.snoozed.wav,Будильник отложен на три минуты.,,БУДИЛЬНИКИ
 238,phrases/alarm.missed.wav,Пропущенный будильник.,,БУДИЛЬНИКИ
 239,phrases/birthday.today.wav,С днём рождения!,радостно,ДНИ РОЖДЕНИЯ
 240,phrases/birthday.tomorrow.wav,Завтра день рождения.,,ДНИ РОЖДЕНИЯ
@@ -248,50 +248,50 @@ no,path,text,note,section
 247,phrases/sound.night_mode_off.wav,Ночной режим выключен.,,ЗВУК И СИСТЕМА
 248,phrases/sound.silent_mode_on.wav,Тихий режим включён.,,ЗВУК И СИСТЕМА
 249,phrases/sound.silent_mode_off.wav,Тихий режим выключен.,,ЗВУК И СИСТЕМА
-250,phrases/system.ready.wav,Часы готовы.,,ЗВУК И СИСТЕМА
-251,phrases/system.first_setup.wav,Первоначальная настройка.,,ЗВУК И СИСТЕМА
-252,phrases/system.language_selected.wav,Русский язык.,,ЗВУК И СИСТЕМА
-253,phrases/system.settings_saved.wav,Сохранено.,,ЗВУК И СИСТЕМА
+250,phrases/system.ready.wav,Часы готовы к работе.,,ЗВУК И СИСТЕМА
+251,phrases/system.first_setup.wav,Первоначальная настройка часов.,,ЗВУК И СИСТЕМА
+252,phrases/system.language_selected.wav,Выбран русский язык.,,ЗВУК И СИСТЕМА
+253,phrases/system.settings_saved.wav,Настройки сохранены.,,ЗВУК И СИСТЕМА
 254,phrases/system.cancelled.wav,Отменено.,,ЗВУК И СИСТЕМА
 255,phrases/system.error.wav,Ошибка.,,ЗВУК И СИСТЕМА
 256,phrases/system.reset_confirm.wav,Подтвердите сброс настроек.,,ЗВУК И СИСТЕМА
 257,phrases/system.audio_unavailable.wav,Голосовые сообщения недоступны.,,ЗВУК И СИСТЕМА
 258,phrases/system.storage_full.wav,Карта памяти заполнена.,,ЗВУК И СИСТЕМА
-259,phrases/system.battery_low.wav,Низкий заряд.,,ЗВУК И СИСТЕМА
+259,phrases/system.battery_low.wav,Низкий заряд аккумулятора.,,ЗВУК И СИСТЕМА
 260,phrases/system.battery_critical.wav,Аккумулятор почти разряжен.,,ЗВУК И СИСТЕМА
 261,phrases/system.battery_power.wav,Работа от аккумулятора.,,ЗВУК И СИСТЕМА
-262,phrases/system.external_power.wav,Питание от сети.,,ЗВУК И СИСТЕМА
+262,phrases/system.external_power.wav,Внешнее питание подключено.,,ЗВУК И СИСТЕМА
 263,phrases/voice.selected.wav,Голос выбран.,,ЗВУК И СИСТЕМА
 264,phrases/voice.preview.wav,Здравствуйте. Это образец моего голоса.,приветливо,ЗВУК И СИСТЕМА
-265,tokens/words/music_stop_in.wav,Музыка выключится через,,МУЗЫКА
-266,phrases/music.started.wav,Музыка.,,МУЗЫКА
-267,phrases/music.stopped.wav,Музыка остановлена.,,МУЗЫКА
+265,tokens/words/music_stop_in.wav,Музыка будет остановлена через,,МУЗЫКА
+266,phrases/music.started.wav,Воспроизведение музыки.,,МУЗЫКА
+267,phrases/music.stopped.wav,Воспроизведение остановлено.,,МУЗЫКА
 268,phrases/music.paused.wav,Пауза.,,МУЗЫКА
-269,phrases/music.next.wav,Следующая.,,МУЗЫКА
-270,phrases/music.previous.wav,Предыдущая.,,МУЗЫКА
+269,phrases/music.next.wav,Следующая композиция.,,МУЗЫКА
+270,phrases/music.previous.wav,Предыдущая композиция.,,МУЗЫКА
 271,phrases/music.shuffle_on.wav,Случайный порядок.,,МУЗЫКА
-272,phrases/music.repeat_one.wav,Повтор трека.,,МУЗЫКА
-273,phrases/music.normal_order.wav,По порядку.,,МУЗЫКА
-274,phrases/music.empty.wav,Нет музыки.,,МУЗЫКА
-275,phrases/music.collection_empty.wav,Коллекция пуста.,,МУЗЫКА
-276,phrases/music.track_missing.wav,Мелодия не найдена.,,МУЗЫКА
+272,phrases/music.repeat_one.wav,Повтор одной композиции.,,МУЗЫКА
+273,phrases/music.normal_order.wav,Обычный порядок.,,МУЗЫКА
+274,phrases/music.empty.wav,Музыкальные файлы не найдены.,,МУЗЫКА
+275,phrases/music.collection_empty.wav,Выбранная коллекция пуста.,,МУЗЫКА
+276,phrases/music.track_missing.wav,Выбранная мелодия недоступна.,,МУЗЫКА
 277,tokens/words/devices_found.wav,Найдено устройств:,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-278,phrases/bt.connected.wav,Колонка подключена.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-279,phrases/bt.disconnected.wav,Колонка отключена.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-280,phrases/bt.connecting.wav,Подключение к колонке.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-281,phrases/bt.reconnecting.wav,Повторное подключение.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-282,phrases/bt.connection_failed.wav,Не удалось подключиться.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-283,phrases/bt.searching.wav,Поиск устройств.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-284,phrases/bt.no_devices.wav,Устройства не найдены.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-285,phrases/bt.preferred_saved.wav,Колонка сохранена.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-286,phrases/bt.output_local.wav,Встроенный динамик.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-287,phrases/bt.output_remote.wav,Bluetooth-колонка.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+278,phrases/bt.connected.wav,Bluetooth-колонка подключена.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+279,phrases/bt.disconnected.wav,Bluetooth-колонка отключена.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+280,phrases/bt.connecting.wav,Подключение к Bluetooth-колонке.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+281,phrases/bt.reconnecting.wav,Повторное подключение к Bluetooth-колонке.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+282,phrases/bt.connection_failed.wav,Не удалось подключиться к Bluetooth-колонке.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+283,phrases/bt.searching.wav,Поиск Bluetooth-устройств.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+284,phrases/bt.no_devices.wav,Bluetooth-устройства не найдены.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+285,phrases/bt.preferred_saved.wav,Bluetooth-колонка сохранена.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+286,phrases/bt.output_local.wav,Звук через встроенный динамик.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+287,phrases/bt.output_remote.wav,Звук через Bluetooth-колонку.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 288,phrases/wifi.connected.wav,Wi-Fi подключён.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 289,phrases/wifi.connecting.wav,Подключение к Wi-Fi.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-290,phrases/wifi.disconnected.wav,Нет Wi-Fi.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+290,phrases/wifi.disconnected.wav,Wi-Fi недоступен. Часы работают автономно.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 291,phrases/wifi.ap_enabled.wav,Точка доступа включена.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-292,phrases/wifi.ntp_pending.wav,Синхронизация времени.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-293,phrases/network.no_internet.wav,Нет интернета.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+292,phrases/wifi.ntp_pending.wav,Ожидание синхронизации времени.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+293,phrases/network.no_internet.wav,Нет подключения к интернету.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 294,phrases/network.web_started.wav,Веб-интерфейс доступен.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 295,phrases/network.web_closed.wav,Веб-интерфейс отключён.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 296,phrases/ota.checking.wav,Проверка обновлений.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
@@ -299,18 +299,18 @@ no,path,text,note,section
 298,phrases/ota.downloading.wav,Загрузка обновления.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 299,phrases/ota.installing.wav,Установка обновления.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 300,phrases/ota.success.wav,Обновление установлено.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
-301,phrases/ota.failed.wav,Ошибка обновления.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
+301,phrases/ota.failed.wav,Не удалось установить обновление.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 302,phrases/ota.rollback.wav,Возврат к предыдущей версии.,,"BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ"
 303,tokens/words/minus.wav,минус,,ПОГОДА И КЛИМАТ (вариант Full)
 304,tokens/words/outside.wav,На улице,,ПОГОДА И КЛИМАТ (вариант Full)
 305,tokens/words/feels_like.wav,Ощущается как,,ПОГОДА И КЛИМАТ (вариант Full)
 306,tokens/words/indoor.wav,В помещении,,ПОГОДА И КЛИМАТ (вариант Full)
 307,tokens/words/humidity.wav,влажность,,ПОГОДА И КЛИМАТ (вариант Full)
-308,tokens/words/pressure.wav,Давление,,ПОГОДА И КЛИМАТ (вариант Full)
+308,tokens/words/pressure.wav,Атмосферное давление,,ПОГОДА И КЛИМАТ (вариант Full)
 309,tokens/words/rain_probability.wav,Вероятность осадков,,ПОГОДА И КЛИМАТ (вариант Full)
-310,tokens/words/temp_max.wav,Максимум,,ПОГОДА И КЛИМАТ (вариант Full)
-311,tokens/words/temp_min.wav,Минимум,,ПОГОДА И КЛИМАТ (вариант Full)
-312,tokens/words/updated_at.wav,Обновлено в,,ПОГОДА И КЛИМАТ (вариант Full)
+310,tokens/words/temp_max.wav,Максимальная температура,,ПОГОДА И КЛИМАТ (вариант Full)
+311,tokens/words/temp_min.wav,Минимальная температура,,ПОГОДА И КЛИМАТ (вариант Full)
+312,tokens/words/updated_at.wav,Последнее обновление в,,ПОГОДА И КЛИМАТ (вариант Full)
 313,phrases/weather.clear.wav,Ясно.,,ПОГОДА И КЛИМАТ (вариант Full)
 314,phrases/weather.cloudy.wav,Облачно.,,ПОГОДА И КЛИМАТ (вариант Full)
 315,phrases/weather.part_cloudy.wav,Переменная облачность.,,ПОГОДА И КЛИМАТ (вариант Full)
@@ -332,9 +332,9 @@ no,path,text,note,section
 331,phrases/weather.tomorrow_snow.wav,Завтра снег.,,ПОГОДА И КЛИМАТ (вариант Full)
 332,phrases/weather.tomorrow_thunderstorm.wav,Завтра гроза.,,ПОГОДА И КЛИМАТ (вариант Full)
 333,phrases/weather.tomorrow_fog.wav,Завтра туман.,,ПОГОДА И КЛИМАТ (вариант Full)
-334,phrases/weather.not_installed.wav,Нет датчика температуры.,,ПОГОДА И КЛИМАТ (вариант Full)
+334,phrases/weather.not_installed.wav,Датчик температуры не установлен.,,ПОГОДА И КЛИМАТ (вариант Full)
 335,phrases/weather.stale.wav,Данные о погоде устарели.,,ПОГОДА И КЛИМАТ (вариант Full)
-336,phrases/weather.unavailable.wav,Нет данных о погоде.,,ПОГОДА И КЛИМАТ (вариант Full)
-337,phrases/recording.start.wav,Запись.,,МИКРОФОН (позже)
+336,phrases/weather.unavailable.wav,Нет актуальных данных о погоде.,,ПОГОДА И КЛИМАТ (вариант Full)
+337,phrases/recording.start.wav,Начинается запись.,,МИКРОФОН (позже)
 338,phrases/recording.stopped.wav,Запись сохранена.,,МИКРОФОН (позже)
-339,phrases/recording.failed.wav,Ошибка записи.,,МИКРОФОН (позже)
+339,phrases/recording.failed.wav,Не удалось сохранить запись.,,МИКРОФОН (позже)

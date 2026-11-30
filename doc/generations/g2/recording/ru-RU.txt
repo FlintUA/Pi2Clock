@@ -293,7 +293,7 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 234  tokens/words/on_weekday_6.wav          —  в субботу в
 235  tokens/words/on_weekday_7.wav          —  в воскресенье в
 236  phrases/alarm.none.wav                 —  Все будильники выключены.
-237  phrases/alarm.snoozed.wav              —  Отложено на три минуты.
+237  phrases/alarm.snoozed.wav              —  Будильник отложен на три минуты.
 238  phrases/alarm.missed.wav               —  Пропущенный будильник.
 
 == ДНИ РОЖДЕНИЯ ==
@@ -314,58 +314,58 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 247  phrases/sound.night_mode_off.wav       —  Ночной режим выключен.
 248  phrases/sound.silent_mode_on.wav       —  Тихий режим включён.
 249  phrases/sound.silent_mode_off.wav      —  Тихий режим выключен.
-250  phrases/system.ready.wav               —  Часы готовы.
-251  phrases/system.first_setup.wav         —  Первоначальная настройка.
-252  phrases/system.language_selected.wav   —  Русский язык.
-253  phrases/system.settings_saved.wav      —  Сохранено.
+250  phrases/system.ready.wav               —  Часы готовы к работе.
+251  phrases/system.first_setup.wav         —  Первоначальная настройка часов.
+252  phrases/system.language_selected.wav   —  Выбран русский язык.
+253  phrases/system.settings_saved.wav      —  Настройки сохранены.
 254  phrases/system.cancelled.wav           —  Отменено.
 255  phrases/system.error.wav               —  Ошибка.
 256  phrases/system.reset_confirm.wav       —  Подтвердите сброс настроек.
 257  phrases/system.audio_unavailable.wav   —  Голосовые сообщения недоступны.
 258  phrases/system.storage_full.wav        —  Карта памяти заполнена.
-259  phrases/system.battery_low.wav         —  Низкий заряд.
+259  phrases/system.battery_low.wav         —  Низкий заряд аккумулятора.
 260  phrases/system.battery_critical.wav    —  Аккумулятор почти разряжен.
 261  phrases/system.battery_power.wav       —  Работа от аккумулятора.
-262  phrases/system.external_power.wav      —  Питание от сети.
+262  phrases/system.external_power.wav      —  Внешнее питание подключено.
 263  phrases/voice.selected.wav             —  Голос выбран.
 264  phrases/voice.preview.wav              —  Здравствуйте. Это образец моего голоса.   [приветливо]
 
 == МУЗЫКА ==
-«Музыка выключится через | тридцать | минут».
+«Музыка будет остановлена через | тридцать | минут».
 
-265  tokens/words/music_stop_in.wav         —  Музыка выключится через
-266  phrases/music.started.wav              —  Музыка.
-267  phrases/music.stopped.wav              —  Музыка остановлена.
+265  tokens/words/music_stop_in.wav         —  Музыка будет остановлена через
+266  phrases/music.started.wav              —  Воспроизведение музыки.
+267  phrases/music.stopped.wav              —  Воспроизведение остановлено.
 268  phrases/music.paused.wav               —  Пауза.
-269  phrases/music.next.wav                 —  Следующая.
-270  phrases/music.previous.wav             —  Предыдущая.
+269  phrases/music.next.wav                 —  Следующая композиция.
+270  phrases/music.previous.wav             —  Предыдущая композиция.
 271  phrases/music.shuffle_on.wav           —  Случайный порядок.
-272  phrases/music.repeat_one.wav           —  Повтор трека.
-273  phrases/music.normal_order.wav         —  По порядку.
-274  phrases/music.empty.wav                —  Нет музыки.
-275  phrases/music.collection_empty.wav     —  Коллекция пуста.
-276  phrases/music.track_missing.wav        —  Мелодия не найдена.
+272  phrases/music.repeat_one.wav           —  Повтор одной композиции.
+273  phrases/music.normal_order.wav         —  Обычный порядок.
+274  phrases/music.empty.wav                —  Музыкальные файлы не найдены.
+275  phrases/music.collection_empty.wav     —  Выбранная коллекция пуста.
+276  phrases/music.track_missing.wav        —  Выбранная мелодия недоступна.
 
 == BLUETOOTH, WI-FI, СЕТЬ, ОБНОВЛЕНИЯ ==
 Bluetooth читать «блютус», Wi-Fi — «вай-фай». «Найдено устройств: | три».
 
 277  tokens/words/devices_found.wav         —  Найдено устройств:
-278  phrases/bt.connected.wav               —  Колонка подключена.
-279  phrases/bt.disconnected.wav            —  Колонка отключена.
-280  phrases/bt.connecting.wav              —  Подключение к колонке.
-281  phrases/bt.reconnecting.wav            —  Повторное подключение.
-282  phrases/bt.connection_failed.wav       —  Не удалось подключиться.
-283  phrases/bt.searching.wav               —  Поиск устройств.
-284  phrases/bt.no_devices.wav              —  Устройства не найдены.
-285  phrases/bt.preferred_saved.wav         —  Колонка сохранена.
-286  phrases/bt.output_local.wav            —  Встроенный динамик.
-287  phrases/bt.output_remote.wav           —  Bluetooth-колонка.
+278  phrases/bt.connected.wav               —  Bluetooth-колонка подключена.
+279  phrases/bt.disconnected.wav            —  Bluetooth-колонка отключена.
+280  phrases/bt.connecting.wav              —  Подключение к Bluetooth-колонке.
+281  phrases/bt.reconnecting.wav            —  Повторное подключение к Bluetooth-колонке.
+282  phrases/bt.connection_failed.wav       —  Не удалось подключиться к Bluetooth-колонке.
+283  phrases/bt.searching.wav               —  Поиск Bluetooth-устройств.
+284  phrases/bt.no_devices.wav              —  Bluetooth-устройства не найдены.
+285  phrases/bt.preferred_saved.wav         —  Bluetooth-колонка сохранена.
+286  phrases/bt.output_local.wav            —  Звук через встроенный динамик.
+287  phrases/bt.output_remote.wav           —  Звук через Bluetooth-колонку.
 288  phrases/wifi.connected.wav             —  Wi-Fi подключён.
 289  phrases/wifi.connecting.wav            —  Подключение к Wi-Fi.
-290  phrases/wifi.disconnected.wav          —  Нет Wi-Fi.
+290  phrases/wifi.disconnected.wav          —  Wi-Fi недоступен. Часы работают автономно.
 291  phrases/wifi.ap_enabled.wav            —  Точка доступа включена.
-292  phrases/wifi.ntp_pending.wav           —  Синхронизация времени.
-293  phrases/network.no_internet.wav        —  Нет интернета.
+292  phrases/wifi.ntp_pending.wav           —  Ожидание синхронизации времени.
+293  phrases/network.no_internet.wav        —  Нет подключения к интернету.
 294  phrases/network.web_started.wav        —  Веб-интерфейс доступен.
 295  phrases/network.web_closed.wav         —  Веб-интерфейс отключён.
 296  phrases/ota.checking.wav               —  Проверка обновлений.
@@ -373,22 +373,22 @@ Bluetooth читать «блютус», Wi-Fi — «вай-фай». «Найд
 298  phrases/ota.downloading.wav            —  Загрузка обновления.
 299  phrases/ota.installing.wav             —  Установка обновления.
 300  phrases/ota.success.wav                —  Обновление установлено.
-301  phrases/ota.failed.wav                 —  Ошибка обновления.
+301  phrases/ota.failed.wav                 —  Не удалось установить обновление.
 302  phrases/ota.rollback.wav               —  Возврат к предыдущей версии.
 
 == ПОГОДА И КЛИМАТ (вариант Full) ==
-«На улице | минус | пять | градусов»; «В помещении | двадцать два | градуса | влажность | сорок | процентов»; «Давление | тысяча | двенадцать | гектопаскалей»; «Максимум | пять | градусов».
+«На улице | минус | пять | градусов»; «В помещении | двадцать два | градуса | влажность | сорок | процентов»; «Атмосферное давление | тысяча | двенадцать | гектопаскалей»; «Максимальная температура | пять | градусов».
 
 303  tokens/words/minus.wav                 —  минус
 304  tokens/words/outside.wav               —  На улице
 305  tokens/words/feels_like.wav            —  Ощущается как
 306  tokens/words/indoor.wav                —  В помещении
 307  tokens/words/humidity.wav              —  влажность
-308  tokens/words/pressure.wav              —  Давление
+308  tokens/words/pressure.wav              —  Атмосферное давление
 309  tokens/words/rain_probability.wav      —  Вероятность осадков
-310  tokens/words/temp_max.wav              —  Максимум
-311  tokens/words/temp_min.wav              —  Минимум
-312  tokens/words/updated_at.wav            —  Обновлено в
+310  tokens/words/temp_max.wav              —  Максимальная температура
+311  tokens/words/temp_min.wav              —  Минимальная температура
+312  tokens/words/updated_at.wav            —  Последнее обновление в
 313  phrases/weather.clear.wav              —  Ясно.
 314  phrases/weather.cloudy.wav             —  Облачно.
 315  phrases/weather.part_cloudy.wav        —  Переменная облачность.
@@ -410,14 +410,14 @@ Bluetooth читать «блютус», Wi-Fi — «вай-фай». «Найд
 331  phrases/weather.tomorrow_snow.wav      —  Завтра снег.
 332  phrases/weather.tomorrow_thunderstorm.wav —  Завтра гроза.
 333  phrases/weather.tomorrow_fog.wav       —  Завтра туман.
-334  phrases/weather.not_installed.wav      —  Нет датчика температуры.
+334  phrases/weather.not_installed.wav      —  Датчик температуры не установлен.
 335  phrases/weather.stale.wav              —  Данные о погоде устарели.
-336  phrases/weather.unavailable.wav        —  Нет данных о погоде.
+336  phrases/weather.unavailable.wav        —  Нет актуальных данных о погоде.
 
 == МИКРОФОН (позже) ==
 
-337  phrases/recording.start.wav            —  Запись.
+337  phrases/recording.start.wav            —  Начинается запись.
 338  phrases/recording.stopped.wav          —  Запись сохранена.
-339  phrases/recording.failed.wav           —  Ошибка записи.
+339  phrases/recording.failed.wav           —  Не удалось сохранить запись.
 
 Всего файлов: 339
