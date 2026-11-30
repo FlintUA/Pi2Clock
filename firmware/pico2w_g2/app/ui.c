@@ -69,10 +69,11 @@ static int icon_muted(int x, int y) {                 // speaker with a cross
     return x + 12;
 }
 
-// The colon fades in and out once per second (0.4.8, user request: smooth instead of on/off):
-// full at the start of a second, dark at the half.
+// The colon fades in and out smoothly (0.4.8, user request: smooth instead of on/off); one cycle
+// every two seconds (0.4.9, user request: half the 0.4.8 rate): full at the start, dark after 1 s.
+#define COLON_PERIOD_MS 2000u
 static uint8_t colon_grey(uint64_t now) {
-    float t = (float)(now % 1000u) / 1000.0f;
+    float t = (float)(now % COLON_PERIOD_MS) / (float)COLON_PERIOD_MS;
     return (uint8_t)lroundf(7.5f + 7.5f * cosf(6.2831853f * t));
 }
 void ui_clock_colon_tick(uint64_t now) { fb_time_colon_refresh(colon_grey(now)); }

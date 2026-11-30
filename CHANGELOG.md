@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.4.9 (2026-11-30): 0.4.8 accepted on the prototype (smooth fade and centring on all four layouts). The colon fade is slowed to one cycle every two seconds (0.5 Hz) at the user's request.
 - G2 firmware 0.4.8 (2026-11-30): 0.4.6/0.4.7 accepted. The clock colon fades smoothly (cosine, one cycle per second) instead of switching; only the colon's box is sent to the OLED between full frames. The colon is centred between the ink of its neighbouring digits on every layout (a narrow "1" pushed it off centre).
 - G2 firmware 0.4.7 (2026-11-30): the colon blinks once per second on every clock layout; the classic layout's time and seconds are centred with equal margins.
 - G2 firmware 0.4.6 (2026-11-30): fix — 0.4.5 read the new clock-face setting from the tail padding of 0.4.2–0.4.4 settings records (0 = classic layout instead of the default); settings schema `G2S3` now stores the real end of the data so appended fields never overlap old padding. The smooth face's colon blinks once per second; the clock block is centred.
