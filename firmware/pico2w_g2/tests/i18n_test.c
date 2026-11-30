@@ -21,18 +21,17 @@ static int in_font(int cp) {
     return 0;
 }
 
-static void conversions(const char *s, char *out) {        // "%s%lu%02u" -> "slu u"
-    *out = 0;
+static void conversions(const char *s, char *out) {        // "%s%lu%02u" -> "sluu"
+    size_t n = 0;
     for (; *s; ++s) {
         if (*s != '%') continue;
         ++s;
         if (*s == '%') continue;
         while (*s && strchr("0123456789.-", *s)) ++s;
-        char c[3] = {0};
-        c[0] = *s;
-        if (*s == 'l') { c[1] = *++s; }
-        strcat(out, c);
+        out[n++] = *s;                                       // no strcat: MSVC /WX rejects it (C4996)
+        if (*s == 'l') out[n++] = *++s;
     }
+    out[n] = 0;
 }
 
 int main(void) {

@@ -4,6 +4,7 @@ set(CMAKE_C_STANDARD 11)
 enable_testing()
 if(MSVC)
     add_compile_options(/W4 /WX /utf-8 /UNDEBUG)
+    add_compile_definitions(_CRT_SECURE_NO_WARNINGS)   # as the G1 host tests
 else()
     add_compile_options(-Wall -Wextra -Werror -UNDEBUG)
 endif()
