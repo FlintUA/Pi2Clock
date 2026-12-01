@@ -55,7 +55,7 @@ microSD (FAT32)
     ├── sounds/                        # see section 5
     │   ├── ui/                        # click.wav, beep2.wav
     │   ├── alerts/                    # birthday.wav, signal.wav, prewarn.wav
-    │   └── chimes/                    # strike01–12.wav, melody.wav, half.wav
+    │   └── chimes/                    # strike00.wav (melody), strike01–12.wav, half.wav
     ├── cache/
     │   ├── weather/                   # optional cached forecasts
     │   └── ntp/                       # optional last successful sync
@@ -119,7 +119,7 @@ Example template `timer.finished` (RU): `timer_1_on + num/014 + minute_5 + finis
 | File in `PI2CLOCK/sounds/` | From G1 | Used for |
 | --- | --- | --- |
 | `chimes/strike01.wav` … `strike12.wav` | `18/001`–`012` | Hourly chime, number of strikes (12 at 0:00 and 12:00) |
-| `chimes/melody.wav` | `18/000` | Chime melody before the strikes (optional setting) |
+| `chimes/strike00.wav` | `18/000` | Introductory melody of an old clock, played before the strikes when "melody before the chime" is on (user naming 2026-12-01: strike00 = melody, strike01–12 = strikes) |
 | `chimes/half.wav` | `07/015` | Half-hour double beep |
 | `alerts/birthday.wav` | `07/000` | Birthday melody; the built-in melody stays selectable (the user likes both) |
 | `alerts/signal.wav` | `07/013` | The G1 timer and alarm signal; the built-in signal stays selectable and is the default |

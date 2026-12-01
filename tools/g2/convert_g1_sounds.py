@@ -16,7 +16,7 @@ import sys
 
 # (G1 file, G2 file, purpose) - keep in step with SD_LAYOUT.md#sounds
 SOUNDS = [(f"18/{n:03d}.mp3", f"chimes/strike{n:02d}.wav", f"hourly chime, {n} strike(s)") for n in range(1, 13)] + [
-    ("18/000.mp3", "chimes/melody.wav", "chime melody (optional, before the strikes)"),
+    ("18/000.mp3", "chimes/strike00.wav", "chime melody (optional, before the strikes)"),
     ("07/015.mp3", "chimes/half.wav", "half-hour double beep"),
     ("07/000.mp3", "alerts/birthday.wav", "birthday melody (choice: built-in or this file)"),
     ("07/013.mp3", "alerts/signal.wav", "G1 timer/alarm signal (choice: built-in or this file)"),
