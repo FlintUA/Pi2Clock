@@ -38,6 +38,7 @@
 #include "i18n.h"
 #include "signals.h"
 #include "menu.h"
+#include "chimes.h"
 #include "lwip/netif.h"
 #include "lwip/ip4_addr.h"
 
@@ -133,6 +134,16 @@ static const player_note_t birthday_melody[] = {
 
 static bool audio_reserved(void) { return alarms.ringing >= 0 || birthday_melody_playing || alarm_preview; }
 
+// Hourly chime, half-hour signal (0.6.0). A chime plays its steps one after another; anything else
+// that takes the player (alarm, timer, music) ends it. Files: PI2CLOCK/sounds/chimes/ (SD_LAYOUT.md).
+static struct {
+    bool on, preview;
+    chime_step_t steps[CHIME_MAX_STEPS];
+    unsigned n, i;
+    char source[32];               // what the player plays for the chime (to notice a takeover)
+} chime;
+static int chime_volume_draft = -1;  // SETTINGS → Signals → volume being changed
+
 static void apply_volume(uint64_t now) {
     unsigned v;
     if (alarms.ringing >= 0)
@@ -143,7 +154,8 @@ static void apply_volume(uint64_t now) {
         bool vol_screen = screen == SCREEN_ALARM_VOLUME;
         v = g2_alarm_ramp_volume(vol_screen ? volume_draft : settings.alarm_volume, vol_screen ? ramp_draft : settings.alarm_ramp,
                                  now > preview_started_ms ? now - preview_started_ms : 0);
-    } else v = muted ? 0u : settings.volume;
+    } else if (chime.on) v = chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume;
+    else v = muted ? 0u : settings.volume;
     if (v != audio_out_get_volume()) audio_out_volume(v);
 }
 
@@ -682,6 +694,122 @@ static void player_input(const input_event_t *e, bool hold) {
 }
 
 
+// ---- Hourly chime and half-hour signal (0.6.0, scheme approved 2026-12-01) --------------------
+#define CHIME_DIR "PI2CLOCK/sounds/chimes/"
+static int chime_last_slot = -1;
+static const player_note_t beep_double[] = {{2730, 60}, {0, 70}, {2730, 60}};   // as on Montana watches
+static const player_note_t beep_single[] = {{2730, 70}};
+
+static chime_cfg_t chime_config(void) {
+    chime_cfg_t c = {settings.chime_mode, settings.chime_melody != 0, settings.chime_half != 0, settings.quiet_on != 0,
+                     settings.quiet_start, settings.quiet_end};
+    return c;
+}
+
+static void chime_stop(void) {
+    if (chime.on && player_active() && !strcmp(player_source(), chime.source)) player_stop();
+    chime.on = chime.preview = false;
+}
+
+static bool chime_wav(const char *file) {
+    char path[48];
+    snprintf(path, sizeof path, CHIME_DIR "%s", file);
+    return sd_ok && player_wav(path);
+}
+
+// Starts the current step; returns false when it plays nothing (then the next step follows).
+static bool chime_step(void) {
+    chime_step_t *st = &chime.steps[chime.i];
+    char f[16];
+    switch (st->kind) {
+    case STEP_MELODY: return chime_wav("strike00.wav");
+    case STEP_STRIKES: {
+        snprintf(f, sizeof f, "strike%02u.wav", st->count);
+        if (chime_wav(f)) return true;
+        // no file with N strikes: strike01.wav N times (user 2026-12-01: strike01 is one strike)
+        chime_step_t e[CHIME_MAX_STEPS];
+        unsigned k = chime_expand_strikes(st, e);
+        for (unsigned j = 0; j < k && chime.i + j < CHIME_MAX_STEPS; ++j) chime.steps[chime.i + j] = e[j];
+        chime.n = chime.i + k;
+        return chime_step();
+    }
+    case STEP_STRIKE1:
+        if (chime_wav("strike01.wav")) return true;
+        player_bell(chime.n - chime.i, 2500);          // no file: built-in bell for the remaining strikes
+        chime.i = chime.n - 1;
+        return true;
+    case STEP_BEEP2: return player_pattern(beep_double, COUNT_OF(beep_double), false, "beep x2");
+    case STEP_HALF:
+        if (chime_wav("half.wav")) return true;
+        return player_pattern(beep_single, COUNT_OF(beep_single), false, "beep x1");
+    }
+    return false;
+}
+
+static void chime_next(void) {
+    while (chime.i < chime.n) {
+        bool ok = chime_step();
+        ++chime.i;
+        if (ok) { snprintf(chime.source, sizeof chime.source, "%s", player_source()); return; }
+    }
+    chime.on = chime.preview = false;
+}
+
+static void chime_play(const chime_step_t *steps, unsigned n, bool preview) {
+    chime_stop();
+    if (!n) return;
+    memcpy(chime.steps, steps, n * sizeof *steps);
+    chime.n = n; chime.i = 0; chime.on = true; chime.preview = preview;
+    chime_next();
+}
+
+static void chime_start(chime_kind_t kind, uint8_t hour, bool preview) {
+    chime_cfg_t c = chime_config();
+    chime_step_t st[CHIME_MAX_STEPS];
+    unsigned n = chime_plan(&c, kind, hour, st);
+    printf("[CHIME] %s %s%u\n", preview ? "test" : "due", kind == CHIME_HALF ? "half past " : "hour ", hour);
+    chime_play(st, n, preview);
+}
+
+static void chime_service(uint64_t now) {
+    (void)now;
+    if (chime.on) {
+        if (audio_reserved() || alert_owner) { chime.on = chime.preview = false; return; }   // they own the player now
+        if (player_active()) {
+            if (strcmp(player_source(), chime.source)) chime.on = chime.preview = false;      // music, a test file...
+            return;
+        }
+        chime_next();
+        return;
+    }
+    const ds1302_datetime_t *t = trusted_local();
+    if (!t) return;
+    chime_cfg_t c = chime_config();
+    chime_kind_t k = chime_due(&c, t->hour, t->minute, &chime_last_slot);
+    if (k == CHIME_NONE) return;
+    // never over an alarm, a timer signal or music, and not while muted
+    if (muted || audio_reserved() || alert_owner || player_active()) { puts("[CHIME] skipped (audio busy or muted)"); return; }
+    chime_start(k, t->hour, false);
+}
+
+// Menu preview of a signal setting (plays even while muted: it is what the user asked to hear).
+static void chime_preview(menu_item_t it, int v) {
+    chime_step_t st = {STEP_BEEP2, 1};
+    if (it == MI_CHIME) {
+        if (!v) { chime_stop(); return; }
+        st = v == 1 ? (chime_step_t){STEP_STRIKE1, 1} : (chime_step_t){STEP_BEEP2, 1};
+    } else if (it == MI_CHIME_MELODY) {
+        if (!v) { chime_stop(); return; }
+        st = (chime_step_t){STEP_MELODY, 1};
+    } else if (it == MI_HALF) {
+        if (!v) { chime_stop(); return; }
+        st = (chime_step_t){STEP_HALF, 1};
+    } else if (it != MI_CHIME_VOLUME) return;
+    if (audio_reserved() || alert_owner) return;
+    if (music_playing_now() || mp.on) return;         // never stop the music for a preview
+    chime_play(&st, 1, true);
+}
+
 // ---- SETTINGS menu (0.5.0, structure approved 2026-11-30) --------------------------------------
 // Navigation is app/menu.c (host-tested); here the values are applied and the screens filled.
 static menu_t menu;
@@ -693,7 +821,9 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_DISPLAY] = T_M_DISPLAY, [MI_LANGUAGE] = T_M_LANGUAGE, [MI_TIME] = T_M_TIME, [MI_NETWORK] = T_M_NETWORK,
     [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
     [MI_FLIP] = T_M_FLIP, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
-    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS};
+    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
+    [MI_QUIET_ON] = T_M_QUIET, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
+    [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME};
 static const ui_text_t face_names[4] = {T_FACE_CLASSIC, T_FACE_SEG, T_FACE_PIXEL, T_FACE_SMOOTH};
 
 static int brightness_level(void) { int l = ((int)settings.oled_contrast + 1) / 16; return l < 1 ? 1 : l > 16 ? 16 : l; }
@@ -706,6 +836,13 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_BRIGHTNESS] = brightness_level();
     c->value[MI_FLIP] = settings.oled_flip ? 1 : 0;
     c->value[MI_LED_BRIGHTNESS] = (settings.led_brightness + 5) / 10;
+    c->value[MI_QUIET_ON] = settings.quiet_on ? 1 : 0;
+    c->value[MI_QUIET_START] = settings.quiet_start / 15;
+    c->value[MI_QUIET_END] = settings.quiet_end / 15;
+    c->value[MI_CHIME] = settings.chime_mode;
+    c->value[MI_CHIME_MELODY] = settings.chime_melody ? 1 : 0;
+    c->value[MI_HALF] = settings.chime_half ? 1 : 0;
+    c->value[MI_CHIME_VOLUME] = (settings.chime_volume + 2) / 5;
     if (view.rtc_ok && !view.rtc_osf) {
         c->year = view.local.year; c->month = view.local.month; c->day = view.local.day;
         c->hour = view.local.hour; c->minute = view.local.minute;
@@ -720,6 +857,7 @@ static void menu_apply(menu_item_t it, int v) {
     case MI_BRIGHTNESS: ssd1322_contrast((uint8_t)(v * 16 - 1)); break;
     case MI_FLIP: ssd1322_flip(v != 0); break;
     case MI_LED_BRIGHTNESS: leds_brightness((unsigned)v * 10u); break;   // leds_update() lights them while editing
+    case MI_CHIME_VOLUME: chime_volume_draft = v * 5; break;
     default: break;
     }
 }
@@ -747,10 +885,16 @@ static void menu_exit(void) { screen = SCREEN_HOME; menu_hint = NULL; puts("[MEN
 
 static void menu_handle(menu_result_t r) {
     switch (r.kind) {
-    case MENU_R_PREVIEW: menu_apply(r.item, r.value); break;
-    case MENU_R_REVERT: menu_apply(r.item, r.value); break;
+    case MENU_R_PREVIEW: menu_apply(r.item, r.value); chime_preview(r.item, r.value); break;
+    case MENU_R_REVERT:
+        menu_apply(r.item, r.value);
+        chime_volume_draft = -1;
+        if (chime.preview) chime_stop();
+        break;
     case MENU_R_COMMIT:
         menu_apply(r.item, r.value);
+        chime_volume_draft = -1;
+        if (chime.preview) chime_stop();
         switch (r.item) {
         case MI_LANGUAGE: settings.ui_lang = (uint8_t)r.value; break;
         case MI_FACE: settings.clock_face = (uint8_t)r.value; break;
@@ -758,6 +902,13 @@ static void menu_handle(menu_result_t r) {
         case MI_BRIGHTNESS: settings.oled_contrast = (uint8_t)(r.value * 16 - 1); break;
         case MI_FLIP: settings.oled_flip = (uint8_t)r.value; break;
         case MI_LED_BRIGHTNESS: settings.led_brightness = (uint8_t)(r.value * 10); break;
+        case MI_QUIET_ON: settings.quiet_on = (uint8_t)r.value; break;
+        case MI_QUIET_START: settings.quiet_start = (uint16_t)(r.value * 15); break;
+        case MI_QUIET_END: settings.quiet_end = (uint16_t)(r.value * 15); break;
+        case MI_CHIME: settings.chime_mode = (uint8_t)r.value; break;
+        case MI_CHIME_MELODY: settings.chime_melody = (uint8_t)r.value; break;
+        case MI_HALF: settings.chime_half = (uint8_t)r.value; break;
+        case MI_CHIME_VOLUME: settings.chime_volume = (uint8_t)(r.value * 5); break;
         default: break;
         }
         settings_save(&settings);
@@ -851,6 +1002,10 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_BRIGHTNESS: snprintf(buf, size, "%d / 16", v); return buf;
     case MI_FLIP: return T(v ? T_ON : T_OFF);
     case MI_LED_BRIGHTNESS: snprintf(buf, size, "%d %%", v * 10); return buf;
+    case MI_QUIET_ON: case MI_CHIME_MELODY: case MI_HALF: return T(v ? T_ON : T_OFF);
+    case MI_QUIET_START: case MI_QUIET_END: snprintf(buf, size, "%02d:%02d", v / 4, v % 4 * 15); return buf;
+    case MI_CHIME: return T(v == 1 ? T_CHIME_STRIKES : v == 2 ? T_CHIME_BEEP : T_OFF);
+    case MI_CHIME_VOLUME: snprintf(buf, size, "%d %%", v * 5); return buf;
     default: return "";
     }
 }
@@ -1059,6 +1214,7 @@ static void help(void) {
     puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
+    puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card)");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
@@ -1225,7 +1381,7 @@ static void handle(char *line) {
         static const char *const faces[] = {"classic", "seg", "pixel", "smooth"};
         int f = -1;
         for (int i = 0; i < 4; ++i) if (!strcmp(arg, faces[i])) f = i;
-        if (f < 0) puts("[UI] usage: clockface classic|seg|pixel|smooth | menu");
+        if (f < 0) puts("[UI] usage: clockface classic|seg|pixel|smooth");
         else { settings.clock_face = (uint8_t)f; settings_save(&settings); printf("[UI] clock face %s\n", faces[f]); }
     }
     else if (!strcmp(line, "font") && arg) {
@@ -1243,6 +1399,21 @@ static void handle(char *line) {
         else { settings.ui_lang = (uint8_t)l; i18n_set(l); settings_save(&settings); printf("[UI] language %s\n", i18n_code(l)); }
     }
     else if (!strcmp(line, "tracks")) scan_music();
+    else if (!strcmp(line, "chime-test")) {          // chime-test [0-23|half]: play now, settings as saved
+        const ds1302_datetime_t *t = trusted_local();
+        bool half = arg && !strcmp(arg, "half");
+        int h = arg && !half ? atoi(arg) : t ? t->hour : 12;
+        if (h < 0 || h > 23) puts("[CHIME] usage: chime-test [0-23|half]");
+        else if (settings.chime_mode == CHIME_OFF && !half) puts("[CHIME] hourly chime is off (SETTINGS -> Signals)");
+        else { music_close(); chime_start(half ? CHIME_HALF : CHIME_HOUR, (uint8_t)h, true); }
+    } else if (!strcmp(line, "chime")) {
+        chime_cfg_t c = chime_config();
+        const ds1302_datetime_t *t = trusted_local();
+        printf("[CHIME] mode %s, melody %s, half-hour %s, volume %u %%, quiet %s %02u:%02u-%02u:%02u%s\n",
+               c.mode == CHIME_STRIKES ? "strikes" : c.mode == CHIME_BEEP ? "double beep" : "off", c.melody ? "on" : "off",
+               c.half ? "on" : "off", settings.chime_volume, c.quiet_on ? "on" : "off", c.quiet_start / 60u, c.quiet_start % 60u,
+               c.quiet_end / 60u, c.quiet_end % 60u, t && chime_quiet(&c, t->hour * 60u + t->minute) ? " (quiet now)" : "");
+    }
     else if (!strcmp(line, "menu")) { last_input_ms = to_ms_since_boot(get_absolute_time()); menu_start(); }
     else if (!strcmp(line, "bday")) { if (arg) bday_command(arg); else list_birthdays(); }
     else if (!strcmp(line, "bday-test") && arg) {
@@ -1259,7 +1430,8 @@ static void handle(char *line) {
         else snprintf(path, sizeof path, "%s", arg);
         music_close();                              // a test file replaces the music player
         if (sd_ok) player_mp3(path); else puts("[MP3] card not ready (sd)");
-    } else if (!strcmp(line, "stop")) { music_close(); player_stop(); }
+    } else if (!strcmp(line, "wav") && arg) { music_close(); if (!player_wav(arg)) puts("[WAV] cannot play (missing file or format)"); }
+    else if (!strcmp(line, "stop")) { music_close(); chime.on = chime.preview = false; player_stop(); }
     else if (!strcmp(line, "vol") && arg) { int v = atoi(arg); settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); muted = false; show_volume(); }
     else if (!strcmp(line, "flip") && arg) { settings.oled_flip = !strcmp(arg, "on"); ssd1322_flip(settings.oled_flip); }
     else if (!strcmp(line, "contrast") && arg) { settings.oled_contrast = (uint8_t)atoi(arg); ssd1322_contrast(settings.oled_contrast); }
@@ -1352,6 +1524,7 @@ int main(void) {
         alarms_service(now);
         timers_service(now);
         music_service(now);
+        chime_service(now);
         apply_volume(now);
         if (radio_ok) {
             ds1302_datetime_t local;

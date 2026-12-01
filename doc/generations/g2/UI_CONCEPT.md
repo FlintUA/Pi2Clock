@@ -165,9 +165,21 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Язык / Sprache | yes | Русский, Deutsch, English, each in its own name |
 | Время и дата | yes | Check with the Internet now ("Сверка...", then "Время сверено" with a green flash or "Сверить не удалось" with a red one, at most 20 s; 0.5.1, user request); set manually (day, month, year, hour, minute; seconds start at 0; the hour skipped when the clocks go forward is refused) |
 | Светодиоды / LEDs | 0.5.1 | Brightness 10–100 % (all four LEDs light white while it is changed). Night dimming, hourly wave and visual alerts mode follow with those functions. |
-| Тихие часы, сигналы, таймеры, дни рождения, кнопки | later | As approved: quiet hours; hourly strike or beep and half-hour beep; timer warning and end sound; birthday editor; touch polarity (needs a safe way back if a wrong polarity makes the keys unusable) |
+| Тихие часы / Ruhezeit | 0.6.0 | On/off, start, end in quarter hours (default on, 22:00–07:00). Quiet hours silence the hourly chime and the half-hour signal; alarms and timers always sound. |
+| Сигналы / Signale | 0.6.0 | Hourly chime: off / strikes (default) / double beep; melody before the strikes; half-hour signal; signal volume (own level, 0–100 %). Each choice plays a sample while it is changed. |
+| Таймеры, дни рождения, кнопки | later | As approved: timer warning and end sound; birthday editor; touch polarity (needs a safe way back if a wrong polarity makes the keys unusable) |
 | Сеть / Netzwerk | yes | Information: state, network name, IP address, signal in dBm, when the time was last checked. The network name is shown on the OLED only, never in the USB log. |
 | О часах / Über die Uhr | yes | Model, version, build date, SD card, number of music tracks, climate sensor. (Free space on the card needs a scan of the FAT and is left out.) |
+
+## Hourly chime and quiet hours
+
+**Scheme approved 2026-12-01, G2 0.6.0** (logic in `firmware/pico2w_g2/app/chimes.c`, host test `g2_chimes`):
+
+- **Strikes:** at the full hour as many strikes as the hour on a 12-hour dial (12 at 0:00 and 12:00). With "melody before the chime" on, `chimes/strike00.wav` (the introductory melody of an old clock) plays first. The strikes come from `chimes/strikeNN.wav` (a file with N strikes, as on the G1 card); without it `chimes/strike01.wav` — one strike of the old clock — is repeated N times (user 2026-12-01); without that a built-in bell sounds (a decaying bell tone, one strike every 2.5 s).
+- **Double beep:** the built-in two short beeps of electronic watches (Montana style, user choice); later a voice option ("Четырнадцать часов").
+- **Half past:** `chimes/half.wav` (the G1 double beep) or one built-in short beep.
+- **Silent when:** quiet hours, muted (volume encoder), or the player is busy (music, alarm, timer signal, birthday melody, previews) — then the chime is skipped, not delayed. An alarm or timer that starts during a chime ends it.
+- Own volume ("Громкость сигналов"), separate from music and alarms. USB: `chime` shows the settings, `chime-test [0-23|half]` plays one now, `wav PATH` plays any WAV from the card.
 
 ## Status strip on the clock screen
 

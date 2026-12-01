@@ -7,7 +7,7 @@
 #include "sd_fat32.h"
 #include "helix_mp3.h"
 
-static enum { SRC_NONE, SRC_TONE, SRC_MP3, SRC_ALERT, SRC_PATTERN } source;
+static enum { SRC_NONE, SRC_TONE, SRC_MP3, SRC_ALERT, SRC_PATTERN, SRC_WAV, SRC_BELL } source;
 static const player_note_t *notes;
 static unsigned note_count, note_index;
 static uint32_t note_pos, note_len;          // samples into / length of the current note
@@ -22,6 +22,15 @@ static bool decoder_open, paused;
 static int16_t pcm[AUDIO_BLOCK_FRAMES * 2];
 static uint64_t decode_us, decode_frames, last_service_us;
 static uint32_t max_gap_us, short_reads;
+// WAV (PCM 16-bit, mono or stereo, 8-48 kHz) from the card, 0.6.0
+static uint32_t wav_left, wav_rate;          // bytes of sample data left
+static unsigned wav_channels;
+// Built-in bell strikes (0.6.0): partials of a church-bell-like tone with exponential decay
+#define BELL_PARTIALS 5
+static unsigned bell_left;                   // strikes still to start
+static uint32_t bell_pos, bell_interval;     // samples into the current strike / between strikes
+static float bell_amp[BELL_PARTIALS], bell_decay[BELL_PARTIALS];
+static uint32_t bell_phase[BELL_PARTIALS], bell_step[BELL_PARTIALS];
 
 static int io_seek(void *ctx, int offset) { (void)ctx; return offset >= 0 && sd_fat32_seek((uint32_t)offset) ? 0 : -1; }
 static size_t io_read(void *ctx, void *data, size_t bytes) { (void)ctx; return sd_fat32_read(data, bytes); }
@@ -88,11 +97,74 @@ static bool fill_mp3(uint32_t *block) {
     return true;
 }
 
+static bool fill_wav(uint32_t *block) {
+    if (!wav_left) return false;
+    size_t want = (size_t)AUDIO_BLOCK_FRAMES * wav_channels * 2u;
+    if (want > wav_left) want = wav_left;
+    size_t got = sd_fat32_read(pcm, want);
+    got &= ~(size_t)(wav_channels * 2u - 1u);              // whole frames only
+    wav_left = got < want ? 0 : wav_left - (uint32_t)got;  // a short read ends the file
+    if (!got) return false;
+    size_t frames = got / (wav_channels * 2u);
+    if (frames < AUDIO_BLOCK_FRAMES) ++short_reads;
+    decode_frames += frames;
+    int32_t g = audio_out_gain_q15();
+    for (size_t i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
+        int16_t l = 0, r = 0;
+        if (i < frames) { l = pcm[i * wav_channels]; r = wav_channels == 2 ? pcm[i * 2 + 1] : l; }
+        audio_set(block, (unsigned)i, l, r, g);
+    }
+    return true;
+}
+
+static void bell_strike(void) {
+    // hum, prime, minor third, fifth, octave of a bell around 520 Hz; higher partials die faster
+    static const float ratio[BELL_PARTIALS] = {0.5f, 1.0f, 1.19f, 1.5f, 2.0f};
+    static const float level[BELL_PARTIALS] = {0.28f, 0.4f, 0.24f, 0.14f, 0.18f};   // sum 1.24: no clipping
+    static const float seconds[BELL_PARTIALS] = {2.6f, 1.8f, 1.2f, 0.9f, 0.7f};   // time to -60 dB
+    for (unsigned k = 0; k < BELL_PARTIALS; ++k) {
+        bell_amp[k] = level[k];
+        bell_decay[k] = powf(0.001f, 1.0f / (seconds[k] * 44100.0f));
+        bell_step[k] = (uint32_t)(520.0f * ratio[k] * 256.0f * 256.0f / 44100.0f);
+        bell_phase[k] = 0;
+    }
+    bell_pos = 0;
+    --bell_left;
+}
+
+static bool fill_bell(uint32_t *block) {
+    int32_t g = audio_out_gain_q15();
+    bool sound = false;
+    for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
+        if (bell_pos >= bell_interval && bell_left) bell_strike();
+        float v = 0;
+        for (unsigned k = 0; k < BELL_PARTIALS; ++k) {
+            v += bell_amp[k] * (float)sine[(bell_phase[k] >> 8) & 255u];
+            bell_phase[k] += bell_step[k];
+            bell_amp[k] *= bell_decay[k];
+        }
+        if (bell_pos < 44u) v *= (float)bell_pos / 44.0f;   // 1 ms attack against a click
+        ++bell_pos;
+        audio_set(block, i, (int16_t)v, (int16_t)v, g);
+        if (bell_amp[0] > 0.0016f) sound = true;
+    }
+    return sound || bell_left;
+}
+
+static bool fill_any(uint32_t *b) {
+    switch (source) {
+    case SRC_MP3: return fill_mp3(b);
+    case SRC_PATTERN: return fill_pattern(b);
+    case SRC_WAV: return fill_wav(b);
+    case SRC_BELL: return fill_bell(b);
+    default: return fill_tone(b);
+    }
+}
+
 static void prefill(void) {
     uint32_t *b;
     while ((b = audio_out_acquire()) != NULL) {
-        bool ok = source == SRC_MP3 ? fill_mp3(b) : source == SRC_PATTERN ? fill_pattern(b) : fill_tone(b);
-        if (!ok) break;
+        if (!fill_any(b)) break;
         audio_out_commit();
     }
 }
@@ -142,6 +214,66 @@ bool player_pattern(const player_note_t *seq, unsigned count, bool loop, const c
 }
 bool player_pattern_playing(void) { return source == SRC_PATTERN; }
 
+static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
+
+// WAV: RIFF chunks are walked until "data"; "fmt " must say PCM (or extensible PCM) 16-bit, 1 or 2
+// channels, 8-48 kHz. Other chunks (LIST, markers from audio editors) are skipped. A missing file
+// returns false quietly so the caller can fall back to a built-in sound.
+bool player_wav(const char *path) {
+    player_stop();
+    if (!sd_fat32_open_read(path)) return false;
+    uint8_t h[24];
+    bool fmt_ok = false;
+    if (sd_fat32_read(h, 12) != 12 || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) goto bad;
+    for (uint32_t pos = 12; pos + 8 <= sd_fat32_size();) {
+        if (!sd_fat32_seek(pos) || sd_fat32_read(h, 8) != 8) goto bad;
+        uint32_t len = le32(h + 4);
+        if (!memcmp(h, "fmt ", 4)) {
+            if (len < 16 || sd_fat32_read(h, 16) != 16) goto bad;
+            uint16_t format = le16(h), channels = le16(h + 2), bits = le16(h + 14);
+            wav_rate = le32(h + 4); wav_channels = channels;
+            fmt_ok = (format == 1 || format == 0xFFFE) && bits == 16 && (channels == 1 || channels == 2) &&
+                     wav_rate >= 8000 && wav_rate <= 48000;
+            if (!fmt_ok) { printf("[WAV] %s: format %u, %u ch, %u bit, %lu Hz not supported (PCM 16-bit)\n", path, format,
+                                  channels, bits, (unsigned long)wav_rate); sd_fat32_close_read(); return false; }
+        } else if (!memcmp(h, "data", 4)) {
+            if (!fmt_ok) goto bad;
+            uint32_t avail = sd_fat32_size() - (pos + 8);
+            wav_left = len < avail ? len : avail;
+            source = SRC_WAV;
+            snprintf(name, sizeof name, "%s", strrchr(path, '/') ? strrchr(path, '/') + 1 : path);
+            decode_frames = 0; short_reads = 0;
+            prefill();
+            audio_out_start(wav_rate);
+            printf("[WAV] playing %s: %lu Hz, %u ch, %lu ms, volume %u %%\n", path, (unsigned long)wav_rate, wav_channels,
+                   (unsigned long)((uint64_t)wav_left * 1000u / (wav_rate * wav_channels * 2u)), audio_out_get_volume());
+            return true;
+        }
+        pos += 8u + len + (len & 1u);                       // chunks are padded to even sizes
+    }
+bad:
+    if (!fmt_ok) printf("[WAV] %s: not a playable WAV file\n", path);
+    sd_fat32_close_read();
+    return false;
+}
+bool player_wav_playing(void) { return source == SRC_WAV; }
+
+// Built-in bell: `strikes` strikes `interval_ms` apart, the last one rings out.
+bool player_bell(unsigned strikes, unsigned interval_ms) {
+    player_stop();
+    if (!strikes) return false;
+    for (unsigned i = 0; i < 256; ++i) sine[i] = (int16_t)(sinf(6.2831853f * (float)i / 256.0f) * 24000.0f);
+    bell_left = strikes; bell_interval = interval_ms * 441u / 10u;
+    for (unsigned k = 0; k < BELL_PARTIALS; ++k) bell_amp[k] = 0;
+    bell_strike();
+    source = SRC_BELL;
+    snprintf(name, sizeof name, "bell x%u", strikes);
+    prefill();
+    audio_out_start(44100u);
+    return true;
+}
+
 bool player_mp3(const char *path) {
     player_stop();
     if (!sd_fat32_open_read(path)) { printf("[MP3] cannot open %s (run sd; 8.3 names like 08/001.mp3)\n", path); return false; }
@@ -189,6 +321,7 @@ void player_stop(void) {
     paused = false;
     audio_out_stop();
     if (decoder_open) { helix_mp3_deinit(&decoder); sd_fat32_close_read(); decoder_open = false; }
+    if (source == SRC_WAV) { sd_fat32_close_read(); wav_left = 0; }
     if (was) { player_report(); puts("[I2S] stopped"); }
     source = SRC_NONE;
     name[0] = 0;
@@ -204,8 +337,7 @@ void player_service(void) {
     if (source == SRC_NONE || paused) return;
     uint32_t *b = audio_out_acquire();
     if (!b) return;
-    bool ok = source == SRC_MP3 ? fill_mp3(b) : source == SRC_PATTERN ? fill_pattern(b) : fill_tone(b);
-    if (ok) { audio_out_commit(); return; }
+    if (fill_any(b)) { audio_out_commit(); return; }
     // End of file: let the queue drain, then stop.
     if (!audio_out_queued()) { printf("[I2S] end of %s\n", name); player_stop(); }
 }

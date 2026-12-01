@@ -190,24 +190,31 @@ static bool walk_directory(uint32_t first_cluster, const uint8_t *search,
     puts("[SD-FAT] Directory scan limit (64 clusters) exceeded");
     return false;
 }
+// Directory path from the root, one or more 8.3 components ("07", "PI2CLOCK/sounds/chimes";
+// nested folders since G2 0.6.0, G1 uses one level).
 static bool resolve_directory(const char *dir, uint32_t *out) {
-    if (!dir || !dir[0] || (dir[0] == '/' && !dir[1])) {
-        *out = volume.root_cluster;
-        return true;
+    uint32_t cluster = volume.root_cluster;
+    if (dir) while (*dir == '/') ++dir;
+    while (dir && *dir) {
+        const char *end = strchr(dir, '/');
+        size_t len = end ? (size_t)(end - dir) : strlen(dir);
+        char part[13];
+        uint8_t key[11];
+        if (!len || len >= sizeof part) { puts("[SD-FAT] Directory name must be 8.3 (e.g. 07)"); return false; }
+        memcpy(part, dir, len); part[len] = 0;
+        if (!make_short_name(part, key)) {
+            puts("[SD-FAT] Directory name must be 8.3 (e.g. 07)");
+            return false;
+        }
+        fat32_entry_t entry;
+        if (!walk_directory(cluster, key, &entry, false, NULL) || !entry.directory || !valid_cluster(entry.cluster)) {
+            printf("[SD-FAT] Directory not found: %s\n", part);
+            return false;
+        }
+        cluster = entry.cluster;
+        dir = end ? end + 1 : NULL;
     }
-    if (*dir == '/') ++dir;
-    uint8_t key[11];
-    if (!make_short_name(dir, key)) {
-        puts("[SD-FAT] Directory name must be 8.3 (e.g. 07)");
-        return false;
-    }
-    fat32_entry_t entry;
-    if (!walk_directory(volume.root_cluster, key, &entry, false, NULL) ||
-        !entry.directory || !valid_cluster(entry.cluster)) {
-        printf("[SD-FAT] Directory not found: %s\n", dir);
-        return false;
-    }
-    *out = entry.cluster;
+    *out = cluster;
     return true;
 }
 bool sd_fat32_list(const char *directory) {
@@ -236,8 +243,8 @@ bool sd_fat32_file(const char *path) {
     if (!mount_volume()) return false;
     if (!path) return false;
     if (*path == '/') ++path;
-    const char *slash = strchr(path, '/');
-    char dir[13] = {0};
+    const char *slash = strrchr(path, '/');
+    char dir[64] = {0};
     const char *file_name = path;
     if (slash) {
         size_t len = (size_t)(slash - path);
@@ -306,8 +313,8 @@ bool sd_fat32_stream_start(const char *path) {
     sd_fat32_stream_stop();
     if (!mount_volume() || !path) return false;
     if (*path == '/') ++path;
-    const char *slash = strchr(path, '/');
-    char directory[13] = {0};
+    const char *slash = strrchr(path, '/');
+    char directory[64] = {0};
     const char *file = path;
     if (slash) {
         size_t len = (size_t)(slash - path);
@@ -428,8 +435,8 @@ bool sd_fat32_open_read(const char *path) {
     }
     if (!mount_volume() || !path) return false;
     if (*path == '/') ++path;
-    const char *slash = strchr(path, '/');
-    char directory[13] = {0};
+    const char *slash = strrchr(path, '/');            // nested folders since G2 0.6.0
+    char directory[64] = {0};
     const char *file = path;
     if (slash) {
         size_t len = (size_t)(slash - path);

@@ -67,6 +67,8 @@ void settings_defaults(g2_settings_t *s) {
     alarm_defaults(s->alarms);
     s->alarm_volume = 50; s->alarm_ramp = 0;
     s->clock_face = 2;
+    s->chime_mode = 1; s->chime_melody = 0; s->chime_half = 0; s->chime_volume = 40;
+    s->quiet_on = 1; s->quiet_start = 22u * 60u; s->quiet_end = 7u * 60u;
     birthday_defaults(s->birthdays);
 }
 
@@ -105,6 +107,9 @@ bool settings_load(g2_settings_t *s) {
     if (s->ui_lang > 2) s->ui_lang = 0;
     if (s->font_smooth > 1) s->font_smooth = 0;
     if (s->clock_face > 3) s->clock_face = 2;
+    if (s->chime_mode > 2) s->chime_mode = 1;
+    if (s->chime_volume > 100) s->chime_volume = 40;
+    if (s->quiet_start >= 1440u || s->quiet_end >= 1440u) { s->quiet_start = 22u * 60u; s->quiet_end = 7u * 60u; }
     s->wifi_ssid[sizeof s->wifi_ssid - 1] = 0; s->wifi_password[sizeof s->wifi_password - 1] = 0;
     return true;
 }

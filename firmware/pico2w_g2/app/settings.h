@@ -29,9 +29,17 @@ typedef struct {
     uint8_t font_smooth;     // 0 = crisp pixel font (default), 1 = anti-aliased font
     // Added in 0.4.5.
     uint8_t clock_face;      // 0 classic layout, 1 seven-segment, 2 pixel (default), 3 smooth
+    // Added in 0.6.0: hourly chime, half-hour signal, quiet hours (app/chimes.h).
+    uint8_t chime_mode;      // chime_mode_t: 0 off, 1 strikes (default), 2 double beep
+    uint8_t chime_melody;    // 1 = strike00.wav before the strikes
+    uint8_t chime_half;      // 1 = signal at half past
+    uint8_t chime_volume;    // 0..100, separate from music and alarms
+    uint8_t quiet_on;        // 1 = quiet hours on (default)
+    uint16_t quiet_start;    // minutes of the day (default 22:00)
+    uint16_t quiet_end;      // (default 07:00)
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, clock_face) + sizeof(uint8_t))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, quiet_end) + sizeof(uint16_t))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

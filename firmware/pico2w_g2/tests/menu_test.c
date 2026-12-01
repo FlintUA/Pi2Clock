@@ -77,8 +77,29 @@ int main(void) {
     assert(r.kind == MENU_R_SET_TIME && m.mode == MENU_LIST);
     assert(menu_days_in_month(2100, 2) == 28 && menu_days_in_month(2000, 2) == 29);
 
-    // LEDs > brightness 1..10
+    // Quiet hours: start in quarter hours 0..95, clamped
     menu_back(&m);
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_QUIET);
+    menu_press(&m, &ctx);
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_QUIET_START);
+    ctx.value[MI_QUIET_START] = 88;                              // 22:00
+    menu_press(&m, &ctx);
+    r = menu_rotate(&m, 10, &ctx);
+    assert(r.value == 95);
+    menu_back(&m); menu_back(&m);
+    // Signals: hourly chime off / strikes / double beep wraps
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_SIGNALS);
+    menu_press(&m, &ctx);
+    assert(menu_selected(&m) == MI_CHIME);
+    ctx.value[MI_CHIME] = 2;
+    menu_press(&m, &ctx);
+    r = menu_rotate(&m, 1, &ctx);
+    assert(r.item == MI_CHIME && r.value == 0);
+    menu_back(&m); menu_back(&m);
+    // LEDs > brightness 1..10
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_LEDS);
     menu_press(&m, &ctx);

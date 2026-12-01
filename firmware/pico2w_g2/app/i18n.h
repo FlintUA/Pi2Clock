@@ -153,6 +153,16 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_M_LED_BRIGHTNESS, "LED brightness",              "Яркость светодиодов",           "LED-Helligkeit") \
     X(T_HINT_SYNCING,     "Checking...",                 "Сверка...",                     "Abgleich...") \
     X(T_HINT_SYNC_OK,     "Time checked",                "Время сверено",                 "Zeit abgeglichen") \
+    X(T_M_QUIET,          "Quiet hours",                 "Тихие часы",                    "Ruhezeit") \
+    X(T_M_QUIET_FROM,     "Start",                       "Начало",                        "Beginn") \
+    X(T_M_QUIET_TO,       "End",                         "Конец",                         "Ende") \
+    X(T_M_SIGNALS,        "Signals",                     "Сигналы",                       "Signale") \
+    X(T_M_CHIME,          "Hourly chime",                "Бой каждый час",                "Stundenschlag") \
+    X(T_CHIME_STRIKES,    "Strikes",                     "Бой",                           "Glockenschlag") \
+    X(T_CHIME_BEEP,       "Double beep",                 "Двойной сигнал",                "Doppelpiep") \
+    X(T_M_MELODY,         "Melody before chime",         "Мелодия перед боем",            "Melodie vor dem Schlag") \
+    X(T_M_HALF,           "Half-hour signal",            "Сигнал в полчаса",              "Signal zur halben Stunde") \
+    X(T_M_CHIME_VOLUME,   "Signal volume",               "Громкость сигналов",            "Signallautstärke") \
     X(T_HINT_SYNC_FAIL,   "Check failed",                "Сверить не удалось",            "Fehlgeschlagen")
 
 typedef enum {

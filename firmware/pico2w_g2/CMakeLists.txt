@@ -21,6 +21,7 @@ add_executable(pi2clock_g2
     app/alarms.c
     app/calendar.c
     app/menu.c
+    app/chimes.c
     app/i18n.c
     app/signals.c
     app/player.c

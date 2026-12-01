@@ -11,13 +11,16 @@
 // on confirmation; MINUS or leaving the menu restores the old value.
 typedef enum {
     // top level, in this order
-    MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_LEDS, MI_NETWORK, MI_ABOUT,
+    MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_NETWORK, MI_ABOUT,
     // "Display"
     MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_FLIP,
     // "Time and date"
     MI_SYNC, MI_SET_TIME,
     // "LEDs" (0.5.1)
     MI_LED_BRIGHTNESS,
+    // "Quiet hours" and "Signals" (0.6.0)
+    MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END,
+    MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME,
     MI_COUNT,
     MI_ROOT = MI_COUNT
 } menu_item_t;

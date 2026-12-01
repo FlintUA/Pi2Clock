@@ -114,7 +114,7 @@ Example template `timer.finished` (RU): `timer_1_on + num/014 + minute_5 + finis
 
 ## 5. Sounds
 
-**Decision 2026-12-01:** the chimes and signals of G1 are converted for G2 (the user converts them from the G1 card with [tools/g2/convert_g1_sounds.py](../../../tools/g2/convert_g1_sounds.py), which needs ffmpeg). Format as the voice packs: **WAV PCM 16-bit, mono, 44.1 kHz**. All names are valid 8.3 names, so the files can be read before long names are supported. Every sound is optional: when a file is missing the firmware uses its built-in sound, so the clock never stays silent because of the card.
+**Decision 2026-12-01:** the chimes and signals of G1 are converted for G2 (the user converts them from the G1 card with [tools/g2/convert_g1_sounds.py](../../../tools/g2/convert_g1_sounds.py), which needs ffmpeg). Format as the voice packs: **WAV PCM 16-bit, mono, 44.1 kHz**. All names are valid 8.3 names, so the files can be read before long names are supported. Every sound is optional: when a file is missing the firmware uses its built-in sound, so the clock never stays silent because of the card. Firmware 0.6.0 reads `chimes/` (strike00–12, half); the other files follow with their functions. `strike01.wav` is one strike and is repeated when `strikeNN.wav` for the hour is missing.
 
 | File in `PI2CLOCK/sounds/` | From G1 | Used for |
 | --- | --- | --- |

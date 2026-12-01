@@ -5,6 +5,11 @@
 // Test sources for the I2S output: a sine tone and MP3 files from the SPI card (Helix).
 bool player_tone(unsigned hz, uint32_t sample_rate);   // continuous sine, left and right
 bool player_mp3(const char *path);                     // 8.3 path, for example 08/001.mp3
+// WAV PCM 16-bit from the card (chimes, signals, later speech); false quietly if the file is missing.
+bool player_wav(const char *path);                     // 8.3 path, folders allowed
+bool player_wav_playing(void);
+// Built-in bell strikes (hourly chime without files on the card), interval_ms apart.
+bool player_bell(unsigned strikes, unsigned interval_ms);
 // Timer/alarm signal: groups of `beeps` short 880 Hz tones, then a pause, repeated until stopped.
 bool player_alert(unsigned beeps);
 bool player_alerting(void);
