@@ -1247,6 +1247,7 @@ static void help(void) {
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
     puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card)");
+    puts("          wav-check PATH (read test) | bell [N] (built-in bell)");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
@@ -1463,6 +1464,13 @@ static void handle(char *line) {
         music_close();                              // a test file replaces the music player
         if (sd_ok) player_mp3(path); else puts("[MP3] card not ready (sd)");
     } else if (!strcmp(line, "wav") && arg) { music_close(); if (!player_wav(arg)) puts("[WAV] cannot play (missing file or format)"); }
+    else if (!strcmp(line, "wav-check") && arg) { music_close(); chime.on = false; player_wav_check(arg); }
+    else if (!strcmp(line, "bell")) {                 // bell [N]: the built-in bell, no card involved
+        int n = arg ? atoi(arg) : 3;
+        music_close(); chime.on = false;
+        audio_out_volume(settings.chime_volume);
+        player_bell((unsigned)(n < 1 ? 1 : n > 12 ? 12 : n), 2500);
+    }
     else if (!strcmp(line, "stop")) { music_close(); chime.on = chime.preview = false; player_stop(); }
     else if (!strcmp(line, "vol") && arg) { int v = atoi(arg); settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); muted = false; show_volume(); }
     else if (!strcmp(line, "flip") && arg) { settings.oled_flip = !strcmp(arg, "on"); ssd1322_flip(settings.oled_flip); }

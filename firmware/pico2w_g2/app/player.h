@@ -12,6 +12,8 @@ bool player_wav_playing(void);
 // and keeps playing without stopping the I2S output. Cleared by player_stop() and by every new source.
 typedef bool (*player_chain_fn)(char *path, unsigned size);
 void player_set_chain(player_chain_fn next);
+// Diagnosis: read speed, CRC of two reads, peak, clipping and sudden jumps of a WAV on the card.
+bool player_wav_check(const char *path);
 // Built-in bell strikes (hourly chime without files on the card), interval_ms apart.
 bool player_bell(unsigned strikes, unsigned interval_ms);
 // Timer/alarm signal: groups of `beeps` short 880 Hz tones, then a pause, repeated until stopped.

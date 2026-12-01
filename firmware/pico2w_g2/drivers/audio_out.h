@@ -23,7 +23,8 @@ uint32_t audio_out_played(void);      // blocks played since start
 void audio_out_volume(unsigned percent);
 unsigned audio_out_get_volume(void);
 static inline void audio_set(uint32_t *block, unsigned frame, int16_t left, int16_t right, int32_t gain_q15) {
-    int32_t l = ((int32_t)left * gain_q15) >> 15, r = ((int32_t)right * gain_q15) >> 15;
+    // rounded, not truncated: at low volume truncation adds a small distortion to quiet tails (0.6.3)
+    int32_t l = ((int32_t)left * gain_q15 + 16384) >> 15, r = ((int32_t)right * gain_q15 + 16384) >> 15;
     block[2 * frame] = (uint32_t)(uint16_t)l << 16;
     block[2 * frame + 1] = (uint32_t)(uint16_t)r << 16;
 }

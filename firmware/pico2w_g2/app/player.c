@@ -295,6 +295,55 @@ bool player_wav(const char *path) {
     return true;
 }
 void player_set_chain(player_chain_fn next) { chain = next; }
+
+// Diagnosis (0.6.3, crackle in strikes): reads the samples twice and reports read speed, whether both
+// reads agree (CRC), the peak, clipped samples and sudden jumps between neighbouring samples (clicks
+// in the data as the clock reads it). Compare with the same file analysed on a PC.
+static uint32_t crc_update(uint32_t c, const uint8_t *b, size_t n) {
+    while (n--) { c ^= *b++; for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & -(c & 1u)); }
+    return c;
+}
+bool player_wav_check(const char *path) {
+    player_stop();
+    uint32_t crc[2] = {0, 0};
+    for (int pass = 0; pass < 2; ++pass) {
+        if (!wav_open(path, false)) { printf("[WAV-CHECK] cannot open %s\n", path); return false; }
+        uint32_t total = wav_left, c = 0xFFFFFFFFu, clipped = 0, jumps = 0, worst_at = 0;
+        int peak = 0, worst = 0, prev[2] = {0, 0};
+        uint64_t t0 = time_us_64(), frame = 0;
+        while (wav_left) {
+            size_t want = sizeof pcm < wav_left ? sizeof pcm : wav_left;
+            want -= want % (wav_channels * 2u);
+            if (!want) break;
+            size_t got = sd_fat32_read(pcm, want);
+            if (got != want) { printf("[WAV-CHECK] short read at %lu\n", (unsigned long)(total - wav_left)); break; }
+            wav_left -= (uint32_t)got;
+            c = crc_update(c, (const uint8_t *)pcm, got);
+            if (pass) continue;
+            for (size_t i = 0; i < got / 2; ++i) {
+                int v = pcm[i], ch = (int)(i % wav_channels), a = v < 0 ? -v : v, d = v - prev[ch];
+                if (a > peak) peak = a;
+                if (a >= 32767) ++clipped;
+                if (d < 0) d = -d;
+                if (frame && d > 12000) { ++jumps; if (d > worst) { worst = d; worst_at = (uint32_t)(frame * 1000u / wav_rate); } }
+                prev[ch] = v;
+                if (ch == (int)wav_channels - 1) ++frame;
+            }
+        }
+        uint32_t us = (uint32_t)(time_us_64() - t0);
+        crc[pass] = ~c;
+        if (!pass)
+            printf("[WAV-CHECK] %s: %lu Hz, %u ch, %lu bytes, read %lu KB/s (needs %lu), peak %d (%.1f dBFS), clipped %lu, "
+                   "jumps >12000: %lu (largest %d at %lu ms)\n", path, (unsigned long)wav_rate, wav_channels, (unsigned long)total,
+                   (unsigned long)(us ? (uint64_t)total * 1000u / us : 0), (unsigned long)(wav_rate * wav_channels * 2u / 1000u),
+                   peak, peak ? 20.0 * log10((double)peak / 32768.0) : -99.0, (unsigned long)clipped, (unsigned long)jumps, worst,
+                   (unsigned long)worst_at);
+        sd_fat32_close_read();
+    }
+    printf("[WAV-CHECK] CRC %08lx / %08lx: %s\n", (unsigned long)crc[0], (unsigned long)crc[1],
+           crc[0] == crc[1] ? "both reads agree" : "READS DIFFER (card or bus errors)");
+    return true;
+}
 bool player_wav_playing(void) { return source == SRC_WAV; }
 
 // Built-in bell: `strikes` strikes `interval_ms` apart, the last one rings out.
