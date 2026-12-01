@@ -423,3 +423,7 @@ Individual key backlights, if ever wanted, through a LED driver or MCP23017 outp
 - Enclosure dimensions, the microphone chamber and the panel LEDs are designed separately.
 - Two timers (decided 2026-11-29, originally three) are a G2 requirement; G1 has one countdown and five alarms.
 - G2 takes over G1's NTP, browser control, Bluetooth A2DP and A/B OTA only after implementation and a resource check.
+
+## Audio crackle and pin drive (2026-12-01)
+
+On the prototype a crackle "like a vinyl record" was heard during sounds read from the card. Diagnosis with firmware 0.6.3-0.6.6 (`bell`, `tone`, `iso`, `sd-load`, `pad-drive`): not the WAV files (clean on a PC), not the PIO clock divider (the same with an exact divider of 25), not the amplifier supply (1000 uF + 100 nF added, unchanged), but the traffic on the shared SPI bus of card and display: the fast, strong edges coupled into the audio path (touching the amplifier board changed the crackle). With 2 mA drive and slow edges on the SPI and I2S pins the crackle disappeared; firmware 0.6.7 sets this at start. For a PCB: keep the SPI lines short and away from the amplifier and speaker lines, give card and display their own decoupling (100 nF + 10 uF at each module) and a ground return that does not run through the amplifier, consider series resistors (33-100 ohm) at the Pico on SCK and MOSI.

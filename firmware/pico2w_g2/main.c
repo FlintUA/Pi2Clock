@@ -151,6 +151,14 @@ static struct {
 static int chime_volume_draft = -1;  // SETTINGS → Signals → volume being changed
 // Crackle diagnosis (0.6.5): switch off one activity at a time while a sound plays (`iso`).
 static bool iso_display, iso_leds, iso_wifi;
+// Pin drive (0.6.7, from the 0.6.6 diagnosis): the fast, strong edges of the SPI bus (card and display)
+// crackled in the speaker; 2 mA with slow edges on SPI and I2S removed it. Set at start; `pad-drive`
+// changes it until the next restart.
+static const uint spi_pins[] = {G2_PIN_SPI_SCK, G2_PIN_SPI_MOSI, G2_PIN_SD_CS, G2_PIN_OLED_CS, G2_PIN_OLED_DC};
+static const uint i2s_pins[] = {G2_PIN_I2S_BCLK, G2_PIN_I2S_BCLK + 1, G2_PIN_I2S_DIN};
+static void pads_set(const uint *pins, unsigned count, enum gpio_drive_strength d, enum gpio_slew_rate sr) {
+    for (unsigned i = 0; i < count; ++i) { gpio_set_drive_strength(pins[i], d); gpio_set_slew_rate(pins[i], sr); }
+}
 static bool sd_load;                  // 0.6.6: read card sectors continuously (WAV-like bus traffic) during a tone
 static void sd_load_service(void) {
     static uint8_t buf[512];
@@ -1511,13 +1519,11 @@ static void handle(char *line) {
         enum gpio_drive_strength d = ma <= 2 ? GPIO_DRIVE_STRENGTH_2MA : ma <= 4 ? GPIO_DRIVE_STRENGTH_4MA :
                                      ma <= 8 ? GPIO_DRIVE_STRENGTH_8MA : GPIO_DRIVE_STRENGTH_12MA;
         enum gpio_slew_rate sr = n == 3 && !strcmp(fast, "fast") ? GPIO_SLEW_RATE_FAST : GPIO_SLEW_RATE_SLOW;
-        static const uint spi_pins[] = {G2_PIN_SPI_SCK, G2_PIN_SPI_MOSI, G2_PIN_SD_CS, G2_PIN_OLED_CS, G2_PIN_OLED_DC};
-        static const uint i2s_pins[] = {G2_PIN_I2S_BCLK, G2_PIN_I2S_BCLK + 1, G2_PIN_I2S_DIN};
         const uint *pins = !strcmp(grp, "spi") ? spi_pins : !strcmp(grp, "i2s") ? i2s_pins : NULL;
         unsigned count = pins == spi_pins ? COUNT_OF(spi_pins) : COUNT_OF(i2s_pins);
         if (n < 2 || !pins) puts("[ISO] usage: pad-drive spi|i2s 2|4|8|12 [fast]");
         else {
-            for (unsigned i = 0; i < count; ++i) { gpio_set_drive_strength(pins[i], d); gpio_set_slew_rate(pins[i], sr); }
+            pads_set(pins, count, d, sr);
             printf("[ISO] %s pins: %u mA, %s edges (until restart)\n", grp, ma <= 2 ? 2 : ma <= 4 ? 4 : ma <= 8 ? 8 : 12,
                    sr == GPIO_SLEW_RATE_FAST ? "fast" : "slow");
         }
@@ -1591,6 +1597,8 @@ int main(void) {
     bme280_init();
     inputs_init((touch_polarity_t)settings.touch_polarity);
     audio_out_init();
+    pads_set(spi_pins, COUNT_OF(spi_pins), GPIO_DRIVE_STRENGTH_2MA, GPIO_SLEW_RATE_SLOW);   // see pads_set()
+    pads_set(i2s_pins, COUNT_OF(i2s_pins), GPIO_DRIVE_STRENGTH_2MA, GPIO_SLEW_RATE_SLOW);
     audio_out_volume(settings.volume);
     leds_init();
     leds_brightness(settings.led_brightness);
