@@ -18,7 +18,7 @@ uint32_t audio_out_rate(void);
 uint32_t *audio_out_acquire(void);
 void audio_out_commit(void);
 unsigned audio_out_queued(void);
-uint32_t audio_out_underruns(void);   // blocks replaced by silence since start
+uint32_t audio_out_underruns(void);   // gaps inside the sound since start (silence, then data again)
 uint32_t audio_out_played(void);      // blocks played since start
 void audio_out_volume(unsigned percent);
 unsigned audio_out_get_volume(void);

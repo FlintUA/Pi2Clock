@@ -1265,8 +1265,9 @@ static void status(void) {
 
 static void sd_start(void) {
     gpio_put(G2_PIN_SD_CS, 1);
+    sd_spi_set_data_hz(G2_SPI_HZ);        // also after a re-initialisation (0.6.4: it fell back to 4 MHz)
     sd_ok = sd_spi_ensure_fat32();
-    spi_set_baudrate(spi1, G2_SPI_HZ);    // the SD driver initialises at 4 MHz; the prototype needs 2 MHz
+    spi_set_baudrate(spi1, G2_SPI_HZ);
     printf("[SD] %s\n", sd_ok ? "FAT32 ready (2 MHz)" : "not ready");
     scan_music();
 }

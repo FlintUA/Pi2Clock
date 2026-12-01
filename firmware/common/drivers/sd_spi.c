@@ -38,6 +38,24 @@ bool sd_spi_ensure_fat32(void) {
 bool sd_spi_card_ready(void) { return sd_info.ready && sd_info.fat_type == 32u; }
 void sd_spi_allow_retry(void) { sd_auto_attempted = false; }
 
+// Data clock after initialisation: 4 MHz (G1); G2 sets 2 MHz for its prototype (sd-stress showed
+// wrong data above that). Kept for every re-initialisation after an error.
+static uint32_t data_hz = 4000000u;
+void sd_spi_set_data_hz(uint32_t hz) { data_hz = hz; if (sd_info.ready) spi_set_baudrate(SD_SPI, data_hz); }
+static uint32_t crc_errors;
+uint32_t sd_spi_crc_errors(void) { return crc_errors; }
+
+// CRC16-CCITT (polynomial 0x1021, start 0) of a data block, as the card sends it after the 512 bytes.
+static uint16_t crc16(const uint8_t *p, unsigned n) {
+    uint16_t c = 0;
+    while (n--) {
+        c ^= (uint16_t)(*p++ << 8);
+        for (int k = 0; k < 8; ++k) c = (uint16_t)(c & 0x8000u ? ((unsigned)c << 1) ^ 0x1021u : (unsigned)c << 1);
+    }
+    return c;
+}
+uint16_t sd_spi_crc16(const uint8_t *data, unsigned count) { return crc16(data, count); }
+
 static uint8_t xfer(uint8_t b){
     uint8_t rx = 0xff;
     spi_write_read_blocking(SD_SPI, &b, &rx, 1);
@@ -146,32 +164,40 @@ bool sd_spi_init_card(void){
         deselect();
         if(r!=0){printf("[SD] CMD16 failed R1=0x%02x\n",r);return false;}
     }
-    spi_set_baudrate(SD_SPI,4000000);
+    spi_set_baudrate(SD_SPI,data_hz);
     sd_info.ready=true;
     printf("[SD] SPI1 initialized: %s, bus=%lu Hz, read-only\n",
            sd_info.high_capacity ? "SDHC/SDXC" : "SDSC",
            (unsigned long)spi_get_baudrate(SD_SPI));
     return true;
 }
+// One sector; the data CRC16 is checked and a damaged transfer is read again (up to three times).
 bool sd_spi_read_sector(uint32_t lba,uint8_t *dst){
     if(!sd_info.ready || dst==NULL)return false;
     uint32_t addr=sd_info.high_capacity ? lba : lba*512u;
-    uint8_t r=command(17,addr,0x01);
-    if(r!=0){printf("[SD] CMD17 lba=%lu R1=0x%02x\n",(unsigned long)lba,r);deselect();sd_info.ready=false;return false;}
-    uint8_t token=0xff;
-    // 4 MHz, around 250 ms timeout, leave an upper bound even on absent card.
-    for(unsigned i=0;i<125000;i++){
-        token=xfer(0xff);
-        if(token!=0xff)break;
+    for(int attempt=0;attempt<3;attempt++){
+        uint8_t r=command(17,addr,0x01);
+        if(r!=0){printf("[SD] CMD17 lba=%lu R1=0x%02x\n",(unsigned long)lba,r);deselect();sd_info.ready=false;return false;}
+        uint8_t token=0xff;
+        // 4 MHz, around 250 ms timeout, leave an upper bound even on absent card.
+        for(unsigned i=0;i<125000;i++){
+            token=xfer(0xff);
+            if(token!=0xff)break;
+        }
+        if(token!=0xfe){
+            printf("[SD] Read token lba=%lu: 0x%02x\n",(unsigned long)lba,token);
+            deselect();sd_info.ready=false;return false;
+        }
+        spi_read_blocking(SD_SPI,0xff,dst,512);      // whole block at once (was byte by byte)
+        uint8_t c[2];
+        spi_read_blocking(SD_SPI,0xff,c,2);
+        deselect();
+        if(((uint16_t)(c[0]<<8)|c[1])==crc16(dst,512))return true;
+        ++crc_errors;
+        if(attempt==0)printf("[SD] CRC error lba=%lu, reading again\n",(unsigned long)lba);
     }
-    if(token!=0xfe){
-        printf("[SD] Read token lba=%lu: 0x%02x\n",(unsigned long)lba,token);
-        deselect();sd_info.ready=false;return false;
-    }
-    for(int i=0;i<512;i++)dst[i]=xfer(0xff);
-    xfer(0xff);xfer(0xff); // CRC16 discarded in first read-only test
-    deselect();
-    return true;
+    printf("[SD] lba=%lu: CRC wrong three times\n",(unsigned long)lba);
+    return false;
 }
 bool sd_spi_probe_fat(void){
     if(!sd_spi_read_sector(0,sector))return false;

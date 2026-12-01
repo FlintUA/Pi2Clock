@@ -26,7 +26,7 @@ Moved without code changes: `app/` (alarm engine, birthday, civil time, countdow
 
 ## Step 2: G2 program skeleton (`firmware/pico2w_g2`)
 
-Status 2026-11-29: version 0.1.0 written ([README](../../../firmware/pico2w_g2/README.md)), builds without warnings; first run on the prototype pending. Not yet in 0.1: OTA, host tests for G2 logic, decoder on the second core, SD data-CRC check (the shared driver is unchanged; the bus runs at 2 MHz).
+Status 2026-11-29: version 0.1.0 written ([README](../../../firmware/pico2w_g2/README.md)), builds without warnings; first run on the prototype pending. Not yet in 0.1: OTA, host tests for G2 logic, decoder on the second core, SD data-CRC check (the shared driver is unchanged; the bus runs at 2 MHz). The data-CRC check with retry came with 0.6.4.
 
 Identity: model "Pi2Clock G2", build IDs `g2-…`, OTA target `0x23500202`, tags `g2-vX.Y.Z`, version line starting at 0.1.0. Contents of the first candidate:
 

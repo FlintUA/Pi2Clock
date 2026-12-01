@@ -5,6 +5,7 @@
 #include "pico/stdlib.h"
 #include "audio_out.h"
 #include "sd_fat32.h"
+#include "sd_spi.h"
 #include "helix_mp3.h"
 
 static enum { SRC_NONE, SRC_TONE, SRC_MP3, SRC_ALERT, SRC_PATTERN, SRC_WAV, SRC_BELL } source;
@@ -325,6 +326,7 @@ bool player_wav_check(const char *path) {
                 if (a > peak) peak = a;
                 if (a >= 32767) ++clipped;
                 if (d < 0) d = -d;
+                // a high, loud beep has steps of this size too: meaningful for strikes and music only
                 if (frame && d > 12000) { ++jumps; if (d > worst) { worst = d; worst_at = (uint32_t)(frame * 1000u / wav_rate); } }
                 prev[ch] = v;
                 if (ch == (int)wav_channels - 1) ++frame;
@@ -340,8 +342,9 @@ bool player_wav_check(const char *path) {
                    (unsigned long)worst_at);
         sd_fat32_close_read();
     }
-    printf("[WAV-CHECK] CRC %08lx / %08lx: %s\n", (unsigned long)crc[0], (unsigned long)crc[1],
-           crc[0] == crc[1] ? "both reads agree" : "READS DIFFER (card or bus errors)");
+    printf("[WAV-CHECK] CRC %08lx / %08lx: %s; card CRC errors corrected so far: %lu\n", (unsigned long)crc[0],
+           (unsigned long)crc[1], crc[0] == crc[1] ? "both reads agree" : "READS DIFFER (card or bus errors)",
+           (unsigned long)sd_spi_crc_errors());
     return true;
 }
 bool player_wav_playing(void) { return source == SRC_WAV; }
