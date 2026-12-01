@@ -190,7 +190,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 **Decision 2026-11-30 (variant A of three mock-ups), G2 0.4.4:** the NTP text ("Wi-Fi  NTP 3 min ago") left the clock screen — it means nothing to most users. The bottom left shows icons instead:
 
 - **Wi-Fi:** 1–3 lit arcs from the signal strength (≥ −60 / −70 / −80 dBm) when connected; blinking while connecting after start-up; dim and crossed with "Нет сети" when the network is lost; nothing when no network is set (the clock is used offline).
-- **Sound off:** a crossed speaker while muted. **Quiet hours:** a crescent moon while they are on now (0.7.1). A Bluetooth speaker icon follows with that function.
+- **Sound off:** a crossed speaker while muted. **Quiet hours:** a speaker with "zz" while they are on now (0.7.2, user choice; 0.7.1 showed a moon). A Bluetooth speaker icon follows with that function.
 - "Время не сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day (or not since start-up, after ten minutes).
 - The rest of the line keeps timers, music and notices; the pressure stays at the right. Network details (name, address, signal, last time check) move to SETTINGS → Сеть (0.5.0).
 
