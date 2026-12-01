@@ -10,8 +10,11 @@
     "enabled": false
   },
   "timers": {
-    "count": 3
+    "count": 2
   },
   "rtc_optional": true,
-  "wifi_credentials": "DO_NOT_STORE_PLAINTEXT_ON_SD"
+  "wifi_credentials": "DO_NOT_STORE_PLAINTEXT_ON_SD",
+  "alarms": {
+    "count": 10
+  }
 }
