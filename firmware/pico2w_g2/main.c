@@ -1795,6 +1795,11 @@ int main(void) {
             view.playing = mp.on ? playing : NULL;
             view.music_line = mp.on ? music_line : NULL;
             view.clock_face = settings.clock_face;
+            {                                                   // quiet hours now (chime silent): moon icon
+                chime_cfg_t qc = chime_config();
+                const ds1302_datetime_t *ql = trusted_local();
+                view.quiet = ql && chime_quiet(&qc, ql->hour * 60u + ql->minute);
+            }
             update_alarm_view();
             for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
                 view.timers[i] = (ui_timer_t){timers[i].state, g2_timer_remaining_s(&timers[i], now), timers[i].started_s, timers[i].duration_s};

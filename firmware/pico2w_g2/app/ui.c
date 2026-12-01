@@ -59,6 +59,17 @@ static int icon_wifi(int x, int y, unsigned level, bool dim, bool crossed) {
     return x + 16;
 }
 
+// Crescent moon: quiet hours are on now (0.7.1, user request: show the quiet mode on the screen).
+static int icon_moon(int x, int y) {
+    static const char *const rows[9] = {
+        "...#.....", ".##......", ".##......", "###......", "###......", "####.....", ".####....",
+        ".#######.", "...###..."};
+    for (int r = 0; r < 9; ++r)
+        for (int c = 0; c < 9; ++c)
+            if (rows[r][c] == '#') fb_pixel(x + c, y + r, 12);
+    return x + 12;
+}
+
 static int icon_muted(int x, int y) {                 // speaker with a cross
     static const char *const rows[9] = {
         "...#.....", "..##.....", "####.#..#", "####..##.", "####..##.", "####.#..#", "..##.....",
@@ -521,6 +532,7 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now) {
     else if (v->wifi == UI_WIFI_CONNECTING) *bx = (blink & 1u) ? icon_wifi(*bx, 53, 3, false, false) : *bx + 16;
     else if (v->wifi == UI_WIFI_OFFLINE) *bx = icon_wifi(*bx, 53, 3, true, true);
     if (v->muted) *bx = icon_muted(*bx, 53);
+    if (v->quiet) *bx = icon_moon(*bx, 53);
 }
 
 // ---- SETTINGS menu (0.5.0) ----------------------------------------------------------------------
