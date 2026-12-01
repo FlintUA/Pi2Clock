@@ -1,8 +1,8 @@
 # G2 microSD layout, offline and network data
 
-> **Status (2026-11-23): specification for the new G2 card.** The firmware versions so far (0.1–0.3) use a smaller interim layout with 8.3 names: see [Interim layout](#interim-layout-g2-firmware-0103). The G1 cards are described in [doc/SD_CARD.md](../../SD_CARD.md). Not compatible with the numbered folders 01–19 of the G1 DFPlayer cards. The skeleton in [`sound/g2_sdcard`](../../../sound/g2_sdcard/) contains only folders and example JSON, no audio. Translated and structured from the user's `Pi2Clock_G2_SD_LAYOUT.md` ([original](sources/docs/Pi2Clock_G2_SD_LAYOUT.md)); review notes are marked **Review**.
+> **Status (2026-11-23): specification for the new G2 card.** The firmware versions so far (0.1–0.5) use a smaller interim layout with 8.3 names: see [Interim layout](#interim-layout-g2-firmware-0105). The move to `/PI2CLOCK/` with long names is planned next (decision 2026-12-01). The G1 cards are described in [doc/SD_CARD.md](../../SD_CARD.md). Not compatible with the numbered folders 01–19 of the G1 DFPlayer cards. The skeleton in [`sound/g2_sdcard`](../../../sound/g2_sdcard/) contains only folders and example JSON, no audio. Translated and structured from the user's `Pi2Clock_G2_SD_LAYOUT.md` ([original](sources/docs/Pi2Clock_G2_SD_LAYOUT.md)); review notes are marked **Review**.
 
-## Interim layout (G2 firmware 0.1–0.3)
+## Interim layout (G2 firmware 0.1–0.5)
 
 Until FatFs with long names and the manifest exist, the G2 firmware reads the card with the shared read-only FAT32 driver (`firmware/common/drivers/sd_fat32.c`, 8.3 names, at 2 MHz on the prototype). Files it requests:
 
@@ -52,10 +52,10 @@ microSD (FAT32)
     │   │   ├── disco/
     │   │   └── ru_music/
     │   └── playlists/                 # later
-    ├── sounds/
-    │   ├── ui/                        # click, confirm, error
-    │   ├── alerts/                    # timer_done, alarm, battery_low
-    │   └── chimes/                    # hourly, half_hour
+    ├── sounds/                        # see section 5
+    │   ├── ui/                        # click.wav, beep2.wav
+    │   ├── alerts/                    # birthday.wav, signal.wav, prewarn.wav
+    │   └── chimes/                    # strike01–12.wav, melody.wav, half.wav
     ├── cache/
     │   ├── weather/                   # optional cached forecasts
     │   └── ntp/                       # optional last successful sync
@@ -98,20 +98,38 @@ If a file is deleted or renamed, its `track_id` becomes unavailable: the player 
 - `voice.json`: ID, language, display name, licence, audio parameters, grammar rule set, `installed=false` until audio exists and has been validated, list of supported phrases.
 - `phrases/` for **complete fixed** phrases (`system.ready.wav`, `wifi.connected.wav`); `tokens/` for numbers, dates, units, ordinals; `templates/` for grammar rules that assemble messages. A variable such as `[TIME]` is never stored as a whole WAV.
 
+Token subfolders follow the recording scripts (`doc/generations/g2/recording/<lang>.csv`, the register of every file): RU `num`, `num_f`, `num_f_acc`, `ord_n`, `ord_g`, `month_g`, `units`, `weekday`, `words`; DE `num`, `num_ein`, `num_f`, `num_f_dat`, `ord_n`, `month`, `units`, `weekday`, `words`.
+
 ```text
 voices/ru-RU/female_01/phrases/system.ready.wav
-voices/ru-RU/female_01/phrases/sound.enabled.wav
-voices/ru-RU/female_01/tokens/timer/first.wav
-voices/ru-RU/female_01/tokens/numbers/14.wav
-voices/ru-RU/female_01/tokens/units/minutes_acc_many.wav
-voices/de-DE/female_01/phrases/system.ready.wav
-voices/de-DE/female_01/tokens/timer/one.wav
-voices/de-DE/female_01/tokens/units/minuten_plural.wav
+voices/ru-RU/female_01/tokens/words/timer_1_on.wav     «Первый таймер на»
+voices/ru-RU/female_01/tokens/num/014.wav              «четырнадцать»
+voices/ru-RU/female_01/tokens/units/minute_5.wav       «минут»
+voices/ru-RU/female_01/tokens/words/finished.wav       «завершён»
+voices/de-DE/female_01/tokens/words/timer_1_on.wav     „Timer eins auf"
+voices/de-DE/female_01/tokens/units/minute_n.wav       „Minuten"
 ```
 
-Example template `timer.finished` (RU): `timer_first + timer_on + number_14 + minutes_acc_many + timer_finished` → «Первый таймер на четырнадцать минут завершён» ("The first timer of fourteen minutes has finished"). The German template is built independently with German word order, not translated token by token. Details: [VOICE.md](VOICE.md).
+Example template `timer.finished` (RU): `timer_1_on + num/014 + minute_5 + finished` → «Первый таймер на четырнадцать минут завершён» ("The first timer of fourteen minutes has finished"). The German template is built independently with German word order, not translated token by token. Details: [VOICE.md](VOICE.md).
 
-## 5. What the card must hold for offline operation
+## 5. Sounds
+
+**Decision 2026-12-01:** the chimes and signals of G1 are converted for G2 (the user converts them from the G1 card with [tools/g2/convert_g1_sounds.py](../../../tools/g2/convert_g1_sounds.py), which needs ffmpeg). Format as the voice packs: **WAV PCM 16-bit, mono, 44.1 kHz**. All names are valid 8.3 names, so the files can be read before long names are supported. Every sound is optional: when a file is missing the firmware uses its built-in sound, so the clock never stays silent because of the card.
+
+| File in `PI2CLOCK/sounds/` | From G1 | Used for |
+| --- | --- | --- |
+| `chimes/strike01.wav` … `strike12.wav` | `18/001`–`012` | Hourly chime, number of strikes (12 at 0:00 and 12:00) |
+| `chimes/melody.wav` | `18/000` | Chime melody before the strikes (optional setting) |
+| `chimes/half.wav` | `07/015` | Half-hour double beep |
+| `alerts/birthday.wav` | `07/000` | Birthday melody; the built-in melody stays selectable (the user likes both) |
+| `alerts/signal.wav` | `07/013` | The G1 timer and alarm signal; the built-in signal stays selectable and is the default |
+| `alerts/prewarn.wav` | `19/001` | Timer pre-warning tick |
+| `ui/click.wav` | `07/016` | Short click for touch feedback (later, optional) |
+| `ui/beep2.wav` | `19/002` | Two short beeps (spare) |
+
+`07/015` and `07/016` exist only on the user's working G1 card, not in the repository copy ([doc/SD_CARD.md](../../SD_CARD.md)). Converted from the repository copy the set is about 28 MB, most of it the long strike files. Until 0.6 the interim `birthday.mp3` in the card root keeps working.
+
+## 6. What the card must hold for offline operation
 
 **Required for full offline sound:** speech files with their manifests (at least one voice for RU and DE), `sounds/alerts/` and `sounds/chimes/`, and optionally music with its catalog. Clock and timers must work **without** the SD card, then without voice and music; a minimal beep from Flash (or PIO) plus OLED and WS2812 indication is mandatory for critical events.
 
@@ -119,7 +137,7 @@ Example template `timer.finished` (RU): `timer_first + timer_on + number_14 + mi
 
 **Timers after a reset:** restoring a running timer requires a trustworthy clock and a saved state; without an RTC and a dedicated journal, keeping a running timer across a full power loss cannot be promised.
 
-## 6. With a network
+## 7. With a network
 
 - Wi-Fi and Bluetooth drivers are part of the firmware, not files on the card.
 - NTP corrects the clock; DST for Europe/Berlin is computed by the firmware rules (as in G1). A DS3231 receives the correction; without NTP use the RTC or manual setting with a validity indicator.
@@ -127,15 +145,15 @@ Example template `timer.finished` (RU): `timer_first + timer_on + number_14 + mi
 - Browser control, permissions and A/B OTA come from G1 and keep critical settings in Flash; the SD card is only for temporary files, logs and exports. OTA writes must not conflict with audio or display and never erase the active slot without verification.
 - Bluetooth A2DP from G1 keeps the saved addresses and names, but G2 must verify I2S, MP3, SD, OLED and CYW43 working together. The built-in speaker plays a mono mix of L+R; Bluetooth keeps stereo.
 
-## 7. Audio formats and resources
+## 8. Audio formats and resources
 
-- Speech (decision 2026-11-30): PCM WAV mono 16-bit at **44.1 kHz** for phrases and tokens (no MP3 encoder delay, no audible joins, no resampling). Music stays MP3.
+- Speech (decision 2026-11-30) and sounds (2026-12-01): PCM WAV mono 16-bit at **44.1 kHz** for phrases, tokens, chimes and signals (no MP3 encoder delay, no audible joins, no resampling). Music stays MP3.
 - OLED 256×64 at 4 bits per pixel = 8,192 bytes of frame buffer. Never hold a whole MP3 in RAM; read in chunks. Serialise the shared SPI1 between SD and OLED (separate CS).
 - An early build may use 8.3 names, but that is not the requested folder hierarchy; the real plan needs VFAT long names and recursive traversal. A `manifest.json` validator is required for a G2 release.
 
 **Review:** the G1 pipeline converts everything to 44.1 kHz (Bluetooth requires it; the I2S clock can stay at 44.1 kHz too). Speech recorded at 22.05 kHz converts by an exact factor of two; 16 or 24 kHz needs fractional resampling, which G1 already has (linear interpolation for 32 and 48 kHz). Either works; 22.05 kHz is the simplest and about the same card space as 24 kHz. **Decided 2026-11-30: 44.1 kHz** (the user prefers a clear, bright voice; card space is no concern: about 40 MB per voice).
 
-## 8. Open questions
+## 9. Open questions
 
 - Licence and a complete set of WAV files for every installed voice pack (RU and DE male/female first).
 - OLED and card current; the 3.3 V regulator and power path.
