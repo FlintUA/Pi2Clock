@@ -176,6 +176,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 **Scheme approved 2026-12-01, G2 0.6.0** (logic in `firmware/pico2w_g2/app/chimes.c`, host test `g2_chimes`):
 
 - **Strikes:** at the full hour as many strikes as the hour on a 12-hour dial (12 at 0:00 and 12:00). With "melody before the chime" on, `chimes/strike00.wav` (the introductory melody of an old clock) plays first. The strikes come from `chimes/strikeNN.wav` (a file with N strikes, as on the G1 card); without it `chimes/strike01.wav` — one strike of the old clock — is repeated N times (user 2026-12-01); without that a built-in bell sounds (a decaying bell tone, one strike every 2.5 s).
+- Consecutive files (melody, strikes) play as one continuous sound: the player chains them without stopping the output (0.6.2).
 - **Double beep:** the built-in two short beeps of electronic watches (Montana style, user choice); later a voice option ("Четырнадцать часов").
 - **Half past:** `chimes/half.wav` (the G1 double beep) or one built-in short beep.
 - **Silent when:** quiet hours, muted (volume encoder), or the player is busy (music, alarm, timer signal, birthday melody, previews) — then the chime is skipped, not delayed. An alarm or timer that starts during a chime ends it.

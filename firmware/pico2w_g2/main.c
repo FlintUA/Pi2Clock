@@ -136,9 +136,14 @@ static bool audio_reserved(void) { return alarms.ringing >= 0 || birthday_melody
 
 // Hourly chime, half-hour signal (0.6.0). A chime plays its steps one after another; anything else
 // that takes the player (alarm, timer, music) ends it. Files: PI2CLOCK/sounds/chimes/ (SD_LAYOUT.md).
+// The steps of app/chimes.c are resolved into actions when the chime starts (which files exist), so
+// consecutive WAV files are chained without a gap (0.6.2; 0.6.1 stopped and restarted the I2S
+// output between strikes, which clicked).
+typedef enum { ACT_WAV, ACT_BELL, ACT_BEEP2, ACT_BEEP1 } chime_act_kind_t;
+typedef struct { chime_act_kind_t kind; uint8_t count; char file[16]; } chime_action_t;
 static struct {
     bool on, preview;
-    chime_step_t steps[CHIME_MAX_STEPS];
+    chime_action_t act[CHIME_MAX_STEPS];
     unsigned n, i;
     char source[32];               // what the player plays for the chime (to notice a takeover)
 } chime;
@@ -711,37 +716,62 @@ static void chime_stop(void) {
     chime.on = chime.preview = false;
 }
 
-static bool chime_wav(const char *file) {
+static bool chime_file_exists(const char *file) {
     char path[48];
     snprintf(path, sizeof path, CHIME_DIR "%s", file);
-    return sd_ok && player_wav(path);
+    bool ok = sd_ok && sd_fat32_open_read(path);
+    if (ok) sd_fat32_close_read();
+    return ok;
 }
 
-// Starts the current step; returns false when it plays nothing (then the next step follows).
-static bool chime_step(void) {
-    chime_step_t *st = &chime.steps[chime.i];
+static void chime_add(chime_act_kind_t k, unsigned count, const char *file) {
+    if (chime.n >= CHIME_MAX_STEPS) return;
+    chime_action_t *a = &chime.act[chime.n++];
+    a->kind = k; a->count = (uint8_t)count;
+    snprintf(a->file, sizeof a->file, "%s", file ? file : "");
+}
+
+// Steps -> actions. Only called while the player is idle (the card has one file cursor).
+static void chime_resolve(const chime_step_t *steps, unsigned n) {
+    chime.n = 0;
     char f[16];
-    switch (st->kind) {
-    case STEP_MELODY: return chime_wav("strike00.wav");
-    case STEP_STRIKES: {
-        snprintf(f, sizeof f, "strike%02u.wav", st->count);
-        if (chime_wav(f)) return true;
-        // no file with N strikes: strike01.wav N times (user 2026-12-01: strike01 is one strike)
-        chime_step_t e[CHIME_MAX_STEPS];
-        unsigned k = chime_expand_strikes(st, e);
-        for (unsigned j = 0; j < k && chime.i + j < CHIME_MAX_STEPS; ++j) chime.steps[chime.i + j] = e[j];
-        chime.n = chime.i + k;
-        return chime_step();
+    for (unsigned k = 0; k < n; ++k) {
+        switch (steps[k].kind) {
+        case STEP_MELODY: if (chime_file_exists("strike00.wav")) chime_add(ACT_WAV, 1, "strike00.wav"); break;
+        case STEP_STRIKES:
+            snprintf(f, sizeof f, "strike%02u.wav", steps[k].count);
+            if (chime_file_exists(f)) chime_add(ACT_WAV, 1, f);
+            // no file with N strikes: strike01.wav N times (user 2026-12-01: strike01 is one strike)
+            else if (chime_file_exists("strike01.wav")) for (unsigned j = 0; j < steps[k].count; ++j) chime_add(ACT_WAV, 1, "strike01.wav");
+            else chime_add(ACT_BELL, steps[k].count, NULL);        // no file: built-in bell
+            break;
+        case STEP_STRIKE1:
+            if (chime_file_exists("strike01.wav")) chime_add(ACT_WAV, 1, "strike01.wav"); else chime_add(ACT_BELL, 1, NULL);
+            break;
+        case STEP_BEEP2: chime_add(ACT_BEEP2, 1, NULL); break;
+        case STEP_HALF: if (chime_file_exists("half.wav")) chime_add(ACT_WAV, 1, "half.wav"); else chime_add(ACT_BEEP1, 1, NULL); break;
+        }
     }
-    case STEP_STRIKE1:
-        if (chime_wav("strike01.wav")) return true;
-        player_bell(chime.n - chime.i, 2500);          // no file: built-in bell for the remaining strikes
-        chime.i = chime.n - 1;
+}
+
+// Gapless chain: the next action, if it is a WAV file, continues the current one.
+static bool chime_chain(char *path, unsigned size) {
+    if (!chime.on || chime.i >= chime.n || chime.act[chime.i].kind != ACT_WAV) return false;
+    snprintf(path, size, CHIME_DIR "%s", chime.act[chime.i++].file);
+    return true;
+}
+
+static bool chime_action(const chime_action_t *a) {
+    char path[48];
+    switch (a->kind) {
+    case ACT_WAV:
+        snprintf(path, sizeof path, CHIME_DIR "%s", a->file);
+        if (!player_wav(path)) return false;
+        player_set_chain(chime_chain);
         return true;
-    case STEP_BEEP2: return player_pattern(beep_double, COUNT_OF(beep_double), false, "beep x2");
-    case STEP_HALF:
-        if (chime_wav("half.wav")) return true;
-        return player_pattern(beep_single, COUNT_OF(beep_single), false, "beep x1");
+    case ACT_BELL: return player_bell(a->count, 2500);
+    case ACT_BEEP2: return player_pattern(beep_double, COUNT_OF(beep_double), false, "beep x2");
+    case ACT_BEEP1: return player_pattern(beep_single, COUNT_OF(beep_single), false, "beep x1");
     }
     return false;
 }
@@ -751,8 +781,7 @@ static void chime_next(void) {
     // (0.6.0 queued about 0.14 s - the attack of the first strike - at the music volume).
     audio_out_volume(chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume);
     while (chime.i < chime.n) {
-        bool ok = chime_step();
-        ++chime.i;
+        bool ok = chime_action(&chime.act[chime.i++]);
         if (ok) { snprintf(chime.source, sizeof chime.source, "%s", player_source()); return; }
     }
     chime.on = chime.preview = false;
@@ -760,9 +789,9 @@ static void chime_next(void) {
 
 static void chime_play(const chime_step_t *steps, unsigned n, bool preview) {
     chime_stop();
-    if (!n) return;
-    memcpy(chime.steps, steps, n * sizeof *steps);
-    chime.n = n; chime.i = 0; chime.on = true; chime.preview = preview;
+    if (!n || player_active()) return;
+    chime_resolve(steps, n);
+    chime.i = 0; chime.on = true; chime.preview = preview;
     chime_next();
 }
 

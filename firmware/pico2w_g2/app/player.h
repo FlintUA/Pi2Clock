@@ -8,6 +8,10 @@ bool player_mp3(const char *path);                     // 8.3 path, for example 
 // WAV PCM 16-bit from the card (chimes, signals, later speech); false quietly if the file is missing.
 bool player_wav(const char *path);                     // 8.3 path, folders allowed
 bool player_wav_playing(void);
+// Gapless continuation: at the end of a WAV the player asks for the next file (same rate and channels)
+// and keeps playing without stopping the I2S output. Cleared by player_stop() and by every new source.
+typedef bool (*player_chain_fn)(char *path, unsigned size);
+void player_set_chain(player_chain_fn next);
 // Built-in bell strikes (hourly chime without files on the card), interval_ms apart.
 bool player_bell(unsigned strikes, unsigned interval_ms);
 // Timer/alarm signal: groups of `beeps` short 880 Hz tones, then a pause, repeated until stopped.
