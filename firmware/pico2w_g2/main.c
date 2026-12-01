@@ -23,7 +23,8 @@
 #include "inputs.h"
 #include "leds.h"
 #include "sd_spi.h"
-#include "sd_fat32.h"
+#include "card.h"
+#include "ff.h"
 #include "clock_time.h"
 #include "network_time.h"
 #include "player.h"
@@ -33,8 +34,7 @@
 #include "timer_controls.h"
 #include "alarms.h"
 #include "birthday.h"
-#include "music_catalog.h"
-#include "music_playlist.h"
+#include "library.h"
 #include "music_sleep.h"
 #include "i18n.h"
 #include "signals.h"
@@ -101,7 +101,7 @@ static void refresh_climate(uint64_t now) {
 // derives the output gain from the current owner every loop.
 static bool muted;
 static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME,
-              SCREEN_PLAYER, SCREEN_MENU } screen = SCREEN_HOME;
+              SCREEN_PLAYER, SCREEN_MENU, SCREEN_COLLECTIONS } screen = SCREEN_HOME;
 static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)settings.volume, 1500); }
 
 // ---- Alarms and birthdays (0.3, scheme approved 2026-11-29), state --------------------------
@@ -114,10 +114,9 @@ static uint64_t preview_started_ms;
 static unsigned volume_draft;
 static bool ramp_draft;
 static int ring_volume = -1;                    // changed with the volume encoder (this ring only)
-static uint8_t ring_choice[CLOCK_ALARM_COUNT];  // track of the occurrence (0 = signal), kept through snooze
-static uint8_t random_previous[CLOCK_ALARM_COUNT];
-static uint8_t music_tracks[MUSIC_CATALOG_BYTES];
-static unsigned music_max;                      // highest track number in music/
+static uint16_t ring_choice[CLOCK_ALARM_COUNT];  // library track + 1 of the occurrence (0 = signal), kept through snooze
+static uint16_t random_previous[CLOCK_ALARM_COUNT];
+static library_t lib;                            // music on the card (0.7.0, app/library.h)
 static uint16_t birthday_mask;                  // birthday notices not yet acknowledged
 static uint64_t birthday_since_ms;
 static bool birthday_melody_pending, birthday_melody_playing;
@@ -146,7 +145,7 @@ static struct {
     bool on, preview;
     chime_action_t act[CHIME_MAX_STEPS];
     unsigned n, i;
-    char source[32];               // what the player plays for the chime (to notice a takeover)
+    char source[128];              // what the player plays for the chime (to notice a takeover)
 } chime;
 static int chime_volume_draft = -1;  // SETTINGS → Signals → volume being changed
 // Crackle diagnosis (0.6.5): switch off one activity at a time while a sound plays (`iso`).
@@ -164,7 +163,7 @@ static void sd_load_service(void) {
     static uint8_t buf[512];
     static uint32_t lba;
     if (!sd_load || !sd_ok) return;
-    if (!player_active() || player_wav_playing() || !strncmp(player_source(), "music/", 6)) { sd_load = false; puts("[ISO] sd-load stopped"); return; }
+    if (!player_active() || (strncmp(player_source(), "tone", 4) && strncmp(player_source(), "bell", 4))) { sd_load = false; puts("[ISO] sd-load stopped"); return; }
     for (int k = 0; k < 2; ++k) { sd_spi_read_sector(lba, buf); lba = (lba + 1u) % 4096u; }   // ~5x a WAV's data rate at most
 }
 
@@ -350,22 +349,48 @@ static void handle_timer_input(const input_event_t *e, bool hold) {
 }
 
 // ---- Alarms and birthdays: sound, service, input ---------------------------------------------
+// Scans PI2CLOCK/music/collections/<collection>/ for MP3 and WAV files (long names, any depth of one).
 static void scan_music(void) {
-    memset(music_tracks, 0, sizeof music_tracks);
-    music_max = 0;
-    if (sd_ok && sd_fat32_music_catalog_in("music", music_tracks))
-        for (unsigned n = 1; n <= 255u; ++n) if (music_tracks[n / 8u] & (1u << (n % 8u))) music_max = n;
-    printf("[ALARM] music/: %u tracks, highest %u\n", music_catalog_count(music_tracks), music_max);
+    lib_clear(&lib);
+    if (sd_ok) {
+        static DIR d, sub;
+        static FILINFO fi, f2;
+        static char path[300];
+        uint64_t t0 = time_us_64();
+        if (f_opendir(&d, LIB_ROOT) == FR_OK) {
+            while (f_readdir(&d, &fi) == FR_OK && fi.fname[0]) {
+                if (!(fi.fattrib & AM_DIR) || fi.fname[0] == '.' || (fi.fattrib & (AM_HID | AM_SYS))) continue;
+                int c = lib_add_collection(&lib, fi.fname);
+                if (c < 0) break;
+                snprintf(path, sizeof path, LIB_ROOT "/%s", fi.fname);
+                if (f_opendir(&sub, path) != FR_OK) continue;
+                while (f_readdir(&sub, &f2) == FR_OK && f2.fname[0])
+                    if (!(f2.fattrib & (AM_DIR | AM_HID | AM_SYS)) && lib_is_audio(f2.fname)) lib_add_track(&lib, (unsigned)c, f2.fname);
+                f_closedir(&sub);
+            }
+            f_closedir(&d);
+        } else puts("[MUSIC] no folder " LIB_ROOT);
+        lib_finish(&lib);
+        printf("[MUSIC] %u collections, %u tracks in %lu ms%s\n", lib.ncoll, lib.ntrack, (unsigned long)((time_us_64() - t0) / 1000u),
+               lib.truncated ? " (more on the card than fits: the rest is left out)" : "");
+    } else puts("[MUSIC] no card");
 }
-static bool track_present(unsigned n) { return n && n <= 255u && (music_tracks[n / 8u] & (1u << (n % 8u))); }
+
+// Plays a file of the card by its extension (MP3 or WAV).
+static bool play_file(const char *path) {
+    const char *dot = strrchr(path, '.');
+    if (dot && (dot[1] == 'w' || dot[1] == 'W')) return player_wav(path);
+    return player_mp3(path);
+}
+static int track_of_id(uint32_t id) { return lib_find_id(&lib, id); }
 static uint32_t random32(void) { return (uint32_t)time_us_64() * 2654435761u; }
 
-// The track (0 = signal) or the signal; a missing file falls back to the signal.
-static void play_alarm_sound(unsigned track) {
-    char path[24];
-    if (track && sd_ok) {
-        snprintf(path, sizeof path, "music/%03u.mp3", track);
-        if (player_mp3(path)) return;
+// The library track + 1 (0 = signal) or the signal; a missing file falls back to the signal.
+static void play_alarm_sound(unsigned choice) {
+    static char path[300];
+    if (choice && choice <= lib.ntrack && sd_ok) {
+        lib_track_path(&lib, choice - 1u, path, sizeof path);
+        if (play_file(path)) return;
     }
     player_pattern(alarm_signal, COUNT_OF(alarm_signal), true, "alarm signal");
 }
@@ -374,10 +399,12 @@ static void ring_begin(uint64_t now) {
     unsigned i = (unsigned)alarms.ringing;
     const alarm_entry_t *a = &settings.alarms[i];
     if (!alarms.ring_from_snooze) {
-        if (a->sound == ALARM_SOUND_MUSIC) ring_choice[i] = track_present(a->track) ? a->track : 0;
-        else if (a->sound == ALARM_SOUND_RANDOM) {
-            ring_choice[i] = music_catalog_pick(music_tracks, random32(), random_previous[i]);
-            if (ring_choice[i]) random_previous[i] = ring_choice[i];
+        int t = track_of_id(settings.alarm_track_id[i]);
+        if (a->sound == ALARM_SOUND_MUSIC) ring_choice[i] = (uint16_t)(t >= 0 ? t + 1 : 0);
+        else if (a->sound == ALARM_SOUND_RANDOM && lib.ntrack) {
+            unsigned pick = random32() % lib.ntrack;
+            if (lib.ntrack > 1 && pick + 1u == random_previous[i]) pick = (pick + 1u) % lib.ntrack;
+            ring_choice[i] = random_previous[i] = (uint16_t)(pick + 1u);
         } else ring_choice[i] = 0;
     }
     if (birthday_melody_playing) { birthday_melody_playing = false; birthday_melody_pending = true; }   // again later
@@ -423,7 +450,7 @@ static void alarms_service(uint64_t now) {
         birthday_melody_pending = false;
         player_stop();
         apply_volume(now);
-        birthday_melody_playing = (sd_ok && player_mp3("birthday.mp3")) ||
+        birthday_melody_playing = (sd_ok && player_wav("PI2CLOCK/sounds/alerts/birthday.wav")) ||
                                   player_pattern(birthday_melody, COUNT_OF(birthday_melody), false, "birthday melody");
     }
     if (birthday_melody_playing && !player_active()) birthday_melody_playing = false;
@@ -435,15 +462,15 @@ static void preview_stop(void) {
     player_stop();
 }
 
-static void preview_start(const alarm_entry_t *a) {
+static void preview_start(const alarm_entry_t *a, int track) {   // track: library index for MUSIC
     uint64_t now = to_ms_since_boot(get_absolute_time());
     player_stop();
     alarm_preview = true; preview_started_ms = now;
     apply_volume(now);
-    unsigned track = 0;
-    if (a && a->sound == ALARM_SOUND_MUSIC) track = a->track;
-    else if (a && a->sound == ALARM_SOUND_RANDOM) track = music_catalog_pick(music_tracks, random32(), 0);
-    play_alarm_sound(track);
+    unsigned choice = 0;
+    if (a && a->sound == ALARM_SOUND_MUSIC && track >= 0) choice = (unsigned)track + 1u;
+    else if (a && a->sound == ALARM_SOUND_RANDOM && lib.ntrack) choice = random32() % lib.ntrack + 1u;
+    play_alarm_sound(choice);
 }
 
 static void open_alarms(const char *hint) {
@@ -502,12 +529,14 @@ static bool alarm_screen_input(const input_event_t *e) {
         if (e->key == KEY_TIMER_ENC) {
             if (alarm_selected < CLOCK_ALARM_COUNT) {
                 g2_alarm_editor_open(&alarm_editor, alarm_selected, &settings.alarms[alarm_selected]);
+                int t = track_of_id(settings.alarm_track_id[alarm_selected]);
+                alarm_editor.track_index = (uint16_t)(t >= 0 ? t : 0);
                 alarm_hint = NULL;
                 screen = SCREEN_ALARM_EDIT;
             } else {
                 volume_draft = settings.alarm_volume; ramp_draft = settings.alarm_ramp;
                 screen = SCREEN_ALARM_VOLUME;
-                preview_start(NULL);
+                preview_start(NULL, -1);
             }
         } else if (e->key == KEY_SETTINGS) {
             // long press only (0.4.3): short touches switched alarms on by accident during the tests
@@ -529,9 +558,9 @@ static bool alarm_screen_input(const input_event_t *e) {
     if (screen == SCREEN_ALARM_EDIT) {
         g2_alarm_editor_t *ed = &alarm_editor;
         if (steps) {
-            for (int n = 0; n < (steps < 0 ? -steps : steps); ++n) g2_alarm_editor_rotate(ed, steps, music_max);
+            for (int n = 0; n < (steps < 0 ? -steps : steps); ++n) g2_alarm_editor_rotate(ed, steps, lib.ntrack);
             alarm_hint = NULL;
-            if (alarm_preview) preview_start(&ed->draft);   // hear the new choice
+            if (alarm_preview) preview_start(&ed->draft, ed->track_index);   // hear the new choice
             return true;
         }
         if (!rel) return true;
@@ -540,10 +569,14 @@ static bool alarm_screen_input(const input_event_t *e) {
             preview_stop();
             g2_alarm_editor_result_t r = g2_alarm_editor_next(ed);
             alarm_hint = NULL;
-            if (r == G2_AE_SAVE) { save_alarm(ed->slot, &ed->draft); feedback(true); open_alarms(T(T_HINT_SAVED)); }
+            if (r == G2_AE_SAVE) {
+                if (ed->draft.sound == ALARM_SOUND_MUSIC && ed->track_index < lib.ntrack)
+                    settings.alarm_track_id[ed->slot] = lib_track_id(&lib, ed->track_index);   // saved with the alarm
+                save_alarm(ed->slot, &ed->draft); feedback(true); open_alarms(T(T_HINT_SAVED));
+            }
             else if (r == G2_AE_REFUSED) { alarm_hint = T(T_HINT_ONE_DAY); feedback(false); }
         } else if (e->key == KEY_SETTINGS && sound_field) {
-            if (alarm_preview) preview_stop(); else preview_start(&ed->draft);
+            if (alarm_preview) preview_stop(); else preview_start(&ed->draft, ed->track_index);
         } else if (e->key == KEY_MINUS) {
             preview_stop();
             alarm_hint = NULL;
@@ -558,7 +591,7 @@ static bool alarm_screen_input(const input_event_t *e) {
         return true;
     }
     if (!rel) return true;
-    if (e->key == KEY_SETTINGS) { ramp_draft = !ramp_draft; preview_start(NULL); }
+    if (e->key == KEY_SETTINGS) { ramp_draft = !ramp_draft; preview_start(NULL, -1); }
     else if (e->key == KEY_TIMER_ENC) {
         preview_stop();
         settings.alarm_volume = (uint8_t)volume_draft; settings.alarm_ramp = ramp_draft;
@@ -613,54 +646,58 @@ static void update_alarm_view(void) {
 // interrupts it: the music then stays paused and PLAY restarts the track (as G1 decided for timers).
 static struct {
     bool on, paused, restart;
-    music_playlist_t list;
+    int coll;                   // collection played, -1 = all music
+    unsigned first;             // first library track of the play list
+    lib_play_t play;            // order within the play list
     music_sleep_t sleep;
-    uint8_t track;              // file number NNN in music/
-    unsigned count;
-    char path[24];
+    unsigned track;             // library index of the current track
+    uint32_t id;                // player_id() of our track
+    char title[128];
 } mp;
-
-static unsigned music_track_count(void) { return music_catalog_count(music_tracks); }
-static uint8_t music_track_at(unsigned index) {          // 1-based position -> file number
-    for (unsigned n = 1; n <= 255u; ++n)
-        if (track_present(n) && !--index) return (uint8_t)n;
-    return 0;
-}
-static unsigned music_index_of(uint8_t track) {
-    unsigned i = 0;
-    for (unsigned n = 1; n <= track && n <= 255u; ++n) if (track_present(n)) ++i;
-    return i;
-}
+static unsigned coll_cursor;    // collection list: 0 = all music, 1.. = collections
+static uint64_t coll_until_ms;
 
 static bool music_play_current(void) {
-    mp.track = music_track_at(mp.list.current);
-    snprintf(mp.path, sizeof mp.path, "music/%03u.mp3", mp.track);
+    static char path[300];
+    mp.track = mp.first + mp.play.pos;
+    lib_track_path(&lib, mp.track, path, sizeof path);
+    lib_track_title(&lib, mp.track, mp.title, sizeof mp.title);
     mp.paused = mp.restart = false;
     apply_volume(to_ms_since_boot(get_absolute_time()));
-    if (player_mp3(mp.path)) return true;
+    if (play_file(path)) { mp.id = player_id(); return true; }
+    mp.id = 0;
     mp.paused = true; mp.restart = true;
     return false;
 }
 
+// Play list = one collection or all music; unknown or empty collection: all music.
+static void music_select(int coll) {
+    unsigned count;
+    lib_range(&lib, coll, &mp.first, &count);
+    if (!count) { coll = -1; lib_range(&lib, -1, &mp.first, &count); }
+    mp.coll = coll;
+    lib_play_init(&mp.play, count, (lib_mode_t)settings.music_mode, random32());
+}
+
 static void music_open(void) {
     if (mp.on) { screen = SCREEN_PLAYER; return; }
-    mp.count = music_track_count();
-    if (!sd_ok || !mp.count) { ui_overlay(T(T_MUSIC), T(T_NO_MUSIC), 2000); feedback(false); return; }
-    music_playlist_init(&mp.list, (uint8_t)mp.count, random32());
+    if (!sd_ok || !lib.ntrack) { ui_overlay(T(T_MUSIC), T(T_NO_MUSIC), 2000); feedback(false); return; }
+    music_select(settings.music_coll_id ? lib_find_coll_id(&lib, settings.music_coll_id) : -1);
     mp.sleep = (music_sleep_t){0};
     mp.on = true;
     screen = SCREEN_PLAYER;
     if (!audio_reserved()) music_play_current(); else { mp.paused = mp.restart = true; }
-    printf("[MUSIC] open: %u tracks, %s\n", mp.count, music_playlist_mode_name(mp.list.mode));
+    printf("[MUSIC] open: %s, %u tracks, mode %u\n", mp.coll >= 0 ? lib_coll_name(&lib, (unsigned)mp.coll) : "all music",
+           mp.play.count, (unsigned)mp.play.mode);
 }
 
-static bool music_playing_now(void) { return mp.on && player_active() && !strcmp(player_source(), mp.path); }
+static bool music_playing_now(void) { return mp.on && mp.id && player_id() == mp.id; }
 
 static void music_close(void) {
     if (!mp.on) return;
     if (music_playing_now()) player_stop();
     mp.on = false;
-    if (screen == SCREEN_PLAYER) screen = SCREEN_HOME;
+    if (screen == SCREEN_PLAYER || screen == SCREEN_COLLECTIONS) screen = SCREEN_HOME;
     puts("[MUSIC] closed");
 }
 
@@ -673,13 +710,14 @@ static void music_toggle_pause(void) {
 
 static void music_step(int dir) {
     if (!mp.on || audio_reserved()) return;
-    if (dir > 0) music_playlist_next(&mp.list, false); else music_playlist_previous(&mp.list);
+    if (dir > 0) lib_play_next(&mp.play, false); else lib_play_previous(&mp.play);
     music_play_current();
 }
 
 // Called every loop: next track at the end, interruption by alarms/timers/birthday, sleep timer.
 static void music_service(uint64_t now) {
     if (!mp.on) return;
+    if (screen == SCREEN_COLLECTIONS && now >= coll_until_ms) screen = SCREEN_PLAYER;
     if (music_sleep_expired(&mp.sleep, now)) { puts("[MUSIC] sleep timer: stop"); music_close(); return; }
     if (mp.paused || mp.restart) return;
     if (music_playing_now()) return;
@@ -688,8 +726,63 @@ static void music_service(uint64_t now) {
         puts("[MUSIC] interrupted: paused, the track restarts on play");
         return;
     }
-    music_playlist_next(&mp.list, true);                // the track ended
+    lib_play_next(&mp.play, true);                     // the track ended
     if (!music_play_current()) puts("[MUSIC] track cannot be opened: paused");
+}
+
+// Collection list (0.7.0): 5-SETTINGS long in the player. Turn = choose, press or 5 = play it,
+// 4-MINUS = back to the player, 3-MODE = clock. Only collections with tracks are listed.
+static unsigned coll_rows(int map[LIB_MAX_COLLECTIONS + 1]) {
+    unsigned n = 0;
+    map[n++] = -1;
+    for (unsigned c = 0; c < lib.ncoll; ++c) if (lib.coll[c].count) map[n++] = (int)c;
+    return n;
+}
+static void collections_open(void) {
+    int map[LIB_MAX_COLLECTIONS + 1];
+    unsigned n = coll_rows(map);
+    coll_cursor = 0;
+    for (unsigned i = 0; i < n; ++i) if (map[i] == mp.coll) coll_cursor = i;
+    screen = SCREEN_COLLECTIONS;
+    coll_until_ms = to_ms_since_boot(get_absolute_time()) + 30000u;
+}
+static void collections_input(const input_event_t *e) {
+    int map[LIB_MAX_COLLECTIONS + 1];
+    unsigned n = coll_rows(map);
+    coll_until_ms = to_ms_since_boot(get_absolute_time()) + 30000u;
+    if (e->type == INPUT_TURN) {
+        if (e->key == KEY_TIMER_ENC) coll_cursor = (unsigned)(((int)coll_cursor + e->steps % (int)n + (int)n) % (int)n);
+        return;
+    }
+    if (e->type != INPUT_RELEASE) return;
+    if (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) {
+        int c = map[coll_cursor < n ? coll_cursor : 0];
+        settings.music_coll_id = c >= 0 ? lib_coll_id(&lib, (unsigned)c) : 0;
+        settings_save(&settings);
+        music_select(c);
+        screen = SCREEN_PLAYER;
+        if (!audio_reserved()) music_play_current();
+        printf("[MUSIC] collection %s, %u tracks\n", c >= 0 ? lib_coll_name(&lib, (unsigned)c) : "all music", mp.play.count);
+    } else if (e->key == KEY_MINUS) screen = SCREEN_PLAYER;
+    else if (e->key == KEY_MODE) screen = SCREEN_HOME;
+}
+static void collections_draw(void) {
+    int map[LIB_MAX_COLLECTIONS + 1];
+    unsigned n = coll_rows(map), w0 = coll_cursor > 3u ? coll_cursor - 3u : 0u;
+    static char counts[4][12];
+    ui_menu_t m;
+    memset(&m, 0, sizeof m);
+    m.title = T(T_COLLECTIONS);
+    m.hint = T(T_HINT_BACK);
+    m.selectable = true;
+    for (unsigned r = 0; r < 4 && w0 + r < n; ++r) {
+        int c = map[w0 + r];
+        snprintf(counts[r], sizeof counts[r], "%u", c >= 0 ? lib.coll[c].count : lib.ntrack);
+        m.rows[r] = (ui_menu_row_t){c >= 0 ? lib_coll_name(&lib, (unsigned)c) : T(T_ALL_MUSIC), counts[r]};
+        m.count = r + 1;
+    }
+    m.selected = coll_cursor - w0;
+    ui_menu(&m);
 }
 
 static void player_input(const input_event_t *e, bool hold) {
@@ -697,11 +790,16 @@ static void player_input(const input_event_t *e, bool hold) {
     if (e->type == INPUT_TURN) { if (e->key == KEY_TIMER_ENC) music_step(e->steps > 0 ? 1 : -1); return; }
     switch (e->key) {
     case KEY_TIMER_ENC: if (!hold) music_toggle_pause(); break;
-    case KEY_SETTINGS: music_step(1); break;
+    case KEY_SETTINGS: if (hold) collections_open(); else music_step(1); break;   // long: collections (0.7.0)
     case KEY_MINUS: if (hold) music_close(); else music_step(-1); break;
     case KEY_ALARM:
         if (hold) music_close();
-        else { music_playlist_cycle_mode(&mp.list); printf("[MUSIC] mode %s\n", music_playlist_mode_name(mp.list.mode)); }
+        else {
+            lib_play_cycle_mode(&mp.play);
+            settings.music_mode = (uint8_t)mp.play.mode;
+            settings_save(&settings);
+            printf("[MUSIC] mode %u\n", (unsigned)mp.play.mode);
+        }
         break;
     case KEY_MODE: if (hold) music_close(); else screen = SCREEN_HOME; break;
     case KEY_TIMER_MODE:
@@ -738,9 +836,7 @@ static void chime_stop(void) {
 static bool chime_file_exists(const char *file) {
     char path[48];
     snprintf(path, sizeof path, CHIME_DIR "%s", file);
-    bool ok = sd_ok && sd_fat32_open_read(path);
-    if (ok) sd_fat32_close_read();
-    return ok;
+    return sd_ok && card_exists(path);
 }
 
 static void chime_add(chime_act_kind_t k, unsigned count, const char *file) {
@@ -750,7 +846,7 @@ static void chime_add(chime_act_kind_t k, unsigned count, const char *file) {
     snprintf(a->file, sizeof a->file, "%s", file ? file : "");
 }
 
-// Steps -> actions. Only called while the player is idle (the card has one file cursor).
+// Steps -> actions (which files exist on the card).
 static void chime_resolve(const chime_step_t *steps, unsigned n) {
     chime.n = 0;
     char f[16];
@@ -1038,7 +1134,7 @@ static unsigned menu_info_rows(menu_item_t page, ui_menu_row_t rows[8]) {
         rows[n++] = (ui_menu_row_t){T(T_I_VERSION), G2_FIRMWARE_VERSION};
         rows[n++] = (ui_menu_row_t){T(T_I_BUILD), __DATE__};
         rows[n++] = (ui_menu_row_t){T(T_I_CARD), T(sd_ok ? T_I_CARD_OK : T_CARD_ERROR)};
-        snprintf(tracks, sizeof tracks, "%u", sd_ok ? music_track_count() : 0u);
+        snprintf(tracks, sizeof tracks, "%u", sd_ok ? lib.ntrack : 0u);
         rows[n++] = (ui_menu_row_t){T(T_I_TRACKS), tracks};
         rows[n++] = (ui_menu_row_t){T(T_I_SENSOR), T(bme280_present() ? T_I_YES : T_I_NO)};
     }
@@ -1169,6 +1265,7 @@ static void handle_input(const input_event_t *e) {
         return;
     }
     if (screen == SCREEN_MENU && e->key != KEY_VOLUME_ENC) { menu_input(e); return; }
+    if (screen == SCREEN_COLLECTIONS && e->key != KEY_VOLUME_ENC) { collections_input(e); return; }
     if (screen == SCREEN_PLAYER && e->key != KEY_VOLUME_ENC) { player_input(e, hold); return; }
     if (screen >= SCREEN_ALARMS && screen != SCREEN_PLAYER && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
@@ -1232,16 +1329,35 @@ static void draw(uint64_t now) {
     if (ui_overlay_active(now) || screen == SCREEN_HOME) { ui_clock(&view); return; }
     if (screen == SCREEN_MENU) { menu_draw(now); return; }
     if (screen == SCREEN_EDIT) { ui_timer_editor(selected, &editor); return; }
-    if (screen == SCREEN_ALARM_EDIT) { ui_alarm_editor(&alarm_editor, alarm_preview, alarm_hint); return; }
+    if (screen == SCREEN_ALARM_EDIT) {
+        static char label[128];
+        label[0] = 0;
+        if (alarm_editor.track_index < lib.ntrack) lib_track_title(&lib, alarm_editor.track_index, label, sizeof label);
+        ui_alarm_editor(&alarm_editor, alarm_preview, alarm_hint, label[0] ? label : T(T_NO_MUSIC));
+        return;
+    }
+    if (screen == SCREEN_COLLECTIONS) { collections_draw(); return; }
     if (screen == SCREEN_ALARM_VOLUME) { ui_alarm_volume(volume_draft, ramp_draft); return; }
     if (screen == SCREEN_PLAYER) {
-        ui_player_t pv = {mp.track, music_index_of(mp.track), mp.count, mp.list.mode, mp.paused || player_paused(), !sd_ok,
-                          music_playing_now() ? player_position_s() : 0, music_sleep_minutes(&mp.sleep, now), view.timers};
+        const char *coll = mp.coll >= 0 ? lib_coll_name(&lib, (unsigned)mp.coll) : T(T_ALL_MUSIC);
+        ui_player_t pv = {mp.title, coll, mp.play.pos + 1u, mp.play.count, (unsigned)mp.play.mode, mp.paused || player_paused(),
+                          !sd_ok, music_playing_now() ? player_position_s() : 0, music_sleep_minutes(&mp.sleep, now), view.timers};
         ui_player(&pv);
         return;
     }
     if (now >= screen_until_ms) { screen = SCREEN_HOME; ui_clock(&view); return; }
-    if (screen == SCREEN_ALARMS) { ui_alarm_list(settings.alarms, alarm_selected, settings.alarm_volume, settings.alarm_ramp, alarm_hint); return; }
+    if (screen == SCREEN_ALARMS) {
+        static char names[CLOCK_ALARM_COUNT][48];
+        const char *labels[CLOCK_ALARM_COUNT];
+        for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) {
+            int t = track_of_id(settings.alarm_track_id[i]);
+            if (t >= 0) lib_track_title(&lib, (unsigned)t, names[i], sizeof names[i]);
+            else snprintf(names[i], sizeof names[i], "%s", T(T_SIGNAL));   // file missing: the signal rings
+            labels[i] = names[i];
+        }
+        ui_alarm_list(settings.alarms, alarm_selected, settings.alarm_volume, settings.alarm_ramp, alarm_hint, labels);
+        return;
+    }
     ui_timers(view.timers, selected, timer_hint);
 }
 
@@ -1286,9 +1402,9 @@ static void status(void) {
 static void sd_start(void) {
     gpio_put(G2_PIN_SD_CS, 1);
     sd_spi_set_data_hz(G2_SPI_HZ);        // also after a re-initialisation (0.6.4: it fell back to 4 MHz)
-    sd_ok = sd_spi_ensure_fat32();
+    sd_ok = card_mount();                 // FatFs (0.7.0): long names, FAT32 and exFAT
     spi_set_baudrate(spi1, G2_SPI_HZ);
-    printf("[SD] %s\n", sd_ok ? "FAT32 ready (2 MHz)" : "not ready");
+    printf("[SD] %s\n", sd_ok ? "card ready (2 MHz)" : "not ready");
     scan_music();
 }
 
@@ -1298,12 +1414,16 @@ static void list_alarms(void) {
         const alarm_entry_t *a = &settings.alarms[i];
         printf("[ALARM] %u %-3s %02u:%02u %-7s %s", i + 1, a->enabled ? "ON" : "off", a->hour, a->minute,
                g2_alarm_days_text(a->weekdays, days), alarm_sound_name(a->sound));
-        if (a->sound == ALARM_SOUND_MUSIC) printf(" %u%s", a->track, track_present(a->track) ? "" : " (file missing: signal)");
+        if (a->sound == ALARM_SOUND_MUSIC) {
+            int t = track_of_id(settings.alarm_track_id[i]);
+            if (t >= 0) printf(" %d: %s/%s", t + 1, lib_coll_name(&lib, lib_track_coll(&lib, (unsigned)t)), lib_track_file(&lib, (unsigned)t));
+            else printf(" (file missing: signal)");
+        }
         if (alarms.snooze[i].pending) printf(", snoozed until %02u:%02u", alarms.snooze[i].hour, alarms.snooze[i].minute);
         puts("");
     }
-    printf("[ALARM] volume %u %%, fade-in %s, %u tracks in music/\n", settings.alarm_volume, settings.alarm_ramp ? "on" : "off",
-           music_catalog_count(music_tracks));
+    printf("[ALARM] volume %u %%, fade-in %s, %u tracks in the library\n", settings.alarm_volume, settings.alarm_ramp ? "on" : "off",
+           lib.ntrack);
 }
 
 // alarm N on|off  |  alarm N HH:MM [days] [signal|music T|random]
@@ -1325,9 +1445,10 @@ static void alarm_command(char *arg) {
             else if (!strcmp(tok, "music")) {
                 a.sound = ALARM_SOUND_MUSIC;
                 char *t = strtok(NULL, " ");
-                int track = t ? atoi(t) : 0;
-                if (track < 1 || track > 255) { puts("[ALARM] music 1-255"); return; }
-                a.track = (uint8_t)track;
+                int track = t ? atoi(t) : 0;       // position in the library (`tracks` lists it)
+                if (track < 1 || track > (int)lib.ntrack) { printf("[ALARM] music 1-%u (see `tracks`)\n", lib.ntrack); return; }
+                a.track = (uint8_t)((track - 1) % 255 + 1);
+                settings.alarm_track_id[n - 1] = lib_track_id(&lib, (unsigned)track - 1u);
             } else if (alarm_days_parse(tok, &mask)) a.weekdays = mask;
             else { printf("[ALARM] unknown: %s\n", tok); return; }
             tok = strtok(NULL, " ");
@@ -1452,7 +1573,14 @@ static void handle(char *line) {
         if (l == LANG_COUNT) puts("[UI] usage: lang ru|de|en");
         else { settings.ui_lang = (uint8_t)l; i18n_set(l); settings_save(&settings); printf("[UI] language %s\n", i18n_code(l)); }
     }
-    else if (!strcmp(line, "tracks")) scan_music();
+    else if (!strcmp(line, "tracks")) {              // rescan and list the library
+        music_close();                               // the play list refers to the old scan
+        scan_music();
+        for (unsigned c = 0; c < lib.ncoll; ++c) {
+            printf("[MUSIC] %s: %u tracks\n", lib_coll_name(&lib, c), lib.coll[c].count);
+            for (unsigned t = lib.coll[c].first; t < lib.coll[c].first + lib.coll[c].count; ++t) printf("  %u %s\n", t + 1u, lib_track_file(&lib, t));
+        }
+    }
     else if (!strcmp(line, "chime-test")) {          // chime-test [0-23|half]: play now, settings as saved
         const ds1302_datetime_t *t = trusted_local();
         bool half = arg && !strcmp(arg, "half");
@@ -1479,11 +1607,13 @@ static void handle(char *line) {
         } else puts("[BIRTHDAY] usage: bday-test 1..15");
     }
     else if (!strcmp(line, "play") && arg) {
-        char path[32];
-        if (isdigit((unsigned char)arg[0])) snprintf(path, sizeof path, "music/%03d.mp3", atoi(arg));
+        static char path[300];                      // play N (library position, see `tracks`) or play PATH
+        int n = isdigit((unsigned char)arg[0]) ? atoi(arg) : 0;
+        if (n >= 1 && n <= (int)lib.ntrack) lib_track_path(&lib, (unsigned)n - 1u, path, sizeof path);
         else snprintf(path, sizeof path, "%s", arg);
         music_close();                              // a test file replaces the music player
-        if (sd_ok) player_mp3(path); else puts("[MP3] card not ready (sd)");
+        if (!sd_ok) puts("[MP3] card not ready (sd)");
+        else if (!play_file(path)) printf("[PLAY] cannot play %s\n", path);
     } else if (!strcmp(line, "wav") && arg) { music_close(); if (!player_wav(arg)) puts("[WAV] cannot play (missing file or format)"); }
     else if (!strcmp(line, "tone")) {                  // tone [Hz [rate]]: continuous sine at the music volume, `stop` ends it
         unsigned hz = 440, rate = 44100;
@@ -1657,8 +1787,9 @@ int main(void) {
             if (mp.on) {
                 bool p = mp.paused || player_paused();
                 uint32_t el = music_playing_now() ? player_position_s() : 0;
-                snprintf(playing, sizeof playing, "\uE002 %03u %s", mp.track, p ? "||" : "");
-                snprintf(music_line, sizeof music_line, "\uE002 %03u  %s%lu:%02lu", mp.track, p ? "|| " : "",
+                // position in the play list (the name does not fit the column)
+                snprintf(playing, sizeof playing, "\uE002 %u/%u %s", mp.play.pos + 1u, mp.play.count, p ? "||" : "");
+                snprintf(music_line, sizeof music_line, "\uE002 %u/%u %s%lu:%02lu", mp.play.pos + 1u, mp.play.count, p ? "|| " : "",
                          (unsigned long)(el / 60u), (unsigned long)(el % 60u));
             }
             view.playing = mp.on ? playing : NULL;

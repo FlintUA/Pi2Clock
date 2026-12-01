@@ -68,6 +68,8 @@ typedef struct {
     g2_alarm_field_t field;
     g2_days_choice_t days;
     uint8_t day;                // 0 = Monday, cursor in G2_AE_DAY_EACH
+    uint16_t track_index;       // G2_AE_TRACK: position in the music library (0.7.0; the caller sets it
+                                // after opening and turns it into a track id when saving)
 } g2_alarm_editor_t;
 
 // Opening proposes ON: the editor is opened to set an alarm (cancel keeps the old state).

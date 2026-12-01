@@ -22,6 +22,7 @@ add_executable(pi2clock_g2
     app/calendar.c
     app/menu.c
     app/chimes.c
+    app/library.c
     app/i18n.c
     app/signals.c
     app/player.c
@@ -30,6 +31,8 @@ add_executable(pi2clock_g2
     app/ui.c
     drivers/audio_out.c
     drivers/bme280.c
+    drivers/card.c
+    drivers/diskio.c
     drivers/ds3231.c
     drivers/inputs.c
     drivers/leds.c
@@ -37,19 +40,18 @@ add_executable(pi2clock_g2
     ${COMMON}/app/alarm_engine.c
     ${COMMON}/app/birthday.c
     ${COMMON}/app/clock_time.c
-    ${COMMON}/app/music_catalog.c
-    ${COMMON}/app/music_playlist.c
     ${COMMON}/app/music_sleep.c
     ${COMMON}/app/timer_controls.c
     ${COMMON}/drivers/sd_spi.c
-    ${COMMON}/drivers/sd_fat32.c
+    ${COMMON}/third_party/fatfs/ff.c
+    ${COMMON}/third_party/fatfs/ffunicode.c
     ${COMMON}/services/network_time.c
 )
 # Ten alarms in G2 (user request 2026-11-30); the shared engine defaults to five for G1.
 target_compile_definitions(pi2clock_g2 PRIVATE CLOCK_ALARM_COUNT=10u)
 target_include_directories(pi2clock_g2 PRIVATE
     ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/app ${CMAKE_CURRENT_LIST_DIR}/drivers
-    ${COMMON}/app ${COMMON}/drivers ${COMMON}/services)
+    ${COMMON}/app ${COMMON}/drivers ${COMMON}/services ${COMMON}/third_party/fatfs)
 pico_generate_pio_header(pi2clock_g2 ${CMAKE_CURRENT_LIST_DIR}/drivers/i2s_out.pio)
 pico_generate_pio_header(pi2clock_g2 ${CMAKE_CURRENT_LIST_DIR}/drivers/ws2812.pio)
 

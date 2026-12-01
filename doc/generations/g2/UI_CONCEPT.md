@@ -108,20 +108,23 @@ T1
 
 ## Music player
 
-**Decisions 2026-11-30**, implemented in G2 0.4 with the shared playlist and sleep timer of G1 (`music_playlist`, `music_sleep`): tracks `music/NNN.mp3`, modes shuffle / repeat one / in order (each opening starts in shuffle), history for Previous.
+**Decisions 2026-11-30**, implemented in G2 0.4 with the sleep timer of G1 (`music_sleep`); **collections since 0.7.0** (scheme approved 2026-12-01): music in `PI2CLOCK/music/collections/<collection>/` ([SD_LAYOUT.md](SD_LAYOUT.md#what-the-firmware-reads-g2-070)), modes shuffle / repeat one / in order (the mode and the chosen collection are remembered; default shuffle), history for Previous in shuffle.
 
 | Control (panel key number) | Action |
 | --- | --- |
 | 2-ALARM long on the clock | Open the player; playback starts at once (as G1); with music in the background: back to the player |
 | TIMER encoder press / rotate | Pause and resume / next and previous track |
-| 5-SETTINGS / 4-MINUS short | Next / previous (as G1) |
+| 5-SETTINGS short / 4-MINUS short | Next / previous (as G1) |
+| **5-SETTINGS long** | **Collections (0.7.0): "All music" and every collection with its number of tracks; TIMER encoder chooses, press or 5-SETTINGS plays it, 4-MINUS back to the player, 3-MODE to the clock; back to the player after 30 s** |
 | 2-ALARM short | Mode: shuffle → repeat one → in order |
 | 1-TIMER_MODE short / long | Sleep timer off → 15 → 30 → 60 → 90 min / start or reset the selected timer (music keeps playing) |
-| 3-MODE short | Back to the clock; **the music keeps playing** (new in G2; the clock's bottom line shows `♪ 003`) |
+| 3-MODE short | Back to the clock; **the music keeps playing** (new in G2; the clock shows `♪ 3/12` and the elapsed time) |
 | 3-MODE, 4-MINUS or 2-ALARM long | Stop and close |
 | Volume encoder / press | Volume / mute; **muting pauses the music** (as G1, where it stopped) |
 
-The screen shows the mode, ▶ or ‖ with the track number, its place in the list, the elapsed time in large digits, running timers and the sleep timer. An alarm, a finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
+The screen shows the collection (or "Вся музыка") and the mode at the top, ▶ or ‖ with the file name without extension over up to two lines, the place in the list, the elapsed time in large digits, running timers and the sleep timer. An alarm, a finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
+
+**Alarm sound MUSIC (0.7.0):** the alarm editor turns through all tracks of the library and shows their names; the alarm keeps the chosen file (a hash of `collection/file`), so new files do not change it. RANDOM picks from all music.
 
 ## Clock screen layouts
 

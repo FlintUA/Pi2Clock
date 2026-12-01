@@ -115,6 +115,7 @@ void g2_alarm_editor_open(g2_alarm_editor_t *e, unsigned slot, const alarm_entry
     e->draft.enabled = true;
     if (!e->draft.weekdays) e->draft.weekdays = CLOCK_ALARM_DAYS_ALL;
     if (!e->draft.track) e->draft.track = 1;
+    e->track_index = (uint16_t)(e->draft.track - 1u);
     e->field = G2_AE_ENABLED;
     e->days = choice_of(e->draft.weekdays);
 }
@@ -137,10 +138,11 @@ void g2_alarm_editor_rotate(g2_alarm_editor_t *e, int dir, unsigned track_count)
         break;   // Custom starts from the mask shown before
     case G2_AE_DAY_EACH: d->weekdays ^= (uint8_t)(1u << e->day); break;
     case G2_AE_SOUND: d->sound = (alarm_sound_t)wrap((int)d->sound + dir, ALARM_SOUND_SIGNAL, ALARM_SOUND_RANDOM); break;
-    case G2_AE_TRACK: {
+    case G2_AE_TRACK: {         // over the library; d->track follows (1..255) so the entry stays valid
         int max = track_count ? (int)track_count : (int)CLOCK_ALARM_MAX_TRACK;
-        if (d->track > max) d->track = (uint8_t)max;
-        d->track = (uint8_t)wrap(d->track + dir, 1, max);
+        int i = e->track_index >= max ? max - 1 : (int)e->track_index;
+        e->track_index = (uint16_t)wrap(i + dir, 0, max - 1);
+        d->track = (uint8_t)(e->track_index % 255u + 1u);
         break;
     }
     }

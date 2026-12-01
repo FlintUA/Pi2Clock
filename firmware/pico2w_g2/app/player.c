@@ -4,7 +4,7 @@
 #include <string.h>
 #include "pico/stdlib.h"
 #include "audio_out.h"
-#include "sd_fat32.h"
+#include "card.h"
 #include "sd_spi.h"
 #include "helix_mp3.h"
 
@@ -14,7 +14,7 @@ static unsigned note_count, note_index;
 static uint32_t note_pos, note_len;          // samples into / length of the current note
 static bool notes_loop;
 static uint32_t alert_pos, alert_period, alert_beeps;   // in samples
-static char name[32];
+static char name[128];                       // source description; music: the whole path (0.7.0)
 static int16_t sine[256];
 static uint32_t phase, phase_step;          // 24.8 fixed point index into sine[]
 static helix_mp3_t decoder;
@@ -33,8 +33,8 @@ static uint32_t bell_pos, bell_interval;     // samples into the current strike 
 static float bell_amp[BELL_PARTIALS], bell_decay[BELL_PARTIALS];
 static uint32_t bell_phase[BELL_PARTIALS], bell_step[BELL_PARTIALS];
 
-static int io_seek(void *ctx, int offset) { (void)ctx; return offset >= 0 && sd_fat32_seek((uint32_t)offset) ? 0 : -1; }
-static size_t io_read(void *ctx, void *data, size_t bytes) { (void)ctx; return sd_fat32_read(data, bytes); }
+static int io_seek(void *ctx, int offset) { (void)ctx; return offset >= 0 && card_seek((uint32_t)offset) ? 0 : -1; }
+static size_t io_read(void *ctx, void *data, size_t bytes) { (void)ctx; return card_read(data, bytes); }
 
 static bool fill_tone(uint32_t *block) {
     int32_t g = audio_out_gain_q15();
@@ -121,7 +121,7 @@ static size_t wav_read_frames(int16_t *dst, size_t frames) {
         size_t frame_bytes = wav_channels * 2u, want = (frames - done) * frame_bytes;
         if (want > wav_left) want = wav_left - wav_left % frame_bytes;
         if (!want) { wav_left = 0; continue; }
-        size_t got = sd_fat32_read(dst + done * wav_channels, want);
+        size_t got = card_read(dst + done * wav_channels, want);
         got -= got % frame_bytes;
         wav_left = got < want ? 0 : wav_left - (uint32_t)got;   // a short read ends the file
         done += got / frame_bytes;
@@ -248,15 +248,15 @@ static uint16_t le16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 // positioned at the samples with wav_left, wav_rate and wav_channels set.
 static bool wav_open(const char *path, bool quiet) {
     wav_left = 0;
-    if (!sd_fat32_open_read(path)) return false;
+    if (!card_open(path)) return false;
     uint8_t h[24];
     bool fmt_ok = false;
-    if (sd_fat32_read(h, 12) != 12 || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) goto bad;
-    for (uint32_t pos = 12; pos + 8 <= sd_fat32_size();) {
-        if (!sd_fat32_seek(pos) || sd_fat32_read(h, 8) != 8) goto bad;
+    if (card_read(h, 12) != 12 || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) goto bad;
+    for (uint32_t pos = 12; pos + 8 <= card_size();) {
+        if (!card_seek(pos) || card_read(h, 8) != 8) goto bad;
         uint32_t len = le32(h + 4);
         if (!memcmp(h, "fmt ", 4)) {
-            if (len < 16 || sd_fat32_read(h, 16) != 16) goto bad;
+            if (len < 16 || card_read(h, 16) != 16) goto bad;
             uint16_t format = le16(h), channels = le16(h + 2), bits = le16(h + 14);
             uint32_t rate = le32(h + 4);
             fmt_ok = (format == 1 || format == 0xFFFE) && bits == 16 && (channels == 1 || channels == 2) &&
@@ -264,13 +264,13 @@ static bool wav_open(const char *path, bool quiet) {
             if (!fmt_ok) {
                 printf("[WAV] %s: format %u, %u ch, %u bit, %lu Hz not supported (PCM 16-bit)\n", path, format, channels, bits,
                        (unsigned long)rate);
-                sd_fat32_close_read();
+                card_close();
                 return false;
             }
             wav_rate = rate; wav_channels = channels;
         } else if (!memcmp(h, "data", 4)) {
             if (!fmt_ok) goto bad;
-            uint32_t avail = sd_fat32_size() - (pos + 8);
+            uint32_t avail = card_size() - (pos + 8);
             wav_left = len < avail ? len : avail;
             return true;
         }
@@ -278,7 +278,7 @@ static bool wav_open(const char *path, bool quiet) {
     }
 bad:
     if (!quiet) printf("[WAV] %s: not a playable WAV file\n", path);
-    sd_fat32_close_read();
+    card_close();
     return false;
 }
 
@@ -316,7 +316,7 @@ bool player_wav_check(const char *path) {
             size_t want = sizeof pcm < wav_left ? sizeof pcm : wav_left;
             want -= want % (wav_channels * 2u);
             if (!want) break;
-            size_t got = sd_fat32_read(pcm, want);
+            size_t got = card_read(pcm, want);
             if (got != want) { printf("[WAV-CHECK] short read at %lu\n", (unsigned long)(total - wav_left)); break; }
             wav_left -= (uint32_t)got;
             c = crc_update(c, (const uint8_t *)pcm, got);
@@ -340,7 +340,7 @@ bool player_wav_check(const char *path) {
                    (unsigned long)(us ? (uint64_t)total * 1000u / us : 0), (unsigned long)(wav_rate * wav_channels * 2u / 1000u),
                    peak, peak ? 20.0 * log10((double)peak / 32768.0) : -99.0, (unsigned long)clipped, (unsigned long)jumps, worst,
                    (unsigned long)worst_at);
-        sd_fat32_close_read();
+        card_close();
     }
     printf("[WAV-CHECK] CRC %08lx / %08lx: %s; card CRC errors corrected so far: %lu\n", (unsigned long)crc[0],
            (unsigned long)crc[1], crc[0] == crc[1] ? "both reads agree" : "READS DIFFER (card or bus errors)",
@@ -366,11 +366,11 @@ bool player_bell(unsigned strikes, unsigned interval_ms) {
 
 bool player_mp3(const char *path) {
     player_stop();
-    if (!sd_fat32_open_read(path)) { printf("[MP3] cannot open %s (run sd; 8.3 names like 08/001.mp3)\n", path); return false; }
+    if (!card_open(path)) { printf("[MP3] cannot open %s\n", path); return false; }
     io.seek = io_seek; io.read = io_read; io.user_data = NULL;
     uint64_t t0 = time_us_64();
     int rc = helix_mp3_init(&decoder, &io);
-    if (rc) { printf("[MP3] Helix init failed rc=%d\n", rc); sd_fat32_close_read(); return false; }
+    if (rc) { printf("[MP3] Helix init failed rc=%d\n", rc); card_close(); return false; }
     decoder_open = true;
     uint32_t rate = helix_mp3_get_sample_rate(&decoder);
     if (rate < 8000 || rate > 48000) { printf("[MP3] unsupported rate %lu\n", (unsigned long)rate); player_stop(); return false; }
@@ -385,33 +385,35 @@ bool player_mp3(const char *path) {
 }
 
 // Pause keeps the decoder and the file position; the few queued blocks (about 0.14 s) are dropped.
-bool player_pause(void) {
-    if (source != SRC_MP3 || paused) return false;
+bool player_pause(void) {                    // MP3 and WAV (0.7.0: music can be WAV)
+    if ((source != SRC_MP3 && source != SRC_WAV) || paused) return false;
     audio_out_stop();
     paused = true;
     return true;
 }
 bool player_resume(void) {
-    if (source != SRC_MP3 || !paused) return false;
+    if ((source != SRC_MP3 && source != SRC_WAV) || !paused) return false;
     paused = false;
-    uint32_t rate = helix_mp3_get_sample_rate(&decoder);
+    uint32_t rate = source == SRC_WAV ? wav_rate : helix_mp3_get_sample_rate(&decoder);
     prefill();
     audio_out_start(rate);
     return true;
 }
 bool player_paused(void) { return paused; }
 uint32_t player_position_s(void) {
-    if (source != SRC_MP3) return 0;
-    uint32_t rate = helix_mp3_get_sample_rate(&decoder);
+    if (source != SRC_MP3 && source != SRC_WAV) return 0;
+    uint32_t rate = source == SRC_WAV ? wav_rate : helix_mp3_get_sample_rate(&decoder);
     return rate ? (uint32_t)(decode_frames / rate) : 0;
 }
 
+static uint32_t starts;
 void player_stop(void) {
     bool was = source != SRC_NONE;
+    ++starts;
     paused = false;
     audio_out_stop();
-    if (decoder_open) { helix_mp3_deinit(&decoder); sd_fat32_close_read(); decoder_open = false; }
-    if (source == SRC_WAV) { sd_fat32_close_read(); wav_left = 0; }
+    if (decoder_open) { helix_mp3_deinit(&decoder); card_close(); decoder_open = false; }
+    if (source == SRC_WAV) { card_close(); wav_left = 0; }
     chain = NULL;
     if (was) { player_report(); puts("[I2S] stopped"); }
     source = SRC_NONE;
@@ -440,6 +442,9 @@ void player_service(void) {
 }
 
 bool player_active(void) { return source != SRC_NONE; }
+// Identity of what plays now: changes with every new start (not with pause/resume) - the music
+// player recognises its own track by it, whatever the path length (0.7.0).
+uint32_t player_id(void) { return source == SRC_NONE ? 0 : starts; }
 const char *player_source(void) { return name; }
 uint32_t player_max_gap_us(void) { return max_gap_us; }
 

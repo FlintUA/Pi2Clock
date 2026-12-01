@@ -319,8 +319,9 @@ void ui_timer_finished(unsigned index, uint32_t started_s, unsigned more, bool b
 }
 
 // ---- Alarms and birthdays (0.3) --------------------------------------------------------------
-static const char *sound_text(const alarm_entry_t *a, char *out, unsigned size) {
-    if (a->sound == ALARM_SOUND_MUSIC) snprintf(out, size, T(T_MUSIC_N), a->track);
+static const char *sound_text(const alarm_entry_t *a, char *out, unsigned size, const char *label) {
+    if (a->sound == ALARM_SOUND_MUSIC && label) snprintf(out, size, "%s", label);
+    else if (a->sound == ALARM_SOUND_MUSIC) snprintf(out, size, T(T_MUSIC_N), a->track);
     else snprintf(out, size, "%s", T(a->sound == ALARM_SOUND_RANDOM ? T_RANDOM : T_SIGNAL));
     return out;
 }
@@ -347,8 +348,10 @@ static const char *days_text(uint8_t mask, char *out, unsigned size) {
     return day_letters(mask, out, size);
 }
 
-void ui_alarm_list(const alarm_entry_t a[CLOCK_ALARM_COUNT], unsigned sel, unsigned volume, bool ramp, const char *hint) {
-    char line[64], days[32], snd[32];
+static void fit_text(char *out, unsigned size, const char *text, int max_w);
+void ui_alarm_list(const alarm_entry_t a[CLOCK_ALARM_COUNT], unsigned sel, unsigned volume, bool ramp, const char *hint,
+                   const char *const labels[CLOCK_ALARM_COUNT]) {
+    char line[64], days[32], snd[100], shown[100];
     fb_clear(0);
     fb_text_small(0, 0, T(T_ALARMS), 15);
     const char *right = hint && hint[0] ? hint : T(T_HINT_ONOFF);
@@ -369,7 +372,8 @@ void ui_alarm_list(const alarm_entry_t a[CLOCK_ALARM_COUNT], unsigned sel, unsig
             snprintf(line, sizeof line, "%02u:%02u", a[i].hour, a[i].minute);
             fb_text_small(53, y, line, g);
             fb_text_small(93, y, days_text(a[i].weekdays, days, sizeof days), g);
-            fb_text_small(147, y, sound_text(&a[i], snd, sizeof snd), g);
+            fit_text(shown, sizeof shown, sound_text(&a[i], snd, sizeof snd, labels ? labels[i] : NULL), OLED_W - 147);
+            fb_text_small(147, y, shown, g);
         } else {
             snprintf(line, sizeof line, T(T_ALARM_VOLUME_ROW), volume);
             if (ramp) strncat(line, T(T_FADE_SUFFIX), sizeof line - strlen(line) - 1);
@@ -379,8 +383,8 @@ void ui_alarm_list(const alarm_entry_t a[CLOCK_ALARM_COUNT], unsigned sel, unsig
     ssd1322_flush();
 }
 
-void ui_alarm_editor(const g2_alarm_editor_t *e, bool preview, const char *hint) {
-    char line[64], days[32], snd[32];
+void ui_alarm_editor(const g2_alarm_editor_t *e, bool preview, const char *hint, const char *track_label) {
+    char line[64], days[32], snd[100], shown[100];
     const alarm_entry_t *d = &e->draft;
     static const ui_text_t field_names[] = {T_F_ONOFF, T_F_HOUR, T_F_MINUTE, T_F_DAYS, T_F_DAY_EACH, T_F_SOUND, T_F_TRACK};
     fb_clear(0);
@@ -395,7 +399,8 @@ void ui_alarm_editor(const g2_alarm_editor_t *e, bool preview, const char *hint)
     if (e->field == G2_AE_MINUTE) fb_rect(4 + 2 * dw + fb_big_colon_w(), uy, 2 * dw, 2, 15);
     int x = 150;
     // right column: on/off, days, sound; the edited one on a grey background
-    const char *col[3] = {T(d->enabled ? T_ON : T_OFF), day_letters(d->weekdays, days, sizeof days), sound_text(d, snd, sizeof snd)};
+    fit_text(shown, sizeof shown, sound_text(d, snd, sizeof snd, track_label), OLED_W - 150);
+    const char *col[3] = {T(d->enabled ? T_ON : T_OFF), day_letters(d->weekdays, days, sizeof days), shown};
     if (e->field == G2_AE_DAYS) col[1] = e->days == G2_DAYS_CUSTOM ? T(T_CUSTOM) : days_text(d->weekdays, days, sizeof days);
     else if (e->days != G2_DAYS_CUSTOM) col[1] = days_text(d->weekdays, days, sizeof days);
     int sel = e->field == G2_AE_ENABLED ? 0 : e->field == G2_AE_DAYS || e->field == G2_AE_DAY_EACH ? 1 :
@@ -450,20 +455,50 @@ void ui_birthday(unsigned index, const birthday_t *b, unsigned age, unsigned mor
 }
 
 // ---- Music player (0.4) -----------------------------------------------------------------------
+// The longest start of `text` (whole code points, preferably up to a space) that fits max_w; the rest
+// follows in `rest` (0.7.0: track names over two lines).
+static void split_fit(const char *text, int max_w, char *first, unsigned size, const char **rest) {
+    const char *p = text, *cut = text, *space = NULL;
+    char tmp[128];
+    while (*p) {
+        const char *q = p;
+        utf8_next(&q);
+        size_t n = (size_t)(q - text);
+        if (n >= sizeof tmp) break;
+        memcpy(tmp, text, n); tmp[n] = 0;
+        if (text_width_small(tmp) > max_w) break;
+        if (*p == ' ') space = p;
+        cut = p = q;
+    }
+    if (*cut && space && space > text) cut = space;          // break at the last space
+    size_t n = (size_t)(cut - text);
+    if (n >= size) n = size - 1;
+    memcpy(first, text, n); first[n] = 0;
+    while (*cut == ' ') ++cut;
+    *rest = cut;
+}
+
 void ui_player(const ui_player_t *p) {
-    char line[64], d[16];
+    char line[160], d[16];
     fb_clear(0);
-    fb_text_small(0, 0, T(T_MUSIC), 15);
-    static const ui_text_t modes[] = {T_MODE_NORM, T_MODE_SHUF, T_MODE_REP1};   // music_mode_t order
+    static const ui_text_t modes[] = {T_MODE_NORM, T_MODE_SHUF, T_MODE_REP1};   // lib_mode_t order
     const char *mode = T(modes[p->mode < 3 ? p->mode : 1]);
-    fb_text_small(OLED_W - text_width_small(mode), 0, mode, 11);
+    int mw = text_width_small(mode);
+    fb_text_small(OLED_W - mw, 0, mode, 11);
+    fit_text(line, sizeof line, p->collection ? p->collection : T(T_MUSIC), OLED_W - mw - 2 * fb_small_w());
+    fb_text_small(0, 0, line, 15);
     if (p->card_error) { centered(24, T(T_CARD_ERROR), 15); ssd1322_flush(); return; }
-    snprintf(line, sizeof line, "%s %03u", p->paused ? "||" : "\u25B6", p->track);       // ▶ 003
-    fb_text_small(0, 18, line, p->paused ? 8 : 15);
-    snprintf(line, sizeof line, T(T_TRACK_OF), p->position, p->count);
-    fb_text_small(0, 33, line, 9);
     snprintf(d, sizeof d, "%02lu:%02lu", (unsigned long)(p->elapsed_s / 60u % 100u), (unsigned long)(p->elapsed_s % 60u));
-    fb_text_big(OLED_W - text_width_big(d), 12, d);
+    int tw = text_width_big(d), title_w = OLED_W - tw - 8 - 2 * fb_small_w();
+    fb_text_big(OLED_W - tw, 13, d);
+    // ▶ / || and the title over two lines
+    fb_text_small(0, 14, p->paused ? "||" : "▶", p->paused ? 8 : 15);
+    const char *rest = "";
+    split_fit(p->title ? p->title : "", title_w, line, sizeof line, &rest);
+    fb_text_small(2 * fb_small_w(), 14, line, p->paused ? 9 : 15);
+    if (*rest) { fit_text(line, sizeof line, rest, title_w); fb_text_small(2 * fb_small_w(), 26, line, p->paused ? 9 : 15); }
+    snprintf(line, sizeof line, T(T_TRACK_OF), p->position, p->count);
+    fb_text_small(2 * fb_small_w(), 38, line, 8);
     // bottom: running timers, otherwise the sleep timer
     line[0] = 0;
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) {

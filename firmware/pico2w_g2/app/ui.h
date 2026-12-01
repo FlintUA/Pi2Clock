@@ -42,13 +42,15 @@ void ui_timer_editor(unsigned index, const timer_editor_t *editor);
 void ui_timer_finished(unsigned index, uint32_t started_s, unsigned more_waiting, bool blink);
 void ui_format_duration(char *out, unsigned size, uint32_t seconds);   // M:SS / MM:SS / H:MM:SS
 // Alarm list: five alarms and the alarm-volume row (index 5), four rows visible.
+// music_labels: the track shown for MUSIC alarms (0.7.0: names from the card), may be NULL.
 void ui_alarm_list(const alarm_entry_t alarms[CLOCK_ALARM_COUNT], unsigned selected, unsigned volume, bool ramp,
-                   const char *hint);
-void ui_alarm_editor(const g2_alarm_editor_t *editor, bool preview, const char *hint);
+                   const char *hint, const char *const music_labels[CLOCK_ALARM_COUNT]);
+void ui_alarm_editor(const g2_alarm_editor_t *editor, bool preview, const char *hint, const char *track_label);
 void ui_alarm_volume(unsigned volume, bool ramp);
 void ui_alarm_ringing(unsigned slot, uint8_t hour, uint8_t minute, unsigned volume, bool blink);
 typedef struct {
-    unsigned track, position, count;   // track number (file NNN), its place in the list, list size
+    const char *title, *collection;    // file name without extension; collection name or "All music" (0.7.0)
+    unsigned position, count;          // place in the play list (1-based), list size
     unsigned mode;                     // music_mode_t
     bool paused, card_error;
     uint32_t elapsed_s;
