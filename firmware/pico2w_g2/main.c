@@ -747,6 +747,9 @@ static bool chime_step(void) {
 }
 
 static void chime_next(void) {
+    // The volume is applied to the samples when they are queued: set it before the first blocks
+    // (0.6.0 queued about 0.14 s - the attack of the first strike - at the music volume).
+    audio_out_volume(chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume);
     while (chime.i < chime.n) {
         bool ok = chime_step();
         ++chime.i;
