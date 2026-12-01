@@ -13,6 +13,7 @@
 #endif
 #include "hardware/i2c.h"
 #include "hardware/spi.h"
+#include "hardware/clocks.h"
 #include "board.h"
 #include "device_identity.h"
 #include "ssd1322.h"
@@ -148,6 +149,8 @@ static struct {
     char source[32];               // what the player plays for the chime (to notice a takeover)
 } chime;
 static int chime_volume_draft = -1;  // SETTINGS → Signals → volume being changed
+// Crackle diagnosis (0.6.5): switch off one activity at a time while a sound plays (`iso`).
+static bool iso_display, iso_leds, iso_wifi;
 
 static void apply_volume(uint64_t now) {
     unsigned v;
@@ -250,7 +253,7 @@ static void feedback(bool ok) { flash_kind = ok ? SIG_FLASH_OK : SIG_FLASH_ERROR
 
 static void leds_update(uint64_t now, int f) {
     static uint64_t next_led;
-    if (now < next_led) return;
+    if (iso_leds || now < next_led) return;
     next_led = now + 50u;
     sig_state_t st = {
         .now_ms = now,
@@ -1247,7 +1250,7 @@ static void help(void) {
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
     puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card)");
-    puts("          wav-check PATH (read test) | bell [N] (built-in bell)");
+    puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
@@ -1465,6 +1468,31 @@ static void handle(char *line) {
         music_close();                              // a test file replaces the music player
         if (sd_ok) player_mp3(path); else puts("[MP3] card not ready (sd)");
     } else if (!strcmp(line, "wav") && arg) { music_close(); if (!player_wav(arg)) puts("[WAV] cannot play (missing file or format)"); }
+    else if (!strcmp(line, "tone")) {                  // tone [Hz [rate]]: continuous sine at the music volume, `stop` ends it
+        unsigned hz = 440, rate = 44100;
+        if (arg) sscanf(arg, "%u %u", &hz, &rate);
+        if (hz < 20) hz = 440;
+        if (rate < 8000 || rate > 48000) rate = 44100;
+        music_close(); chime.on = false;
+        audio_out_volume(settings.volume);
+        // 46875 Hz is the one rate near 44.1 kHz whose I2S clock divides 150 MHz exactly (divider 25):
+        // a test for jitter from the fractional PIO divider
+        printf("[I2S] PIO clock divider %.4f\n", (double)clock_get_hz(clk_sys) / (double)(rate * 128u));
+        player_tone(hz, rate);
+    } else if (!strcmp(line, "iso")) {                 // iso [display|leds|wifi on|off]: crackle diagnosis
+        char what[12] = "", how[4] = "";
+        if (arg && sscanf(arg, "%11s %3s", what, how) == 2) {
+            bool on = !strcmp(how, "on");
+            if (!strcmp(what, "display")) iso_display = on;
+            else if (!strcmp(what, "leds")) { iso_leds = on; if (on) { leds_fill(0, 0, 0); leds_show(); } }
+            else if (!strcmp(what, "wifi") && radio_ok) {
+                iso_wifi = on;
+                if (on) { cyw43_arch_lwip_begin(); cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA); cyw43_arch_lwip_end(); }
+            } else puts("[ISO] usage: iso display|leds|wifi on|off");
+        }
+        printf("[ISO] switched off: display %s, LEDs %s, Wi-Fi %s (`iso X off` brings it back)\n", iso_display ? "yes" : "no",
+               iso_leds ? "yes" : "no", iso_wifi ? "yes" : "no");
+    }
     else if (!strcmp(line, "wav-check") && arg) { music_close(); chime.on = false; player_wav_check(arg); }
     else if (!strcmp(line, "bell")) {                 // bell [N]: the built-in bell, no card involved
         int n = arg ? atoi(arg) : 3;
@@ -1567,7 +1595,7 @@ int main(void) {
         music_service(now);
         chime_service(now);
         apply_volume(now);
-        if (radio_ok) {
+        if (radio_ok && !iso_wifi) {
             ds1302_datetime_t local;
             if (network_time_service(now, true, true, &local)) {
                 bool ok = apply_network_time(&local);
@@ -1577,8 +1605,9 @@ int main(void) {
             sync_watch(now);
         }
         static uint64_t next_colon;
-        if (now >= next_colon && now < next_frame) { next_colon = now + 40u; ui_clock_colon_tick(now); }
-        if (now >= next_frame) {
+        if (!iso_display && now >= next_colon && now < next_frame) { next_colon = now + 40u; ui_clock_colon_tick(now); }
+        if (now >= next_frame && iso_display) next_frame = now + 250u;   // no display traffic
+        else if (now >= next_frame) {
             next_frame = now + (ui_overlay_active(now) || screen != SCREEN_HOME || finished_index() >= 0 ||
                                 alarms.ringing >= 0 ? 100u : 250u);
             view.rtc_ok = rtc_read_local(&view.local, &view.rtc_osf);
