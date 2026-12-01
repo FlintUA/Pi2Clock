@@ -151,6 +151,14 @@ static struct {
 static int chime_volume_draft = -1;  // SETTINGS → Signals → volume being changed
 // Crackle diagnosis (0.6.5): switch off one activity at a time while a sound plays (`iso`).
 static bool iso_display, iso_leds, iso_wifi;
+static bool sd_load;                  // 0.6.6: read card sectors continuously (WAV-like bus traffic) during a tone
+static void sd_load_service(void) {
+    static uint8_t buf[512];
+    static uint32_t lba;
+    if (!sd_load || !sd_ok) return;
+    if (!player_active() || player_wav_playing() || !strncmp(player_source(), "music/", 6)) { sd_load = false; puts("[ISO] sd-load stopped"); return; }
+    for (int k = 0; k < 2; ++k) { sd_spi_read_sector(lba, buf); lba = (lba + 1u) % 4096u; }   // ~5x a WAV's data rate at most
+}
 
 static void apply_volume(uint64_t now) {
     unsigned v;
@@ -1251,6 +1259,7 @@ static void help(void) {
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
     puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card)");
     puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
+    puts("          sd-load on|off (card traffic during a tone) | pad-drive spi|i2s 2|4|8|12 [fast]");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
     puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
 }
@@ -1493,6 +1502,26 @@ static void handle(char *line) {
         printf("[ISO] switched off: display %s, LEDs %s, Wi-Fi %s (`iso X off` brings it back)\n", iso_display ? "yes" : "no",
                iso_leds ? "yes" : "no", iso_wifi ? "yes" : "no");
     }
+    else if (!strcmp(line, "sd-load") && arg) {     // sd-load on|off: card traffic during `tone` or `bell`
+        sd_load = !strcmp(arg, "on");
+        printf("[ISO] sd-load %s\n", sd_load ? "on (card sectors read continuously while the tone plays)" : "off");
+    } else if (!strcmp(line, "pad-drive") && arg) {   // pad-drive spi|i2s 2|4|8|12 [fast]: pin drive strength
+        char grp[8] = ""; unsigned ma = 4; char fast[8] = "";
+        int n = sscanf(arg, "%7s %u %7s", grp, &ma, fast);
+        enum gpio_drive_strength d = ma <= 2 ? GPIO_DRIVE_STRENGTH_2MA : ma <= 4 ? GPIO_DRIVE_STRENGTH_4MA :
+                                     ma <= 8 ? GPIO_DRIVE_STRENGTH_8MA : GPIO_DRIVE_STRENGTH_12MA;
+        enum gpio_slew_rate sr = n == 3 && !strcmp(fast, "fast") ? GPIO_SLEW_RATE_FAST : GPIO_SLEW_RATE_SLOW;
+        static const uint spi_pins[] = {G2_PIN_SPI_SCK, G2_PIN_SPI_MOSI, G2_PIN_SD_CS, G2_PIN_OLED_CS, G2_PIN_OLED_DC};
+        static const uint i2s_pins[] = {G2_PIN_I2S_BCLK, G2_PIN_I2S_BCLK + 1, G2_PIN_I2S_DIN};
+        const uint *pins = !strcmp(grp, "spi") ? spi_pins : !strcmp(grp, "i2s") ? i2s_pins : NULL;
+        unsigned count = pins == spi_pins ? COUNT_OF(spi_pins) : COUNT_OF(i2s_pins);
+        if (n < 2 || !pins) puts("[ISO] usage: pad-drive spi|i2s 2|4|8|12 [fast]");
+        else {
+            for (unsigned i = 0; i < count; ++i) { gpio_set_drive_strength(pins[i], d); gpio_set_slew_rate(pins[i], sr); }
+            printf("[ISO] %s pins: %u mA, %s edges (until restart)\n", grp, ma <= 2 ? 2 : ma <= 4 ? 4 : ma <= 8 ? 8 : 12,
+                   sr == GPIO_SLEW_RATE_FAST ? "fast" : "slow");
+        }
+    }
     else if (!strcmp(line, "wav-check") && arg) { music_close(); chime.on = false; player_wav_check(arg); }
     else if (!strcmp(line, "bell")) {                 // bell [N]: the built-in bell, no card involved
         int n = arg ? atoi(arg) : 3;
@@ -1594,6 +1623,7 @@ int main(void) {
         timers_service(now);
         music_service(now);
         chime_service(now);
+        sd_load_service();
         apply_volume(now);
         if (radio_ok && !iso_wifi) {
             ds1302_datetime_t local;
