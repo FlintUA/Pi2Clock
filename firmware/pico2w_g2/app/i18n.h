@@ -135,7 +135,7 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_I_NOT_SET_UP,     "Not set up",                  "Не настроена",                  "Nicht eingerichtet") \
     X(T_I_NAME,           "Network name",                "Имя сети",                      "Netzname") \
     X(T_I_IP,             "IP address",                  "IP-адрес",                      "IP-Adresse") \
-    X(T_I_SIGNAL,         "Signal",                      "Сигнал",                        "Signal") \
+    X(T_I_SIGNAL,         "Wi-Fi signal",                "Сигнал Wi-Fi",                  "WLAN-Signal") \
     X(T_I_DBM,            "%d dBm",                      "%d дБм",                        "%d dBm") \
     X(T_I_CHECKED,        "Time checked",                "Время сверено",                 "Zeit abgeglichen") \
     X(T_I_AGO_MIN,        "%lu min ago",                 "%lu мин назад",                 "Vor %lu min") \

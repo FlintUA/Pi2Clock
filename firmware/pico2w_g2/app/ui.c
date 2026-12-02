@@ -120,6 +120,9 @@ static void clock_flush(void) {
     ssd1322_flush();
 }
 
+// The clock screens keep 2 pixels free at the left and right edge, so the burn-in shift (0.8.5) can move
+// them both ways without cutting anything (0.8.4 cut "гПа").
+#define EDGE 2
 static void clock_large(const ui_clock_t *v, uint64_t now) {
     char line[64], t[8];
     int face = v->clock_face;
@@ -133,7 +136,7 @@ static void clock_large(const ui_clock_t *v, uint64_t now) {
     if (!v->rtc_ok) fb_rect(x0, 23, end - x0, 2, 6);
     int sx = end + 4, rx = sx + 7;
     fade_line(sx, 1, 48, true, 11);
-    fade_line(0, 50, OLED_W, false, 7);
+    fade_line(EDGE, 50, OLED_W - 2 * EDGE, false, 7);
     // right column
     if (v->rtc_ok) {
         snprintf(line, sizeof line, "%02u.%02u.%04u (%u)", v->local.day, v->local.month, v->local.year,
@@ -156,8 +159,8 @@ static void clock_large(const ui_clock_t *v, uint64_t now) {
     if (n == 0 && v->rtc_ok) { snprintf(sec, sizeof sec, ":%02u", v->local.second); items[n] = sec; greys[n++] = 8; }
     for (int i = 0; i < n; ++i) fb_text_small(rx, 23 + 12 * i, items[i], greys[i]);
     // bottom row
-    if (v->notice && v->notice[0]) { fb_text_small(0, 52, v->notice, 15); clock_flush(); return; }
-    int bx = 0;
+    if (v->notice && v->notice[0]) { fb_text_small(EDGE, 52, v->notice, 15); clock_flush(); return; }
+    int bx = EDGE;
     bottom_icons_and(&bx, v, now);
     const char *left = !v->rtc_ok ? T(T_RTC_FAIL) : v->rtc_osf ? T(T_TIME_NOT_SET) :
                        v->status_text ? v->status_text : v->alarm_text;
@@ -170,10 +173,10 @@ static void clock_large(const ui_clock_t *v, uint64_t now) {
         else snprintf(line, sizeof line, "%.1f°C", v->celsius);
         snprintf(hpa, sizeof hpa, T(T_HPA), v->hpa);
         size_t l = strlen(line);
-        if (v->hpa > 300.0f && left_end + text_width_small(line) + text_width_small(hpa) + 2 * fb_small_w() <= OLED_W)
+        if (v->hpa > 300.0f && left_end + text_width_small(line) + text_width_small(hpa) + 2 * fb_small_w() <= OLED_W - EDGE)
             snprintf(line + l, sizeof line - l, " %s", hpa);                 // pressure only when it fits
         int w = text_width_small(line);
-        if (left_end + fb_small_w() <= OLED_W - w) fb_text_small(OLED_W - w, 52, line, 12);
+        if (left_end + fb_small_w() <= OLED_W - EDGE - w) fb_text_small(OLED_W - EDGE - w, 52, line, 12);
     }
     clock_flush();
 }
@@ -212,11 +215,11 @@ void ui_clock(const ui_clock_t *v) {
         fb_text_mid(x + text_width_big("00:00") + 5, fb_big_bottom() - fb_mid_bottom(), line, 9);
         snprintf(line, sizeof line, "%s %02u.%02u.%04u", i18n_weekday(v->local.weekday), v->local.day, v->local.month, v->local.year);
     } else snprintf(line, sizeof line, "%s", T(T_RTC_FAIL));
-    fb_text_small(0, 37, line, v->rtc_osf ? 6 : 15);
+    fb_text_small(EDGE, 37, line, v->rtc_osf ? 6 : 15);
     if (v->climate) {
         if (v->humidity_valid) snprintf(line, sizeof line, "%.1f°C %.0f%%", v->celsius, v->humidity);
         else snprintf(line, sizeof line, "%.1f°C", v->celsius);
-        fb_text_small(OLED_W - text_width_small(line), 37, line, 12);
+        fb_text_small(OLED_W - EDGE - text_width_small(line), 37, line, 12);
     }
     if (v->alarm_text && v->alarm_text[0]) {     // between the date (14 chars) and the climate (9 chars)
         int cw = fb_small_w(), w = text_width_small(v->alarm_text), x = 14 * cw + (OLED_W - 23 * cw - w) / 2;
@@ -232,12 +235,12 @@ void ui_clock(const ui_clock_t *v) {
         snprintf(timers_line + n, sizeof timers_line - n, "%sT%u %s%s", n ? "  " : "", i + 1, d, t->state == G2_TIMER_PAUSED ? " ||" : "");
     }
     if (v->notice && v->notice[0]) {             // missed alarm: until any key is touched
-        fb_text_small(0, 51, v->notice, 15);
+        fb_text_small(EDGE, 51, v->notice, 15);
         clock_flush();
         return;
     }
     // Bottom line: status icons, then timers / music / a problem in words; pressure at the right.
-    int bx = 0;
+    int bx = EDGE;
     bottom_icons_and(&bx, v, now);
     uint8_t grey = 15;
     if (timers_line[0]) snprintf(line, sizeof line, "%s", timers_line);
@@ -252,7 +255,7 @@ void ui_clock(const ui_clock_t *v) {
     if (v->climate && v->hpa > 300.0f) {
         snprintf(line, sizeof line, T(T_HPA), v->hpa);
         int w = text_width_small(line);
-        if (left_w + text_width_small(" ") <= OLED_W - w) fb_text_small(OLED_W - w, 51, line, 8);
+        if (left_w + text_width_small(" ") <= OLED_W - EDGE - w) fb_text_small(OLED_W - EDGE - w, 51, line, 8);
     }
     clock_flush();
 }

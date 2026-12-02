@@ -217,7 +217,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 | SD-карта | File system, size, read speed (up to 128 KB of a chime file or track), corrected CRC errors, folder `PI2CLOCK`, chime sounds found (of 14), collections and tracks; a press measures again. |
 | Часы и датчики | RTC time and whether it was lost (RTC battery), temperature, humidity, pressure, Wi-Fi signal, uptime. |
 
-**Burn-in protection (0.8.4):** the picture moves to the next of nine positions (±2 pixels sideways, ±1 row) every three minutes, on every screen except the display check (SETTINGS → Экран → Сдвиг изображения, default on). Together with the night brightness this slows the ageing of the pixels under the large digits.
+**Burn-in protection (0.8.4):** the picture moves to the next of nine positions (±2 pixels sideways, ±1 row) every three minutes, on every screen except the display check (SETTINGS → Экран → Сдвиг изображения, default on). Together with the night brightness this slows the ageing of the pixels under the large digits. A direction is used only when the edge it would push out is empty (0.8.5), so nothing is cut: screens with text up to both edges (menus) stay in place sideways, the clock screens keep 2 free pixels at both sides and move.
 
 ## Status strip on the clock screen
 

@@ -73,10 +73,30 @@ void ssd1322_init(const int8_t *reset_gpios, unsigned reset_count) {
 // Burn-in protection (0.8.4): the picture is sent shifted by whole bytes (2 pixels) sideways and whole
 // rows up or down; the frame buffer itself stays where the UI drew it. What is pushed over an edge is
 // not shown (the layouts keep their edges empty or nearly so).
-static int shift_bytes, shift_rows;
+static int want_bytes, want_rows;              // requested shift
+static int shift_bytes, shift_rows;            // used for the frame on the panel (see edge_free)
 void ssd1322_shift(int dx_pixels, int dy_rows) {
-    shift_bytes = dx_pixels / 2;
-    shift_rows = dy_rows;
+    want_bytes = dx_pixels / 2;
+    want_rows = dy_rows;
+}
+
+// 0.8.5: a shift never pushes drawn pixels over an edge. A direction whose edge columns or rows hold
+// anything is not used for this frame (0.8.4 cut the last letter of right-aligned hints and "гПа").
+static bool cols_free(int byte) {
+    for (int r = 0; r < OLED_H; ++r) if (oled_fb[r * (OLED_W / 2) + byte]) return false;
+    return true;
+}
+static bool row_free(int r) {
+    for (int b = 0; b < OLED_W / 2; ++b) if (oled_fb[r * (OLED_W / 2) + b]) return false;
+    return true;
+}
+static void choose_shift(void) {
+    shift_bytes = want_bytes;
+    shift_rows = want_rows;
+    for (int k = 0; k < (shift_bytes < 0 ? -shift_bytes : shift_bytes); ++k)
+        if (!cols_free(shift_bytes > 0 ? OLED_W / 2 - 1 - k : k)) { shift_bytes = 0; break; }
+    for (int k = 0; k < (shift_rows < 0 ? -shift_rows : shift_rows); ++k)
+        if (!row_free(shift_rows > 0 ? OLED_H - 1 - k : k)) { shift_rows = 0; break; }
 }
 
 // One physical row: `count` bytes from physical byte `b0`, taken from the shifted frame buffer.
@@ -92,6 +112,7 @@ static void send_row(int row, int b0, int count) {
 }
 
 void ssd1322_flush(void) {
+    choose_shift();                            // the partial colon updates use the same shift
     // 256 pixels = 64 column addresses of 4 pixels; these panels start at column 0x1C.
     CMD(0x15, 0x1C, 0x5B);
     CMD(0x75, 0x00, 0x3F);
