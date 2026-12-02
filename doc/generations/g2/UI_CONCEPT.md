@@ -223,11 +223,11 @@ Values are applied **live** while they are changed — the clock face is shown f
 
 | Item | What it does |
 | --- | --- |
-| Колонка | Opens the speaker list and starts a search (about 10 s; the list fills while it runs). The TIMER encoder chooses, its press or 5-SETTINGS connects (pairs a new speaker) and saves the choice; 4-MINUS back to the menu, 3-MODE to the clock. `*` marks the saved speaker, `+` a paired one. The row shows the saved speaker's name. |
+| Колонка | Up to four saved speakers, as in G1 (0.9.4; one plays at a time). Opens the speaker list: the saved speakers first, so they connect without waiting, then a search adds the ones it finds (about 10 s; the list fills while it runs). The TIMER encoder chooses, its press or 5-SETTINGS connects (pairs a new speaker) and saves the choice; 4-MINUS back to the menu, 3-MODE to the clock. `*` marks the saved speaker, `+` a paired one. The row shows the saved speaker's name. |
 | Подключение | Shows Подключена / Подключение... / Не подключена; a press disconnects or connects the saved speaker. The clock connects at start only if the speaker was left connected. |
 | Громкость колонки | Also the volume encoder (0.9.3, as in G1) while a sound plays on the speaker, or nothing plays and music goes to a connected speaker; otherwise the encoder sets the clock volume. 0–30, heard at once (AVRCP absolute volume, or gain on the sent audio when the speaker does not accept it); sent again whenever the speaker connects. |
 | Музыка, Бой часов, Будильник, Таймер | Колонка or Часы for each event. Defaults: music and chime to the speaker, alarm and timer on the clock. The birthday melody follows music. Key clicks and other beeps always stay on the clock. |
-| Забыть колонку | Removes the pairing and the saved speaker. |
+| Забыть колонку | Removes the pairing of the current speaker and drops it from the list; the last used of the other saved speakers becomes the current one (not connected). A fifth chosen speaker pushes the oldest out of the list. |
 
 A sound goes to the speaker only when it is connected and streaming at the moment the sound starts; otherwise it plays on the clock. A speaker lost while playing stops that sound; an alarm or a timer goes on ringing on the clock. A speaker that takes no audio for 2 s without ending the stream counts as lost (0.9.2). Status strip: the Bluetooth rune when a speaker is connected, dim while the saved speaker is being connected.
 

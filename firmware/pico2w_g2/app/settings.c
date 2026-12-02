@@ -18,7 +18,8 @@
 #define SETTINGS_MAGIC 0x33533247u   // "G2S3": sequence number, size = end of the data
 
 typedef struct { uint32_t magic, size, sequence, crc; g2_settings_t data; } record_t;
-_Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE * 2, "settings record must stay small");
+#define RECORD_PAGES 4u                 // 1 KB (0.9.4; two pages until 0.9.3), the slot sector is 4 KB
+_Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE * RECORD_PAGES, "settings record must stay small");
 _Static_assert(offsetof(g2_settings_t, timer_s) >= 103u, "0.1.2 fields (103 bytes) must keep their offsets");
 _Static_assert(offsetof(g2_settings_t, alarms) == 112u, "0.2 fields (112 bytes) must keep their offsets");
 
@@ -121,6 +122,10 @@ bool settings_load(g2_settings_t *s) {
     if (s->bt_volume > 30) s->bt_volume = 15;
     for (unsigned i = 0; i < 4u; ++i) s->bt_route[i] = s->bt_route[i] ? 1 : 0;
     s->bt_auto = s->bt_auto && s->bt_addr[0] ? 1 : 0;
+    for (unsigned i = 0; i < 3u; ++i) {
+        s->bt_saved[i].addr[17] = 0; s->bt_saved[i].name[24] = 0;
+        if (strlen(s->bt_saved[i].addr) != 17u) memset(&s->bt_saved[i], 0, sizeof s->bt_saved[i]);
+    }
     if (!s->oled_contrast_night) s->oled_contrast_night = 3 * 16 - 1;
     if (s->led_brightness_night < 10 || s->led_brightness_night > 100) s->led_brightness_night = 10;
     for (unsigned i = 0; i < 5u; ++i) if (s->quiet_actions[i] > QA_NOTHING) s->quiet_actions[i] = quiet_default_actions[i];
@@ -129,7 +134,7 @@ bool settings_load(g2_settings_t *s) {
     return true;
 }
 
-static uint8_t page[FLASH_PAGE_SIZE * 2];
+static uint8_t page[FLASH_PAGE_SIZE * RECORD_PAGES];
 static uint32_t target;
 static void write_flash(void *arg) {
     (void)arg;

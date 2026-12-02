@@ -7,6 +7,7 @@
 #include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 #if LIB_PICO_STDIO_USB
@@ -1649,6 +1650,8 @@ static bool bt_command(const char *line, const char *arg) {
                settings.bt_addr[0] ? settings.bt_addr : "-", settings.bt_name, settings.bt_auto ? "on" : "off",
                settings.bt_volume, settings.bt_route[0] ? "speaker" : "clock", settings.bt_route[1] ? "speaker" : "clock",
                settings.bt_route[2] ? "speaker" : "clock", settings.bt_route[3] ? "speaker" : "clock");
+        for (unsigned i = 0; i < 3u; ++i)
+            if (settings.bt_saved[i].addr[0]) printf("[BT] also saved %u: %s (%s)\n", i + 1, settings.bt_saved[i].addr, settings.bt_saved[i].name);
         printf("[BT] sender: sent %lu, late %lu, max gap %lu ms, trimmed %lu ms; ring %lu/%u frames, underruns %lu\n",
                (unsigned long)d.sent, (unsigned long)d.late, (unsigned long)d.gap_max_ms, (unsigned long)d.trimmed_ms,
                (unsigned long)clock_pcm_ring_available(), CLOCK_PCM_RING_FRAMES, (unsigned long)clock_pcm_ring_underruns());
@@ -1674,14 +1677,66 @@ static unsigned bt_state(void) {
     bt_unlock(c);
     return streaming ? 2u : target ? 1u : 0u;
 }
+// Saved speakers (0.9.4, as in G1): the current one (bt_addr/bt_name) and up to three more, last used
+// first. Choosing another speaker moves the current one to the front of the others; a fifth pushes the
+// oldest out of the list (its pairing stays in BTstack until "Забыть колонку" is used on it).
 static void bt_save_choice(const char *addr, const char *name, bool autoconnect) {
-    snprintf(settings.bt_addr, sizeof settings.bt_addr, "%s", addr);
-    snprintf(settings.bt_name, sizeof settings.bt_name, "%s", name);
-    settings.bt_auto = autoconnect && addr[0] ? 1 : 0;
+    char a[18], n[32];
+    snprintf(a, sizeof a, "%s", addr); snprintf(n, sizeof n, "%s", name);
+    if (a[0] && settings.bt_addr[0] && strcmp(a, settings.bt_addr)) {
+        unsigned k = 0;
+        __typeof__(settings.bt_saved) keep;
+        memset(keep, 0, sizeof keep);
+        snprintf(keep[k].addr, sizeof keep[k].addr, "%s", settings.bt_addr);
+        snprintf(keep[k].name, sizeof keep[k].name, "%.24s", settings.bt_name);
+        ++k;
+        for (unsigned i = 0; i < 3u && k < 3u; ++i)
+            if (settings.bt_saved[i].addr[0] && strcmp(settings.bt_saved[i].addr, a) && strcmp(settings.bt_saved[i].addr, settings.bt_addr))
+                keep[k++] = settings.bt_saved[i];
+        memcpy(settings.bt_saved, keep, sizeof keep);
+    } else if (a[0]) {
+        for (unsigned i = 0; i < 3u; ++i)
+            if (!strcmp(settings.bt_saved[i].addr, a)) memset(&settings.bt_saved[i], 0, sizeof settings.bt_saved[i]);
+    }
+    snprintf(settings.bt_addr, sizeof settings.bt_addr, "%s", a);
+    snprintf(settings.bt_name, sizeof settings.bt_name, "%s", n);
+    settings.bt_auto = autoconnect && a[0] ? 1 : 0;
     settings_save(&settings);
 }
 
-// The speaker list: a Bluetooth search (about 10 s) fills it while it is open.
+// The speaker list: the saved speakers first (no search needed), then those the search finds
+// (about 10 s; the list fills while it is open).
+#define BT_ROWS (4u + CLOCK_BT_MAX_DEVICES)
+typedef struct { clock_bt_device_t d; uint8_t kind; } bt_row_t;   // kind: 2 current, 1 saved, 0 found
+static unsigned bt_rows(bt_row_t rows[BT_ROWS]) {           // call with the BT lock held
+    unsigned n = 0;
+    if (settings.bt_addr[0]) {
+        memset(&rows[n], 0, sizeof rows[n]);
+        snprintf(rows[n].d.address, sizeof rows[n].d.address, "%s", settings.bt_addr);
+        snprintf(rows[n].d.name, sizeof rows[n].d.name, "%.24s", settings.bt_name);
+        rows[n++].kind = 2;
+    }
+    for (unsigned i = 0; i < 3u; ++i) {
+        if (!settings.bt_saved[i].addr[0]) continue;
+        memset(&rows[n], 0, sizeof rows[n]);
+        snprintf(rows[n].d.address, sizeof rows[n].d.address, "%s", settings.bt_saved[i].addr);
+        snprintf(rows[n].d.name, sizeof rows[n].d.name, "%s", settings.bt_saved[i].name);
+        rows[n++].kind = 1;
+    }
+    unsigned saved = n, found = clock_a2dp_scan_count();
+    for (unsigned i = 0; i < found && n < BT_ROWS; ++i) {
+        clock_bt_device_t d;
+        if (!clock_a2dp_scan_get(i, &d)) continue;
+        bool dup = false;
+        for (unsigned j = 0; j < saved; ++j)
+            if (!strcasecmp(rows[j].d.address, d.address)) {
+                dup = true;
+                if (!rows[j].d.name[0]) snprintf(rows[j].d.name, sizeof rows[j].d.name, "%s", d.name);
+            }
+        if (!dup) { rows[n].d = d; rows[n++].kind = 0; }
+    }
+    return n;
+}
 static unsigned bt_cursor;
 static uint64_t bt_list_until_ms;
 static void bt_list_open(void) {
@@ -1697,7 +1752,8 @@ static void bt_list_close(bool to_menu) {
     if (to_menu) screen = SCREEN_MENU; else menu_exit();
 }
 static void bt_list_input(const input_event_t *e) {
-    async_context_t *c = bt_lock(); unsigned n = clock_a2dp_scan_count(); bt_unlock(c);
+    static bt_row_t rows[BT_ROWS];
+    async_context_t *c = bt_lock(); unsigned n = bt_rows(rows); bt_unlock(c);
     bt_list_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
     if (e->type == INPUT_TURN) {
         if (e->key == KEY_TIMER_ENC && n) bt_cursor = (unsigned)(((int)bt_cursor + e->steps % (int)n + (int)n) % (int)n);
@@ -1705,12 +1761,11 @@ static void bt_list_input(const input_event_t *e) {
     }
     if (e->type != INPUT_RELEASE) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) {
-        clock_bt_device_t d;
+        if (bt_cursor >= n) return;
+        clock_bt_device_t d = rows[bt_cursor].d;
         c = bt_lock();
-        bool got = bt_cursor < n && clock_a2dp_scan_get(bt_cursor, &d);
-        bool ok = got && clock_a2dp_select_target(d.address);    // stops the search, connects (pairs if new)
+        bool ok = clock_a2dp_select_target(d.address);           // stops the search, connects (pairs if new)
         bt_unlock(c);
-        if (!got) return;
         if (ok) bt_save_choice(d.address, d.name, true);
         printf("[BT] menu: %s %s (%s)\n", ok ? "connecting to" : "cannot use", d.address, d.name);
         screen = SCREEN_MENU;
@@ -1720,29 +1775,28 @@ static void bt_list_input(const input_event_t *e) {
     else if (e->key == KEY_MODE) bt_list_close(false);
 }
 static void bt_list_draw(void) {
+    static bt_row_t rows[BT_ROWS];
     static char names[4][28];
-    static const char *marks[4];
-    clock_bt_device_t d;
+    static const char *const marks[3] = {"", "+", "*"};
     ui_menu_t m;
     memset(&m, 0, sizeof m);
     m.title = T(T_BT_LIST);
     m.hint = T(T_HINT_BACK);
     async_context_t *c = bt_lock();
-    unsigned n = clock_a2dp_scan_count();
+    unsigned n = bt_rows(rows);
     bool active = clock_a2dp_scan_active();
+    bt_unlock(c);
     if (bt_cursor >= n) bt_cursor = n ? n - 1u : 0u;
     unsigned w0 = bt_cursor > 3u ? bt_cursor - 3u : 0u;
     for (unsigned r = 0; r < 4 && w0 + r < n; ++r) {
-        if (!clock_a2dp_scan_get(w0 + r, &d)) break;
-        snprintf(names[r], sizeof names[r], "%s", d.name[0] ? d.name : d.address);
-        marks[r] = !strcmp(d.address, settings.bt_addr) ? "*" : clock_a2dp_has_link_key(d.address) ? "+" : "";
-        m.rows[r] = (ui_menu_row_t){names[r], marks[r]};
+        const bt_row_t *x = &rows[w0 + r];
+        snprintf(names[r], sizeof names[r], "%s", x->d.name[0] ? x->d.name : x->d.address);
+        m.rows[r] = (ui_menu_row_t){names[r], marks[x->kind]};
         m.count = r + 1;
     }
-    bt_unlock(c);
     if (m.count) { m.selectable = true; m.selected = bt_cursor - w0; }
     else m.rows[m.count++] = (ui_menu_row_t){T(active ? T_BT_SEARCHING : T_BT_NOT_FOUND), ""};
-    if (active && n) m.hint = T(T_BT_SEARCHING);
+    if (active) m.hint = T(T_BT_SEARCHING);
     ui_menu(&m);
 }
 static void bt_connect_toggle(void) {
@@ -1762,7 +1816,14 @@ static void bt_forget(void) {
     if (!settings.bt_addr[0]) { menu_say(T_BT_CHOOSE_FIRST, true); feedback(false); return; }
     if (radio_ok) { async_context_t *c = bt_lock(); clock_a2dp_forget(settings.bt_addr); clock_a2dp_clear_target(); bt_unlock(c); }
     printf("[BT] menu: forget %s\n", settings.bt_addr);
-    bt_save_choice("", "", false);
+    if (settings.bt_saved[0].addr[0]) {              // the last used of the others takes its place (not connected)
+        snprintf(settings.bt_addr, sizeof settings.bt_addr, "%s", settings.bt_saved[0].addr);
+        snprintf(settings.bt_name, sizeof settings.bt_name, "%s", settings.bt_saved[0].name);
+        memmove(&settings.bt_saved[0], &settings.bt_saved[1], 2u * sizeof settings.bt_saved[0]);
+        memset(&settings.bt_saved[2], 0, sizeof settings.bt_saved[2]);
+        settings.bt_auto = 0;
+        settings_save(&settings);
+    } else bt_save_choice("", "", false);
     menu_say(T_BT_FORGOTTEN, true);
     feedback(true);
 }

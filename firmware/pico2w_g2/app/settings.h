@@ -54,9 +54,11 @@ typedef struct {
     uint8_t bt_volume;             // 0..30 (AVRCP absolute volume or PCM gain), default 15
     uint8_t bt_route[4];           // music, chime, alarm, timer: 1 = to the speaker when it is connected
     uint8_t bt_auto;               // 1 = connect the chosen speaker at start ("Отключить" clears it)
+    // Added in 0.9.4: up to three more saved speakers, last used first (four in all, as in G1).
+    struct { char addr[18]; char name[25]; } bt_saved[3];
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, bt_auto) + sizeof(uint8_t))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, bt_saved) + sizeof(((g2_settings_t *)0)->bt_saved))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)
