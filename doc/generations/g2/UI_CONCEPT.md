@@ -120,7 +120,7 @@ T1
 | 1-TIMER_MODE short / long | Sleep timer off → 15 → 30 → 60 → 90 min / start or reset the selected timer (music keeps playing) |
 | 3-MODE short | Back to the clock; **the music keeps playing** (new in G2; the clock shows `♪ 3/12` and the elapsed time) |
 | 3-MODE, 4-MINUS or 2-ALARM long | Stop and close |
-| Volume encoder / press | Volume / quiet mode on and off (0.8.0, was mute); **switching quiet mode on pauses the music** (as G1 mute) |
+| Volume encoder / press | Volume / quiet mode on and off (0.8.0, was mute); **switching quiet mode on pauses the music, off resumes it** (0.8.2) |
 
 The screen shows the collection (or "Вся музыка") and the mode at the top, ▶ or ‖ with the file name without extension over up to two lines, the place in the list, the elapsed time in large digits, running timers and the sleep timer. An alarm, a finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
 
@@ -189,7 +189,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 
 **Scheme approved 2026-12-02, G2 0.8.0** (logic `firmware/pico2w_g2/app/quiet.c`, host test `g2_quiet`). Two modes: 🔊 normal — sound with voice (later) and light; 🔇 quiet — notifications by the WS2812 LEDs as chosen.
 
-- **Switching:** the volume encoder press switches quiet mode on and off (it replaced "mute"). During the quiet hours (SETTINGS → Тихий режим → По расписанию, default 22:00–07:00) it is on by itself; a press lifts it until the quiet hours end, the next quiet hours are quiet again. Switching it on by hand pauses the music; music started in quiet mode plays (the user asked for it).
+- **Switching:** the volume encoder press switches quiet mode on and off (it replaced "mute"). During the quiet hours (SETTINGS → Тихий режим → По расписанию, default 22:00–07:00) it is on by itself; a press lifts it until the quiet hours end, the next quiet hours are quiet again. Switching it on by hand pauses the music, switching it off again resumes it (0.8.2); music started in quiet mode plays (the user asked for it).
 - **Icon:** a crossed speaker in the status strip while it is on; nothing in normal mode. The encoder press shows no overlay, only the icon changes (0.8.1, user request).
 - **Per event** (SETTINGS → Тихий режим), what happens in quiet mode; in normal mode everything has sound and light:
 

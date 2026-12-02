@@ -1294,8 +1294,11 @@ static void handle_input(const input_event_t *e) {
     if (screen >= SCREEN_ALARMS && screen != SCREEN_PLAYER && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
     if (e->key == KEY_VOLUME_ENC && !hold) {       // quiet mode on/off (0.8.0; was "mute")
+        static bool paused_by_quiet;               // music paused by this press resumes with the next (0.8.2)
         bool on = quiet_toggle(&quiet);
-        if (on && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; }   // as G1 mute
+        if (on && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; paused_by_quiet = true; }
+        else if (!on && paused_by_quiet && music_playing_now() && player_paused()) { player_resume(); mp.paused = false; }
+        if (!on) paused_by_quiet = false;
         view.quiet = on;                           // only the status icon shows it (user 2026-12-02: no overlay)
         printf("[QUIET] %s\n", on ? "on" : "off");
         return;
