@@ -22,7 +22,12 @@ typedef struct {
     bool snoozed, missed;                               // LED 4
     bool error;                                         // LED 3 steady red: no card, clock time not set
     bool wifi_connecting;                               // LED 3 white back-and-forth
+    // Quiet mode (0.8.0): the chime or half-hour signal shown as light instead of sound.
+    bool chime_wave; uint64_t chime_ms;                 // full hour: a soft wave over LED 1 -> 4
+    bool half_glow; uint64_t half_ms;                   // half past: one weak glow of all four
 } sig_state_t;
+#define SIG_WAVE_MS 1600u
+#define SIG_GLOW_MS 800u
 
 typedef struct { uint8_t r, g, b; } sig_rgb_t;
 

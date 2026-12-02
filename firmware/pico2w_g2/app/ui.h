@@ -17,8 +17,7 @@ typedef struct {
     // Status strip at the bottom left (0.4.4, user choice "variant A"): Wi-Fi icon and mute icon.
     enum { UI_WIFI_NONE, UI_WIFI_CONNECTING, UI_WIFI_OK, UI_WIFI_OFFLINE } wifi;
     uint8_t wifi_level;                // 0..3 arcs from the signal strength
-    bool muted;
-    bool quiet;                        // quiet hours now: speaker with "zz" (0.7.2)
+    bool quiet;                        // quiet mode: crossed speaker (0.8.0)
     const char *status_text;           // "Нет сети", "Время не сверено" or NULL
     uint8_t clock_face;                // 0 classic (0.4.4 layout), 1 seven-segment, 2 pixel, 3 smooth (0.4.5)
     const char *music_line;            // "\uE002 003  2:41" while the player is on, else NULL

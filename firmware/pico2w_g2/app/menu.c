@@ -11,6 +11,11 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_QUIET_ON]   = {MK_CHOICE, 0, 1},
     [MI_QUIET_START] = {MK_RANGE, 0, 95},   // quarter hours of the day
     [MI_QUIET_END]  = {MK_RANGE, 0, 95},
+    [MI_QA_ALARM]   = {MK_CHOICE, 0, 2},     // quiet_action_t: sound and light, light only, nothing
+    [MI_QA_TIMER]   = {MK_CHOICE, 0, 2},
+    [MI_QA_CHIME]   = {MK_CHOICE, 0, 2},
+    [MI_QA_HALF]    = {MK_CHOICE, 0, 2},
+    [MI_QA_BIRTHDAY] = {MK_CHOICE, 0, 2},
     [MI_CHIME]      = {MK_CHOICE, 0, 2},     // off, strikes, double beep
     [MI_CHIME_MELODY] = {MK_CHOICE, 0, 1},
     [MI_HALF]       = {MK_CHOICE, 0, 1},
@@ -27,7 +32,8 @@ static const menu_item_info_t items[MI_COUNT] = {
 };
 
 static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_NETWORK, MI_ABOUT};
-static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END};
+static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
+                                         MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
 static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME};
 static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS};
 static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_FLIP};

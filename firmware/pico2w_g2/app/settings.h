@@ -41,9 +41,11 @@ typedef struct {
     uint32_t alarm_track_id[CLOCK_ALARM_COUNT];   // MUSIC alarms: the track ("collection/file" hash), 0 none
     uint32_t music_coll_id;  // collection chosen in the player, 0 = all music
     uint8_t music_mode;      // lib_mode_t: 0 in order, 1 shuffle, 2 repeat one
+    // Added in 0.8.0: what each event does in quiet mode (app/quiet.h, quiet_action_t per quiet_event_t).
+    uint8_t quiet_actions[5];
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, music_mode) + sizeof(uint8_t))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, quiet_actions) + 5u)
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

@@ -59,18 +59,6 @@ static int icon_wifi(int x, int y, unsigned level, bool dim, bool crossed) {
     return x + 16;
 }
 
-// Quiet hours are on now (0.7.1; 0.7.2 user choice): a speaker with "zz" - the sound sleeps, the chime is
-// silent, alarms and timers still ring (the crossed speaker means everything muted).
-static int icon_quiet(int x, int y) {
-    static const char *const rows[9] = {
-        "...#....###", "..##......#", "####.....#.", "####....###", "####.......", "..##.......", "...#.......",
-        "...........", "..........."};
-    for (int r = 0; r < 9; ++r)
-        for (int c = 0; c < 11; ++c)
-            if (rows[r][c] == '#') fb_pixel(x + c, y + r + 1, 12);
-    return x + 14;
-}
-
 static int icon_muted(int x, int y) {                 // speaker with a cross
     static const char *const rows[9] = {
         "...#.....", "..##.....", "####.#..#", "####..##.", "####..##.", "####.#..#", "..##.....",
@@ -532,8 +520,7 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now) {
     if (v->wifi == UI_WIFI_OK) *bx = icon_wifi(*bx, 53, v->wifi_level, false, false);
     else if (v->wifi == UI_WIFI_CONNECTING) *bx = (blink & 1u) ? icon_wifi(*bx, 53, 3, false, false) : *bx + 16;
     else if (v->wifi == UI_WIFI_OFFLINE) *bx = icon_wifi(*bx, 53, 3, true, true);
-    if (v->muted) *bx = icon_muted(*bx, 53);
-    if (v->quiet) *bx = icon_quiet(*bx, 53);
+    if (v->quiet) *bx = icon_muted(*bx, 53);   // quiet mode (0.8.0): the crossed speaker, nothing in normal mode
 }
 
 // ---- SETTINGS menu (0.5.0) ----------------------------------------------------------------------

@@ -99,7 +99,7 @@ T1
 - Editor fields: ON/OFF → hour → minute → days (Daily, Mon-Fri, Sat-Sun, Custom; Custom continues with the seven single days, at least one must stay on) → sound → track (MUSIC only). Opening the editor proposes ON; nothing is applied until the last field is confirmed.
 - **Ringing:** OLED `ALARM N` with the time, all four LEDs flash white once per second. Without a reaction the alarm stops after **5 minutes** and leaves a **missed** mark (LED 4 steady yellow, bottom line of the clock "Missed alarm N HH:MM"); the next key press acknowledges it and does nothing else.
 - **Snooze:** 3 minutes (as G1), RAM only; LED 4 breathes yellow and the clock's date line shows `Zz 07:03`. A random track is kept for the repeat. Editing or disabling an alarm cancels its snooze and missed mark.
-- **Volume:** a separate alarm volume (default 50 %) with an optional **10 s fade-in** (from −30 dB, off by default; to be tuned by ear). Alarms ring at that volume even when the music is muted.
+- **Volume:** a separate alarm volume (default 50 %) with an optional **10 s fade-in** (from −30 dB, off by default; to be tuned by ear). In quiet mode the alarm does what is chosen for it (default: sound and light).
 - **Priority:** an alarm rings over every screen (an open editor keeps its draft) and while timers run — G1 deferred alarms during the countdown, which two timers could delay for long. Music stops. A timer finishing during the alarm is shown and signalled after it. A newly due alarm replaces one that is still ringing.
 - A MUSIC alarm whose file is missing, or RANDOM without tracks, rings with the signal; a track that ends starts again.
 - The clock's date line shows the next alarm (`A 07:00`, or `A Mo 07:00` when it is more than a day away).
@@ -120,7 +120,7 @@ T1
 | 1-TIMER_MODE short / long | Sleep timer off → 15 → 30 → 60 → 90 min / start or reset the selected timer (music keeps playing) |
 | 3-MODE short | Back to the clock; **the music keeps playing** (new in G2; the clock shows `♪ 3/12` and the elapsed time) |
 | 3-MODE, 4-MINUS or 2-ALARM long | Stop and close |
-| Volume encoder / press | Volume / mute; **muting pauses the music** (as G1, where it stopped) |
+| Volume encoder / press | Volume / quiet mode on and off (0.8.0, was mute); **switching quiet mode on pauses the music** (as G1 mute) |
 
 The screen shows the collection (or "Вся музыка") and the mode at the top, ▶ or ‖ with the file name without extension over up to two lines, the place in the list, the elapsed time in large digits, running timers and the sleep timer. An alarm, a finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
 
@@ -145,7 +145,7 @@ The screen shows the collection (or "Вся музыка") and the mode at the t
 - Separators: a vertical and a horizontal line, brightest in the middle and fading to their ends (user choice over full, inset and dotted lines).
 - Seconds: shown as ":52" in the first free line of the right column; they give way to timers and music. The colon blinks on every layout: on for one second, off for the next (0.5 Hz, on in even RTC seconds; user decision 2026-11-30 after trying a 1 Hz blink in 0.4.7 and smooth fades in 0.4.8/0.4.9) and is centred between the ink of the neighbouring digits (0.4.8). A seven-segment "1" uses the right segments, so "21" shows a wide gap between its digits — as on real seven-segment clocks. The block of time and column is centred with equal margins (0.4.6; the classic layout's time and seconds since 0.4.7).
 - Later: show how the clock is connected (home network or the clock's own access point) once the direct mode exists (user request 2026-11-30).
-- The bottom row: Wi-Fi and mute icons, then the next alarm (bell) or snooze (zz), or a problem in words; the indoor climate at the right, the pressure only when it fits. A missed alarm takes the whole row until acknowledged.
+- The bottom row: Wi-Fi and quiet-mode icons, then the next alarm (bell) or snooze (zz), or a problem in words; the indoor climate at the right, the pressure only when it fits. A missed alarm takes the whole row until acknowledged.
 
 ## SETTINGS menu
 
@@ -168,7 +168,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Язык / Sprache | yes | Русский, Deutsch, English, each in its own name |
 | Время и дата | yes | Check with the Internet now ("Сверка...", then "Время сверено" with a green flash or "Сверить не удалось" with a red one, at most 20 s; 0.5.1, user request); set manually (day, month, year, hour, minute; seconds start at 0; the hour skipped when the clocks go forward is refused) |
 | Светодиоды / LEDs | 0.5.1 | Brightness 10–100 % (all four LEDs light white while it is changed). Night dimming, hourly wave and visual alerts mode follow with those functions. |
-| Тихие часы / Ruhezeit | 0.6.0 | On/off, start, end in quarter hours (default on, 22:00–07:00). Quiet hours silence the hourly chime and the half-hour signal; alarms and timers always sound. |
+| Тихий режим / Ruhemodus | 0.6.0, 0.8.0 | By schedule on/off, start, end in quarter hours (default on, 22:00–07:00); then for each event what it does in quiet mode: alarm, timer, hourly chime, half-hour signal, birthday — sound and light / light only / nothing (see [Quiet mode](#quiet-mode)). |
 | Сигналы / Signale | 0.6.0 | Hourly chime: off / strikes (default) / double beep; melody before the strikes; half-hour signal; signal volume (own level, 0–100 %). Each choice plays a sample while it is changed. |
 | Таймеры, дни рождения, кнопки | later | As approved: timer warning and end sound; birthday editor; touch polarity (needs a safe way back if a wrong polarity makes the keys unusable) |
 | Сеть / Netzwerk | yes | Information: state, network name, IP address, signal in dBm, when the time was last checked. The network name is shown on the OLED only, never in the USB log. |
@@ -182,15 +182,33 @@ Values are applied **live** while they are changed — the clock face is shown f
 - Consecutive files (melody, strikes) play as one continuous sound: the player chains them without stopping the output (0.6.2).
 - **Double beep:** the built-in two short beeps of electronic watches (Montana style, user choice); later a voice option ("Четырнадцать часов").
 - **Half past:** `chimes/half.wav` (the G1 double beep) or one built-in short beep.
-- **Silent when:** quiet hours, muted (volume encoder), or the player is busy (music, alarm, timer signal, birthday melody, previews) — then the chime is skipped, not delayed. An alarm or timer that starts during a chime ends it.
+- **Silent when:** quiet mode says so (light only: a soft wave over the LEDs; [Quiet mode](#quiet-mode)), or the player is busy (music, alarm, timer signal, birthday melody, previews) — then the chime is skipped, not delayed. An alarm or timer that starts during a chime ends it.
 - Own volume ("Громкость сигналов"), separate from music and alarms. USB: `chime` shows the settings, `chime-test [0-23|half]` plays one now, `wav PATH` plays any WAV from the card.
+
+## Quiet mode
+
+**Scheme approved 2026-12-02, G2 0.8.0** (logic `firmware/pico2w_g2/app/quiet.c`, host test `g2_quiet`). Two modes: 🔊 normal — sound with voice (later) and light; 🔇 quiet — notifications by the WS2812 LEDs as chosen.
+
+- **Switching:** the volume encoder press switches quiet mode on and off (it replaced "mute"). During the quiet hours (SETTINGS → Тихий режим → По расписанию, default 22:00–07:00) it is on by itself; a press lifts it until the quiet hours end, the next quiet hours are quiet again. Switching it on by hand pauses the music; music started in quiet mode plays (the user asked for it).
+- **Icon:** a crossed speaker in the status strip while it is on; nothing in normal mode.
+- **Per event** (SETTINGS → Тихий режим), what happens in quiet mode; in normal mode everything has sound and light:
+
+| Event | Default in quiet mode | Light |
+| --- | --- | --- |
+| Alarm | Sound and light | all four LEDs white once per second |
+| Timer finished | Light only | orange groups of pulses (one for T1, two for T2) |
+| Hourly chime | Light only | a soft blue-white wave over LED 1 → 4 (1.6 s) |
+| Half-hour signal | Nothing | with "light only": one weak glow of all four (0.8 s) |
+| Birthday | Light only | slow rainbow |
+
+"Nothing" keeps both the speaker and the LEDs silent for that event; the screen still shows alarms, finished timers and birthdays. USB: `quiet [on|off]` shows or switches it with the per-event list. Voice messages (later) join the list with default "nothing".
 
 ## Status strip on the clock screen
 
 **Decision 2026-11-30 (variant A of three mock-ups), G2 0.4.4:** the NTP text ("Wi-Fi  NTP 3 min ago") left the clock screen — it means nothing to most users. The bottom left shows icons instead:
 
 - **Wi-Fi:** 1–3 lit arcs from the signal strength (≥ −60 / −70 / −80 dBm) when connected; blinking while connecting after start-up; dim and crossed with "Нет сети" when the network is lost; nothing when no network is set (the clock is used offline).
-- **Sound off:** a crossed speaker while muted. **Quiet hours:** a speaker with "zz" while they are on now (0.7.2, user choice; 0.7.1 showed a moon). A Bluetooth speaker icon follows with that function.
+- **Quiet mode:** a crossed speaker 🔇 while quiet mode is on; no icon in normal mode (0.8.0, user decision 2026-12-02; 0.7.1 showed a moon, 0.7.2 a speaker with "zz"). A Bluetooth speaker icon follows with that function.
 - "Время не сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day (or not since start-up, after ten minutes).
 - The rest of the line keeps timers, music and notices; the pressure stays at the right. Network details (name, address, signal, last time check) move to SETTINGS → Сеть (0.5.0).
 
@@ -210,7 +228,7 @@ The five TTP223 give one-touch access to important actions; they do not replace 
 | Sensor | Possible quick action |
 | --- | --- |
 | 1 | Timers / timer screen |
-| 2 | Volume / mute |
+| 2 | Volume / quiet mode |
 | 3 | Alarms / acknowledge while ringing |
 | 4 | Settings / mode |
 | 5 | Back / cancel / home |

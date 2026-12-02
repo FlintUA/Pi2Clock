@@ -20,6 +20,7 @@ typedef enum {
     MI_LED_BRIGHTNESS,
     // "Quiet hours" and "Signals" (0.6.0)
     MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END,
+    MI_QA_ALARM, MI_QA_TIMER, MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY,   // quiet mode per event (0.8.0)
     MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME,
     MI_COUNT,
     MI_ROOT = MI_COUNT

@@ -40,6 +40,7 @@
 #include "signals.h"
 #include "menu.h"
 #include "chimes.h"
+#include "quiet.h"
 #include "lwip/netif.h"
 #include "lwip/ip4_addr.h"
 
@@ -96,13 +97,16 @@ static void refresh_climate(uint64_t now) {
     view.humidity_valid = view.climate && bme280_has_humidity();
 }
 
-// The music volume is settings.volume; muting does not change it. Alarms have their own volume
-// (settings.alarm_volume, optional 10 s fade-in) and ring even while muted. apply_volume()
-// derives the output gain from the current owner every loop.
-static bool muted;
+// The music volume is settings.volume. Alarms have their own volume (settings.alarm_volume, optional
+// 10 s fade-in). Quiet mode (0.8.0, app/quiet.h) replaced "mute": the volume encoder press switches it,
+// the quiet hours switch it on, and each event does what the user chose for it (sound and light,
+// light only, nothing). apply_volume() derives the output gain from the current owner every loop.
+static quiet_t quiet;
+static quiet_action_t qa(quiet_event_t e);
 static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME,
               SCREEN_PLAYER, SCREEN_MENU, SCREEN_COLLECTIONS } screen = SCREEN_HOME;
-static void show_volume(void) { ui_overlay_volume(muted ? -1 : (int)settings.volume, 1500); }
+static void show_volume(void) { ui_overlay_volume((int)settings.volume, 1500); }
+static quiet_action_t qa(quiet_event_t e) { return quiet_action(&quiet, settings.quiet_actions, e); }
 
 // ---- Alarms and birthdays (0.3, scheme approved 2026-11-29), state --------------------------
 static g2_alarms_t alarms;
@@ -169,7 +173,8 @@ static void sd_load_service(void) {
 
 static void apply_volume(uint64_t now) {
     unsigned v;
-    if (alarms.ringing >= 0)
+    if (alarms.ringing >= 0 && !quiet_sound(qa(QE_ALARM))) v = 0;    // quiet mode: the alarm only lights
+    else if (alarms.ringing >= 0)
         v = ring_volume >= 0 ? (unsigned)ring_volume :
             g2_alarm_ramp_volume(settings.alarm_volume, settings.alarm_ramp,
                                  now > alarms.ring_started_ms ? now - alarms.ring_started_ms : 0);
@@ -178,7 +183,7 @@ static void apply_volume(uint64_t now) {
         v = g2_alarm_ramp_volume(vol_screen ? volume_draft : settings.alarm_volume, vol_screen ? ramp_draft : settings.alarm_ramp,
                                  now > preview_started_ms ? now - preview_started_ms : 0);
     } else if (chime.on) v = chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume;
-    else v = muted ? 0u : settings.volume;
+    else v = settings.volume;            // music, timer signal (not started when quiet mode says light only)
     if (v != audio_out_get_volume()) audio_out_volume(v);
 }
 
@@ -222,11 +227,12 @@ static void save_timer_durations(void) {
 
 static void alert_update(uint64_t now) {
     int f = finished_index();
-    if (f >= 0 && !alert_owner && !audio_reserved()) {
+    bool sound = quiet_sound(qa(QE_TIMER));
+    if (f >= 0 && !alert_owner && sound && !audio_reserved()) {
         // A finishing timer stops music (it does not resume, as decided for G1 timers).
         player_alert((unsigned)f + 1u);          // T1: groups of one beep, T2: groups of two
         alert_owner = true; alert_started_ms = now;
-    } else if (alert_owner && (f < 0 || now - alert_started_ms >= ALERT_MAX_MS)) {
+    } else if (alert_owner && (f < 0 || !sound || now - alert_started_ms >= ALERT_MAX_MS)) {
         if (player_alerting()) player_stop();
         if (f < 0) alert_owner = false;
     }
@@ -239,7 +245,7 @@ static void alert_update(uint64_t now) {
 static int32_t rssi = -100;                     // also shown in the SETTINGS menu (Network)
 static void update_status_view(uint64_t now) {
     static uint64_t next_rssi_ms;
-    view.wifi = UI_WIFI_NONE; view.status_text = NULL; view.muted = muted;
+    view.wifi = UI_WIFI_NONE; view.status_text = NULL; view.quiet = quiet_active(&quiet);
     if (!radio_ok) return;
     network_home_status_t home = network_time_home_status(now);
     network_reference_status_t ref = network_time_reference_status(now);
@@ -264,6 +270,7 @@ static void update_status_view(uint64_t now) {
 static sig_flash_t flash_kind;
 static uint64_t flash_ms, volume_led_until_ms, wifi_watch_until_ms;
 static bool led_preview;                         // SETTINGS → LEDs → brightness is being changed
+static uint64_t chime_wave_ms, half_glow_ms;     // quiet mode: chime / half hour shown as light (0.8.0)
 static void feedback(bool ok) { flash_kind = ok ? SIG_FLASH_OK : SIG_FLASH_ERROR; flash_ms = to_ms_since_boot(get_absolute_time()); }
 
 static void leds_update(uint64_t now, int f) {
@@ -272,11 +279,13 @@ static void leds_update(uint64_t now, int f) {
     next_led = now + 50u;
     sig_state_t st = {
         .now_ms = now,
-        .alarm_ringing = alarms.ringing >= 0, .ring_started_ms = alarms.ring_started_ms,
-        .finished_timer = f, .finished_ms = f >= 0 ? timers[f].finished_ms : 0,
-        .birthday = birthday_mask != 0,
+        // quiet mode "nothing" also keeps the LEDs dark for that event
+        .alarm_ringing = alarms.ringing >= 0 && quiet_light(qa(QE_ALARM)), .ring_started_ms = alarms.ring_started_ms,
+        .finished_timer = quiet_light(qa(QE_TIMER)) ? f : -1, .finished_ms = f >= 0 ? timers[f].finished_ms : 0,
+        .birthday = birthday_mask != 0 && quiet_light(qa(QE_BIRTHDAY)),
+        .chime_wave = chime_wave_ms != 0, .chime_ms = chime_wave_ms, .half_glow = half_glow_ms != 0, .half_ms = half_glow_ms,
         .flash = flash_kind, .flash_ms = flash_ms,
-        .volume_shown = now < volume_led_until_ms, .volume = muted ? 0u : settings.volume,
+        .volume_shown = now < volume_led_until_ms, .volume = settings.volume,
         .snoozed = g2_alarms_next_snooze(&alarms) >= 0, .missed = alarms.missed_mask != 0,
         .error = !sd_ok || !view.rtc_ok || view.rtc_osf,
     };
@@ -446,6 +455,7 @@ static void alarms_service(uint64_t now) {
         birthday_mask = 0; birthday_melody_pending = false;
         if (birthday_melody_playing) { player_stop(); birthday_melody_playing = false; }
     }
+    if (birthday_melody_pending && !quiet_sound(qa(QE_BIRTHDAY))) birthday_melody_pending = false;   // quiet: no melody
     if (birthday_melody_pending && !audio_reserved() && finished_index() < 0) {
         birthday_melody_pending = false;
         player_stop();
@@ -919,7 +929,8 @@ static void chime_start(chime_kind_t kind, uint8_t hour, bool preview) {
 }
 
 static void chime_service(uint64_t now) {
-    (void)now;
+    if (chime_wave_ms && now - chime_wave_ms > SIG_WAVE_MS) chime_wave_ms = 0;
+    if (half_glow_ms && now - half_glow_ms > SIG_GLOW_MS) half_glow_ms = 0;
     if (chime.on) {
         if (audio_reserved() || alert_owner) { chime.on = chime.preview = false; return; }   // they own the player now
         if (player_active()) {
@@ -932,14 +943,22 @@ static void chime_service(uint64_t now) {
     const ds1302_datetime_t *t = trusted_local();
     if (!t) return;
     chime_cfg_t c = chime_config();
+    quiet_schedule(&quiet, chime_quiet(&c, t->hour * 60u + t->minute));   // quiet hours switch quiet mode on
+    c.quiet_on = false;                       // quiet mode decides below (0.8.0), not chime_due()
     chime_kind_t k = chime_due(&c, t->hour, t->minute, &chime_last_slot);
     if (k == CHIME_NONE) return;
-    // never over an alarm, a timer signal or music, and not while muted
-    if (muted || audio_reserved() || alert_owner || player_active()) { puts("[CHIME] skipped (audio busy or muted)"); return; }
+    quiet_action_t a = qa(k == CHIME_HOUR ? QE_CHIME : QE_HALF);
+    if (!quiet_sound(a)) {
+        if (quiet_light(a)) { if (k == CHIME_HOUR) chime_wave_ms = now; else half_glow_ms = now; }
+        printf("[CHIME] quiet mode: %s\n", quiet_light(a) ? "light only" : "nothing");
+        return;
+    }
+    // never over an alarm, a timer signal or music
+    if (audio_reserved() || alert_owner || player_active()) { puts("[CHIME] skipped (audio busy)"); return; }
     chime_start(k, t->hour, false);
 }
 
-// Menu preview of a signal setting (plays even while muted: it is what the user asked to hear).
+// Menu preview of a signal setting (plays even in quiet mode: it is what the user asked to hear).
 static void chime_preview(menu_item_t it, int v) {
     chime_step_t st = {STEP_BEEP2, 1};
     if (it == MI_CHIME) {
@@ -969,7 +988,8 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
     [MI_FLIP] = T_M_FLIP, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
     [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
-    [MI_QUIET_ON] = T_M_QUIET, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
+    [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
+    [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
     [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME};
 static const ui_text_t face_names[4] = {T_FACE_CLASSIC, T_FACE_SEG, T_FACE_PIXEL, T_FACE_SMOOTH};
 
@@ -986,6 +1006,7 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_QUIET_ON] = settings.quiet_on ? 1 : 0;
     c->value[MI_QUIET_START] = settings.quiet_start / 15;
     c->value[MI_QUIET_END] = settings.quiet_end / 15;
+    for (unsigned i = 0; i < QE_COUNT; ++i) c->value[MI_QA_ALARM + i] = settings.quiet_actions[i];
     c->value[MI_CHIME] = settings.chime_mode;
     c->value[MI_CHIME_MELODY] = settings.chime_melody ? 1 : 0;
     c->value[MI_HALF] = settings.chime_half ? 1 : 0;
@@ -1052,6 +1073,8 @@ static void menu_handle(menu_result_t r) {
         case MI_QUIET_ON: settings.quiet_on = (uint8_t)r.value; break;
         case MI_QUIET_START: settings.quiet_start = (uint16_t)(r.value * 15); break;
         case MI_QUIET_END: settings.quiet_end = (uint16_t)(r.value * 15); break;
+        case MI_QA_ALARM: case MI_QA_TIMER: case MI_QA_CHIME: case MI_QA_HALF: case MI_QA_BIRTHDAY:
+            settings.quiet_actions[r.item - MI_QA_ALARM] = (uint8_t)r.value; break;
         case MI_CHIME: settings.chime_mode = (uint8_t)r.value; break;
         case MI_CHIME_MELODY: settings.chime_melody = (uint8_t)r.value; break;
         case MI_HALF: settings.chime_half = (uint8_t)r.value; break;
@@ -1153,6 +1176,8 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_QUIET_START: case MI_QUIET_END: snprintf(buf, size, "%02d:%02d", v / 4, v % 4 * 15); return buf;
     case MI_CHIME: return T(v == 1 ? T_CHIME_STRIKES : v == 2 ? T_CHIME_BEEP : T_OFF);
     case MI_CHIME_VOLUME: snprintf(buf, size, "%d %%", v * 5); return buf;
+    case MI_QA_ALARM: case MI_QA_TIMER: case MI_QA_CHIME: case MI_QA_HALF: case MI_QA_BIRTHDAY:
+        return T(v == QA_LIGHT ? T_QA_LIGHT : v == QA_NOTHING ? T_QA_NOTHING : T_QA_SOUND);
     default: return "";
     }
 }
@@ -1257,7 +1282,6 @@ static void handle_input(const input_event_t *e) {
     bool hold = e->type == INPUT_RELEASE && e->held_ms >= INPUT_LONG_PRESS_MS;
 
     if (e->type == INPUT_TURN && e->key == KEY_VOLUME_ENC) {
-        muted = false;
         int v = (int)settings.volume + e->steps * 2;
         settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
         show_volume();
@@ -1269,11 +1293,12 @@ static void handle_input(const input_event_t *e) {
     if (screen == SCREEN_PLAYER && e->key != KEY_VOLUME_ENC) { player_input(e, hold); return; }
     if (screen >= SCREEN_ALARMS && screen != SCREEN_PLAYER && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
-    if (e->key == KEY_VOLUME_ENC && !hold) {       // mute toggle (music, timers; alarms still ring)
-        muted = !muted;
-        if (muted && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; }   // as G1
-        show_volume();
-        volume_led_until_ms = to_ms_since_boot(get_absolute_time()) + 2000u;
+    if (e->key == KEY_VOLUME_ENC && !hold) {       // quiet mode on/off (0.8.0; was "mute")
+        bool on = quiet_toggle(&quiet);
+        if (on && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; }   // as G1 mute
+        ui_overlay(T(T_M_QUIET), T(on ? T_ON : T_OFF), 1500);
+        view.quiet = on;
+        printf("[QUIET] %s\n", on ? "on" : "off");
         return;
     }
     if (e->key == KEY_MINUS && screen == SCREEN_TIMERS) { screen = SCREEN_HOME; return; }   // back to the clock
@@ -1381,7 +1406,7 @@ static void help(void) {
     puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
-    puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card)");
+    puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card) | quiet [on|off]");
     puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
     puts("          sd-load on|off (card traffic during a tone) | pad-drive spi|i2s 2|4|8|12 [fast]");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
@@ -1394,7 +1419,7 @@ static void status(void) {
            inputs_mcp_present() ? "yes" : "no", bme280_present() ? "yes" : "no", inputs_touch_inverted() ? "inverted" : "normal");
     printf("[STATUS] alarm volume %u %%, fade-in %s, ringing %d, missed mask 0x%02x\n", settings.alarm_volume,
            settings.alarm_ramp ? "on" : "off", alarms.ringing + 1, alarms.missed_mask);
-    printf("[STATUS] volume %u %%%s, OLED %s, Wi-Fi \"%s\" (%s)\n", settings.volume, muted ? " (muted)" : "", settings.oled_flip ? "flipped" : "normal",
+    printf("[STATUS] volume %u %%%s, OLED %s, Wi-Fi \"%s\" (%s)\n", settings.volume, quiet_active(&quiet) ? " (quiet mode)" : "", settings.oled_flip ? "flipped" : "normal",
            settings.wifi_ssid, network_text);
     network_time_status();
 }
@@ -1588,6 +1613,13 @@ static void handle(char *line) {
         if (h < 0 || h > 23) puts("[CHIME] usage: chime-test [0-23|half]");
         else if (settings.chime_mode == CHIME_OFF && !half) puts("[CHIME] hourly chime is off (SETTINGS -> Signals)");
         else { music_close(); chime_start(half ? CHIME_HALF : CHIME_HOUR, (uint8_t)h, true); }
+    } else if (!strcmp(line, "quiet")) {             // quiet [on|off]: quiet mode as the encoder press
+        if (arg && (!strcmp(arg, "on") || !strcmp(arg, "off")) && quiet_active(&quiet) != !strcmp(arg, "on")) quiet_toggle(&quiet);
+        static const char *const ev[QE_COUNT] = {"alarm", "timer", "chime", "half hour", "birthday"};
+        static const char *const ac[3] = {"sound and light", "light only", "nothing"};
+        printf("[QUIET] %s (manual %s, quiet hours %s%s)\n", quiet_active(&quiet) ? "on" : "off", quiet.manual ? "on" : "off",
+               quiet.scheduled ? "now" : "not now", quiet.lifted ? ", lifted until they end" : "");
+        for (unsigned i = 0; i < QE_COUNT; ++i) printf("[QUIET]   %s: %s\n", ev[i], ac[settings.quiet_actions[i] % 3u]);
     } else if (!strcmp(line, "chime")) {
         chime_cfg_t c = chime_config();
         const ds1302_datetime_t *t = trusted_local();
@@ -1666,7 +1698,7 @@ static void handle(char *line) {
         player_bell((unsigned)(n < 1 ? 1 : n > 12 ? 12 : n), 2500);
     }
     else if (!strcmp(line, "stop")) { music_close(); chime.on = chime.preview = false; player_stop(); }
-    else if (!strcmp(line, "vol") && arg) { int v = atoi(arg); settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); muted = false; show_volume(); }
+    else if (!strcmp(line, "vol") && arg) { int v = atoi(arg); settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v); show_volume(); }
     else if (!strcmp(line, "flip") && arg) { settings.oled_flip = !strcmp(arg, "on"); ssd1322_flip(settings.oled_flip); }
     else if (!strcmp(line, "contrast") && arg) { settings.oled_contrast = (uint8_t)atoi(arg); ssd1322_contrast(settings.oled_contrast); }
     else if (!strcmp(line, "touch") && arg) {
@@ -1795,11 +1827,7 @@ int main(void) {
             view.playing = mp.on ? playing : NULL;
             view.music_line = mp.on ? music_line : NULL;
             view.clock_face = settings.clock_face;
-            {                                                   // quiet hours now (chime silent): speaker with "zz"
-                chime_cfg_t qc = chime_config();
-                const ds1302_datetime_t *ql = trusted_local();
-                view.quiet = ql && chime_quiet(&qc, ql->hour * 60u + ql->minute);
-            }
+            view.quiet = quiet_active(&quiet);
             update_alarm_view();
             for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
                 view.timers[i] = (ui_timer_t){timers[i].state, g2_timer_remaining_s(&timers[i], now), timers[i].started_s, timers[i].duration_s};

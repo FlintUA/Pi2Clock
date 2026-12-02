@@ -28,6 +28,21 @@ void signals_compute(const sig_state_t *s, sig_rgb_t out[4]) {
         }
         return;
     }
+    if (s->chime_wave && now >= s->chime_ms && now - s->chime_ms < SIG_WAVE_MS) {   // soft blue-white wave
+        unsigned p = (unsigned)(now - s->chime_ms);
+        for (unsigned i = 0; i < 4; ++i) {                     // each LED rises and falls in 700 ms, 300 ms apart
+            int t = (int)p - (int)(i * 300u);
+            if (t < 0 || t >= 700) continue;
+            unsigned b = t < 350 ? (unsigned)t : 700u - (unsigned)t;
+            out[i] = (sig_rgb_t){(uint8_t)(b * 90u / 350u), (uint8_t)(b * 110u / 350u), (uint8_t)(b * 160u / 350u)};
+        }
+        return;
+    }
+    if (s->half_glow && now >= s->half_ms && now - s->half_ms < SIG_GLOW_MS) {        // one weak glow
+        unsigned p = (unsigned)(now - s->half_ms), b = p < SIG_GLOW_MS / 2 ? p : SIG_GLOW_MS - p;
+        fill(out, (uint8_t)(b * 40u / 400u), (uint8_t)(b * 50u / 400u), (uint8_t)(b * 70u / 400u));
+        return;
+    }
     if (s->flash != SIG_FLASH_NONE && now >= s->flash_ms && now - s->flash_ms < SIG_FLASH_MS) {
         unsigned p = (unsigned)(now - s->flash_ms);
         if (p < 120u || (p >= 240u && p < 360u)) {
