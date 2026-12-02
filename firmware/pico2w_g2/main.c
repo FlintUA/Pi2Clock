@@ -104,7 +104,7 @@ static void refresh_climate(uint64_t now) {
 static quiet_t quiet;
 static quiet_action_t qa(quiet_event_t e);
 static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME,
-              SCREEN_PLAYER, SCREEN_MENU, SCREEN_COLLECTIONS } screen = SCREEN_HOME;
+              SCREEN_PLAYER, SCREEN_MENU, SCREEN_COLLECTIONS, SCREEN_TEST } screen = SCREEN_HOME;
 static void show_volume(void) { ui_overlay_volume((int)settings.volume, 1500); }
 static quiet_action_t qa(quiet_event_t e) { return quiet_action(&quiet, settings.quiet_actions, e); }
 
@@ -271,6 +271,7 @@ static sig_flash_t flash_kind;
 static uint64_t flash_ms, volume_led_until_ms, wifi_watch_until_ms;
 static bool led_preview;                         // SETTINGS → LEDs → brightness is being changed
 static uint64_t chime_wave_ms, half_glow_ms;     // quiet mode: chime / half hour shown as light (0.8.0)
+static bool test_leds(uint64_t now, sig_rgb_t rgb[4], ui_text_t *what, unsigned *led);   // the LED check (0.8.4)
 static void feedback(bool ok) { flash_kind = ok ? SIG_FLASH_OK : SIG_FLASH_ERROR; flash_ms = to_ms_since_boot(get_absolute_time()); }
 
 static void leds_update(uint64_t now, int f) {
@@ -301,6 +302,7 @@ static void leds_update(uint64_t now, int f) {
     sig_rgb_t rgb[4];
     signals_compute(&st, rgb);
     if (led_preview) for (unsigned i = 0; i < 4; ++i) rgb[i] = (sig_rgb_t){255, 255, 255};   // menu: LED brightness
+    { ui_text_t w; unsigned l; test_leds(now, rgb, &w, &l); }                          // the LED check
     for (unsigned i = 0; i < 4; ++i) leds_set(i, rgb[i].r, rgb[i].g, rgb[i].b);
     leds_show();
 }
@@ -976,6 +978,251 @@ static void chime_preview(menu_item_t it, int v) {
     chime_play(&st, 1, true);
 }
 
+// ---- Check (0.8.4): hardware tests for assembly and service, SETTINGS → Проверка ------------------
+// Every test runs until 4-MINUS is held (so the key test can show a short 4); the clock keeps running.
+typedef enum { TEST_DISPLAY, TEST_KEYS, TEST_LEDS, TEST_SOUND, TEST_CARD, TEST_SENSORS } test_kind_t;
+static struct {
+    test_kind_t kind;
+    unsigned step;
+    uint64_t start_ms;
+    int enc[2]; unsigned enc_press[2];
+    char key_text[48];
+    char card[7][24];
+} test;
+static bool led_test;                           // the LED test drives the LEDs itself
+
+static const char *key_label(input_key_t k) {
+    switch (k) {
+    case KEY_TIMER_MODE: return "1 TimerMode";
+    case KEY_ALARM: return "2 Alarm";
+    case KEY_MODE: return "3 Mode";
+    case KEY_MINUS: return "4 Minus";
+    case KEY_SETTINGS: return "5 Settings";
+    case KEY_TIMER_ENC: return T(T_K_TIMER_ENC);
+    case KEY_VOLUME_ENC: return T(T_K_VOLUME_ENC);
+    default: return "?";
+    }
+}
+
+static void test_sound_step(void) {
+    static const unsigned tones[] = {440u, 1000u};
+    audio_out_volume(settings.volume);
+    if (test.step < 2) player_tone(tones[test.step], 44100u);
+    else if (test.step == 2) player_tone(100u, 44100u);          // sweep: test_service raises it
+    else player_bell(3, 2500);
+}
+
+static void test_card_measure(void) {
+    for (unsigned i = 0; i < 7; ++i) test.card[i][0] = 0;
+    const char *fs = card_fs_name();
+    snprintf(test.card[0], sizeof test.card[0], "%s", fs ? fs : T(T_I_NO));
+    if (!fs) return;
+    snprintf(test.card[1], sizeof test.card[1], T(T_C_MB), (unsigned long)card_size_mb());
+    // read speed: up to 128 KB of the first chime file or track
+    static char path[300];
+    snprintf(path, sizeof path, "PI2CLOCK/sounds/chimes/strike01.wav");
+    if (!card_exists(path) && lib.ntrack) lib_track_path(&lib, 0, path, sizeof path);
+    static uint8_t buf[2048];
+    uint32_t total = 0;
+    uint64_t t0 = time_us_64();
+    if (card_open(path)) { size_t n; while (total < 131072u && (n = card_read(buf, sizeof buf)) > 0) total += (uint32_t)n; card_close(); }
+    uint32_t us = (uint32_t)(time_us_64() - t0);
+    if (total) snprintf(test.card[2], sizeof test.card[2], T(T_C_KBS), (unsigned long)((uint64_t)total * 1000u / (us ? us : 1u)));
+    else snprintf(test.card[2], sizeof test.card[2], "-");
+    snprintf(test.card[3], sizeof test.card[3], "%lu", (unsigned long)sd_spi_crc_errors());
+    FILINFO fi;
+    snprintf(test.card[4], sizeof test.card[4], "%s", T(f_stat("PI2CLOCK", &fi) == FR_OK ? T_I_YES : T_I_NO));
+    unsigned chimes = 0;
+    char f[48];
+    for (unsigned k = 0; k <= 12; ++k) { snprintf(f, sizeof f, "PI2CLOCK/sounds/chimes/strike%02u.wav", k); chimes += card_exists(f); }
+    chimes += card_exists("PI2CLOCK/sounds/chimes/half.wav");
+    snprintf(test.card[5], sizeof test.card[5], T(T_TRACK_OF), chimes, 14u);
+    snprintf(test.card[6], sizeof test.card[6], "%u / %u", lib.ncoll, lib.ntrack);
+    printf("[CHECK] card %s %s, read %s, CRC errors %s, PI2CLOCK %s, chimes %s, collections/tracks %s\n", test.card[0],
+           test.card[1], test.card[2], test.card[3], test.card[4], test.card[5], test.card[6]);
+}
+
+static void test_start(test_kind_t k) {
+    music_close();
+    chime.on = false;
+    player_stop();
+    memset(&test, 0, sizeof test);
+    test.kind = k;
+    test.start_ms = to_ms_since_boot(get_absolute_time());
+    screen = SCREEN_TEST;
+    led_test = k == TEST_LEDS;
+    if (k == TEST_SOUND) test_sound_step();
+    if (k == TEST_CARD) test_card_measure();
+    snprintf(test.key_text, sizeof test.key_text, "-");
+    printf("[CHECK] test %d started\n", (int)k);
+}
+
+static void test_stop(void) {
+    if (test.kind == TEST_SOUND) player_stop();
+    led_test = false;
+    screen = SCREEN_MENU;
+    printf("[CHECK] test %d ended\n", (int)test.kind);
+}
+
+static void test_input(const input_event_t *e) {
+    if (test.kind == TEST_KEYS) {                  // every key and encoder is shown
+        if (e->type == INPUT_TURN) test.enc[e->key == KEY_VOLUME_ENC] += e->steps;
+        else if (e->type == INPUT_PRESS) snprintf(test.key_text, sizeof test.key_text, T(T_K_PRESSED), key_label(e->key));
+        else {
+            snprintf(test.key_text, sizeof test.key_text, T(T_K_RELEASED), key_label(e->key), (unsigned long)e->held_ms);
+            if (e->key == KEY_TIMER_ENC) ++test.enc_press[0];
+            if (e->key == KEY_VOLUME_ENC) ++test.enc_press[1];
+        }
+    }
+    if (e->type == INPUT_RELEASE && e->key == KEY_MINUS && e->held_ms >= INPUT_LONG_PRESS_MS) { test_stop(); return; }
+    if (test.kind == TEST_KEYS) return;
+    if (test.kind == TEST_CARD || test.kind == TEST_SENSORS) {   // seven rows: the encoder scrolls, a press measures again
+        if (e->type == INPUT_TURN && e->key == KEY_TIMER_ENC) {
+            int st = (int)test.step + (e->steps < 0 ? -1 : 1);
+            test.step = (unsigned)(st < 0 ? 0 : st > 3 ? 3 : st);
+        } else if (e->type == INPUT_RELEASE && (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) && test.kind == TEST_CARD)
+            test_card_measure();
+        return;
+    }
+    bool next = (e->type == INPUT_RELEASE && (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS)) ||
+                (e->type == INPUT_TURN && e->key == KEY_TIMER_ENC);
+    int dir = e->type == INPUT_TURN && e->steps < 0 ? -1 : 1;
+    if (!next) {
+        if (e->type == INPUT_TURN && e->key == KEY_VOLUME_ENC && test.kind == TEST_SOUND) {   // volume while testing
+            int v = (int)settings.volume + e->steps * 2;
+            settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+            audio_out_volume(settings.volume);
+        }
+        return;
+    }
+    unsigned n = test.kind == TEST_DISPLAY ? 7u : test.kind == TEST_SOUND ? 4u : 1u;
+    test.step = (test.step + n + (unsigned)dir) % n;
+    test.start_ms = to_ms_since_boot(get_absolute_time());
+    if (test.kind == TEST_SOUND) test_sound_step();
+    if (test.kind == TEST_CARD) test_card_measure();
+}
+
+static void test_service(uint64_t now) {
+    if (screen != SCREEN_TEST) { if (led_test) led_test = false; return; }
+    if (test.kind == TEST_SOUND && test.step == 2) {            // sweep 100 Hz -> 8 kHz in 1/3 octaves, 0.4 s each
+        static uint64_t next;
+        static unsigned hz = 100;
+        if (now >= next) {
+            next = now + 400u;
+            hz = hz >= 8000u ? 100u : hz * 126u / 100u;
+            player_tone(hz, 44100u);
+        }
+    }
+    if (test.kind == TEST_SOUND && test.step == 3 && !player_active()) player_bell(3, 2500);   // ring again
+}
+
+// LED colours of the test (overrides the signals while it runs).
+static bool test_leds(uint64_t now, sig_rgb_t rgb[4], ui_text_t *what, unsigned *led) {
+    if (!led_test) return false;
+    unsigned step = (unsigned)((now - test.start_ms) / 1000u) % 8u;
+    static const sig_rgb_t c[4] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 255}};
+    static const ui_text_t names[4] = {T_L_RED, T_L_GREEN, T_L_BLUE, T_L_WHITE};
+    memset(rgb, 0, 4 * sizeof *rgb);
+    if (step < 4) { for (unsigned i = 0; i < 4; ++i) rgb[i] = c[step]; *what = names[step]; *led = 0; }
+    else { rgb[step - 4] = c[3]; *what = T_L_LED_N; *led = step - 3; }      // a white dot runs 1 -> 4
+    return true;
+}
+
+static void test_draw(uint64_t now) {
+    if (test.kind == TEST_DISPLAY) {                // no text: the whole panel shows the pattern
+        ssd1322_shift(0, 0);
+        switch (test.step) {
+        case 0: fb_clear(15); break;                                        // white: burnt areas look darker
+        case 1: fb_clear(0); for (int g = 0; g < 16; ++g) fb_rect(g * 16, 0, 16, OLED_H, (uint8_t)g); break;  // 16 grey levels
+        case 2: case 3:                                                     // checkerboard and its inverse
+            fb_clear(0);
+            for (int y = 0; y < OLED_H; ++y) for (int x = 0; x < OLED_W; ++x) if (((x + y) & 1) == (int)(test.step - 2)) fb_pixel(x, y, 15);
+            break;
+        case 4:                                                             // frame and cross: edges and alignment
+            fb_clear(0);
+            fb_rect(0, 0, OLED_W, 1, 15); fb_rect(0, OLED_H - 1, OLED_W, 1, 15); fb_rect(0, 0, 1, OLED_H, 15); fb_rect(OLED_W - 1, 0, 1, OLED_H, 15);
+            fb_rect(0, OLED_H / 2, OLED_W, 1, 8); fb_rect(OLED_W / 2, 0, 1, OLED_H, 8);
+            break;
+        case 5: fb_clear(4); break;                                         // dim grey: uneven ageing shows best
+        default: fb_clear(0); break;                                        // black: pixels that stay lit
+        }
+        ssd1322_flush();
+        return;
+    }
+    ui_menu_t m;
+    memset(&m, 0, sizeof m);
+    m.hint = T(T_HINT_TEST_EXIT);
+    static char v[6][40];
+    switch (test.kind) {
+    case TEST_KEYS:
+        m.title = T(T_T_KEYS);
+        snprintf(v[0], sizeof v[0], T(T_K_TURN_PRESS), test.enc[0], test.enc_press[0]);
+        snprintf(v[1], sizeof v[1], T(T_K_TURN_PRESS), test.enc[1], test.enc_press[1]);
+        m.rows[0] = (ui_menu_row_t){T(T_K_KEY), test.key_text};
+        m.rows[1] = (ui_menu_row_t){T(T_K_TIMER_ENC), v[0]};
+        m.rows[2] = (ui_menu_row_t){T(T_K_VOLUME_ENC), v[1]};
+        m.count = 3;
+        break;
+    case TEST_LEDS: {
+        sig_rgb_t rgb[4];
+        ui_text_t what = T_L_RED;
+        unsigned led = 0;
+        test_leds(now, rgb, &what, &led);
+        m.title = T(T_M_LEDS);
+        if (led) snprintf(v[0], sizeof v[0], T(what), led); else snprintf(v[0], sizeof v[0], "%s", T(what));
+        snprintf(v[1], sizeof v[1], "%u %%", leds_get_brightness());
+        m.rows[0] = (ui_menu_row_t){T(T_L_NOW), v[0]};
+        m.rows[1] = (ui_menu_row_t){T(T_M_LED_BRIGHTNESS), v[1]};
+        m.count = 2;
+        break;
+    }
+    case TEST_SOUND:
+        m.title = T(T_T_SOUND);
+        if (test.step < 2) snprintf(v[0], sizeof v[0], T(T_S_TONE), test.step ? 1000u : 440u);
+        else snprintf(v[0], sizeof v[0], "%s", T(test.step == 2 ? T_S_SWEEP : T_S_BELL));
+        snprintf(v[1], sizeof v[1], "%u %%", settings.volume);
+        m.rows[0] = (ui_menu_row_t){T(T_T_SOUND), v[0]};
+        m.rows[1] = (ui_menu_row_t){T(T_S_VOLUME), v[1]};
+        m.rows[2] = (ui_menu_row_t){T(T_HINT_TEST_NEXT), ""};
+        m.count = 3;
+        break;
+    case TEST_CARD: {
+        static const ui_text_t labels[7] = {T_C_FS, T_C_SIZE, T_C_SPEED, T_C_CRC, T_C_FOLDER, T_C_CHIMES, T_C_COLLS};
+        m.title = T(T_I_CARD);
+        for (unsigned i = 0; i < 7; ++i) m.rows[i] = (ui_menu_row_t){T(labels[i]), test.card[i]};
+        m.count = test.card[1][0] ? 7 : 1;
+        m.first = test.step;                         // scrolled with the encoder (see below)
+        break;
+    }
+    case TEST_SENSORS: {
+        m.title = T(T_T_SENSORS);
+        const ds1302_datetime_t *t = &view.local;
+        if (view.rtc_ok) snprintf(v[0], sizeof v[0], "%02u.%02u.%04u %02u:%02u:%02u", t->day, t->month, t->year, t->hour, t->minute, t->second);
+        else snprintf(v[0], sizeof v[0], "-");
+        float c = 0, p = 0, h = 0;
+        bool ok = bme280_read(&c, &p, &h);
+        if (ok) snprintf(v[1], sizeof v[1], "%.1f °C", (double)c); else snprintf(v[1], sizeof v[1], "-");
+        if (ok && bme280_has_humidity()) snprintf(v[2], sizeof v[2], "%.0f %%", (double)h); else snprintf(v[2], sizeof v[2], "-");
+        if (ok) snprintf(v[3], sizeof v[3], "%.0f hPa", (double)p); else snprintf(v[3], sizeof v[3], "-");
+        unsigned long min = (unsigned long)(now / 60000u);
+        snprintf(v[4], sizeof v[4], T(T_SN_UPTIME_FMT), min / 60u, min % 60u);
+        if (radio_ok) snprintf(v[5], sizeof v[5], T(T_I_DBM), (int)rssi); else snprintf(v[5], sizeof v[5], "-");
+        m.rows[0] = (ui_menu_row_t){T(T_SN_TIME), v[0]};
+        m.rows[1] = (ui_menu_row_t){T(T_SN_RTC), T(view.rtc_ok && !view.rtc_osf ? T_SN_OK : T_SN_LOST)};
+        m.rows[2] = (ui_menu_row_t){T(T_SN_TEMP), v[1]};
+        m.rows[3] = (ui_menu_row_t){T(T_SN_HUM), v[2]};
+        m.rows[4] = (ui_menu_row_t){T(T_SN_PRESS), v[3]};
+        m.rows[5] = (ui_menu_row_t){T(T_I_SIGNAL), v[5]};
+        m.rows[6] = (ui_menu_row_t){T(T_SN_UPTIME), v[4]};
+        m.count = 7;
+        m.first = test.step;
+        break;
+    }
+    default: break;
+    }
+    ui_menu(&m);
+}
+
 // ---- SETTINGS menu (0.5.0, structure approved 2026-11-30) --------------------------------------
 // Navigation is app/menu.c (host-tested); here the values are applied and the screens filled.
 static menu_t menu;
@@ -986,7 +1233,8 @@ static uint64_t menu_hint_until_ms;
 static const ui_text_t menu_label[MI_COUNT] = {
     [MI_DISPLAY] = T_M_DISPLAY, [MI_LANGUAGE] = T_M_LANGUAGE, [MI_TIME] = T_M_TIME, [MI_NETWORK] = T_M_NETWORK,
     [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
-    [MI_FLIP] = T_M_FLIP, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
+    [MI_FLIP] = T_M_FLIP, [MI_SHIFT] = T_M_SHIFT, [MI_TEST] = T_M_TEST, [MI_T_DISPLAY] = T_M_DISPLAY,
+    [MI_T_KEYS] = T_T_KEYS, [MI_T_LEDS] = T_M_LEDS, [MI_T_SOUND] = T_T_SOUND, [MI_T_CARD] = T_I_CARD, [MI_T_SENSORS] = T_T_SENSORS, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
     [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
@@ -1024,6 +1272,7 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_BRIGHTNESS_NIGHT] = contrast_level(settings.oled_contrast_night);
     c->value[MI_LED_NIGHT] = (settings.led_brightness_night + 5) / 10;
     c->value[MI_FLIP] = settings.oled_flip ? 1 : 0;
+    c->value[MI_SHIFT] = settings.oled_shift ? 1 : 0;
     c->value[MI_LED_BRIGHTNESS] = (settings.led_brightness + 5) / 10;
     c->value[MI_QUIET_ON] = settings.quiet_on ? 1 : 0;
     c->value[MI_QUIET_START] = settings.quiet_start / 15;
@@ -1092,6 +1341,7 @@ static void menu_handle(menu_result_t r) {
         case MI_FONT: settings.font_smooth = (uint8_t)r.value; break;
         case MI_BRIGHTNESS: settings.oled_contrast = (uint8_t)(r.value * 16 - 1); break;
         case MI_FLIP: settings.oled_flip = (uint8_t)r.value; break;
+        case MI_SHIFT: settings.oled_shift = (uint8_t)r.value; break;
         case MI_LED_BRIGHTNESS: settings.led_brightness = (uint8_t)(r.value * 10); break;
         case MI_LED_NIGHT: settings.led_brightness_night = (uint8_t)(r.value * 10); break;
         case MI_BRIGHTNESS_NIGHT: settings.oled_contrast_night = (uint8_t)(r.value * 16 - 1); break;
@@ -1111,7 +1361,9 @@ static void menu_handle(menu_result_t r) {
         menu_say(T_HINT_SAVED, true);
         feedback(true);
         break;
-    case MENU_R_ACTION: {                      // MI_SYNC: compare the clock with the Internet now
+    case MENU_R_ACTION:
+        if (r.item >= MI_T_DISPLAY && r.item <= MI_T_SENSORS) { test_start((test_kind_t)(r.item - MI_T_DISPLAY)); break; }
+        {                                          // MI_SYNC: compare the clock with the Internet now
         bool ready = radio_ok && network_time_home_status(to_ms_since_boot(get_absolute_time())).state == NETWORK_HOME_READY;
         if (ready) {
             network_time_request();
@@ -1149,7 +1401,7 @@ static void menu_start(void) {
 }
 
 // Information pages: rows of label and value.
-static unsigned menu_info_rows(menu_item_t page, ui_menu_row_t rows[8]) {
+static unsigned menu_info_rows(menu_item_t page, ui_menu_row_t rows[MENU_MAX_ROWS]) {
     static char ip[20], dbm[20], ago[32], tracks[12];
     unsigned n = 0;
     if (page == MI_NETWORK) {
@@ -1195,7 +1447,7 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_FACE: return T(face_names[v & 3]);
     case MI_FONT: return T(v ? T_FACE_SMOOTH : T_FACE_PIXEL);
     case MI_BRIGHTNESS: snprintf(buf, size, "%d / 16", v); return buf;
-    case MI_FLIP: return T(v ? T_ON : T_OFF);
+    case MI_FLIP: case MI_SHIFT: return T(v ? T_ON : T_OFF);
     case MI_LED_BRIGHTNESS: case MI_LED_NIGHT: snprintf(buf, size, "%d %%", v * 10); return buf;
     case MI_BRIGHTNESS_NIGHT: snprintf(buf, size, "%d / 16", v); return buf;
     case MI_QUIET_ON: case MI_CHIME_MELODY: case MI_HALF: return T(v ? T_ON : T_OFF);
@@ -1225,7 +1477,7 @@ static void menu_draw(uint64_t now) {
     }
     ui_menu_t m;
     memset(&m, 0, sizeof m);
-    static char values[8][16];
+    static char values[MENU_MAX_ROWS][16];
     if (menu.mode == MENU_INFO) {
         m.title = T(menu_label[menu.open]);
         m.count = menu_info_rows(menu.open, m.rows);
@@ -1233,9 +1485,9 @@ static void menu_draw(uint64_t now) {
     } else {
         menu_ctx_t ctx;
         menu_fill_ctx(&ctx);
-        menu_item_t items[8];
+        menu_item_t items[MENU_MAX_ROWS];
         m.title = menu.parent == MI_ROOT ? T(T_SETTINGS) : T(menu_label[menu.parent]);
-        m.count = menu_children(menu.parent, items, 8);
+        m.count = menu_children(menu.parent, items, MENU_MAX_ROWS);
         m.selectable = true; m.selected = menu.cursor; m.editing = menu.mode == MENU_VALUE;
         for (unsigned i = 0; i < m.count; ++i) {
             int v = m.editing && i == menu.cursor ? menu.draft : ctx.value[items[i]];
@@ -1253,7 +1505,7 @@ static void menu_draw(uint64_t now) {
 static void menu_input(const input_event_t *e) {
     menu_ctx_t ctx;
     menu_fill_ctx(&ctx);
-    ui_menu_row_t rows[8];
+    ui_menu_row_t rows[MENU_MAX_ROWS];
     if (menu.mode == MENU_INFO) ctx.info_lines = menu_info_rows(menu.open, rows);
     if (e->type == INPUT_TURN) { if (e->key == KEY_TIMER_ENC) menu_handle(menu_rotate(&menu, e->steps, &ctx)); return; }
     if (e->type != INPUT_RELEASE) return;
@@ -1303,6 +1555,11 @@ static void handle_input(const input_event_t *e) {
         puts("[ALARM] missed alarm acknowledged");
         return;
     }
+    if (screen == SCREEN_TEST) {                  // the check gets every key and both encoders (0.8.4)
+        if (e->type == INPUT_RELEASE && swallow_release == (int)e->key) { swallow_release = -1; return; }
+        test_input(e);
+        return;
+    }
     if (e->type == INPUT_RELEASE && swallow_release == (int)e->key) { swallow_release = -1; return; }
     if (e->type == INPUT_PRESS) return;           // actions happen on release (short/long known)
     bool hold = e->type == INPUT_RELEASE && e->held_ms >= INPUT_LONG_PRESS_MS;
@@ -1347,6 +1604,10 @@ static void draw(uint64_t now) {
     fb_time_forget();               // only ui_clock() leaves a colon for ui_clock_colon_tick()
     led_preview = screen == SCREEN_MENU && menu.mode == MENU_VALUE && (menu.open == MI_LED_BRIGHTNESS || menu.open == MI_LED_NIGHT);
     brightness_service();
+    // Burn-in protection (0.8.4): the picture moves to the next of nine positions every three minutes.
+    static const int8_t shift_xy[9][2] = {{0, 0}, {2, 0}, {2, 1}, {0, 1}, {-2, 1}, {-2, 0}, {-2, -1}, {0, -1}, {2, -1}};
+    unsigned sp = settings.oled_shift && screen != SCREEN_TEST ? (unsigned)(now / 180000u) % 9u : 0u;
+    ssd1322_shift(shift_xy[sp][0], shift_xy[sp][1]);
     if (alarms.ringing >= 0) {
         ui_alarm_ringing((unsigned)alarms.ringing, alarms.ring_hour, alarms.ring_minute, audio_out_get_volume(),
                          (now - alarms.ring_started_ms) % 1000u < 300u);
@@ -1382,6 +1643,7 @@ static void draw(uint64_t now) {
     }
     if (ui_overlay_active(now) || screen == SCREEN_HOME) { ui_clock(&view); return; }
     if (screen == SCREEN_MENU) { menu_draw(now); return; }
+    if (screen == SCREEN_TEST) { test_draw(now); return; }
     if (screen == SCREEN_EDIT) { ui_timer_editor(selected, &editor); return; }
     if (screen == SCREEN_ALARM_EDIT) {
         static char label[128];
@@ -1822,6 +2084,7 @@ int main(void) {
         timers_service(now);
         music_service(now);
         chime_service(now);
+        test_service(now);
         sd_load_service();
         apply_volume(now);
         if (radio_ok && !iso_wifi) {

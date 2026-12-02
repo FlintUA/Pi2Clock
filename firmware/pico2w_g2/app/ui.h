@@ -65,7 +65,7 @@ typedef struct { const char *label, *value; } ui_menu_row_t;
 typedef struct {
     const char *title, *hint;          // hint at the top right (bright when it reports something)
     bool hint_strong;
-    ui_menu_row_t rows[8];
+    ui_menu_row_t rows[12];           // MENU_MAX_ROWS
     unsigned count, selected, first;   // first: first row shown (information pages scroll)
     bool selectable, editing;          // editing: the selected value is being changed ("< value >")
 } ui_menu_t;

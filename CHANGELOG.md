@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.8.4 (2026-12-02): SETTINGS → Проверка (agreed with the user as a feature for everyone): display patterns for burn-in and stuck pixels, keys and encoders, LEDs, sound (tones, sweep, bell), SD card (file system, size, read speed, CRC errors, folders, chime sounds, tracks), clock and sensors; 4-MINUS held ends a test. Burn-in protection: the picture shifts by up to 2 pixels / 1 row every three minutes (SETTINGS → Экран → Сдвиг изображения, default on; `ssd1322_shift`). The menu allows up to 12 rows per list. New settings field.
 - G2 firmware 0.8.3 (2026-12-02): 0.8.2 accepted. Night brightness: SETTINGS → Экран and → Светодиоды have "by day" and "at night" levels (defaults at night: display 3 of 16, LEDs 10 %); night is the quiet-hours window, also when its schedule is off. The levels switch by themselves at the start and end of the window; a level being changed in the menu shows at once. New settings fields.
 - G2 firmware 0.8.2 (2026-12-02): 0.8.0/0.8.1 accepted on the prototype. Music paused by switching quiet mode on resumes when quiet mode is switched off with the encoder again (wish from the test).
 - G2 firmware 0.8.1 (2026-12-02): the volume encoder press shows no overlay any more; only the crossed-speaker icon in the status strip tells that quiet mode is on (user request).

@@ -13,6 +13,8 @@ extern uint8_t oled_fb[OLED_W * OLED_H / 2]; // two pixels per byte, high nibble
 void ssd1322_pins_idle(void);                 // CS high before any SPI user starts
 void ssd1322_init(const int8_t *reset_gpios, unsigned reset_count);
 void ssd1322_flush(void);                     // whole frame buffer to display RAM
+// Burn-in protection (0.8.4): send the picture shifted (dx in pixels, rounded to 2; dy in rows).
+void ssd1322_shift(int dx_pixels, int dy_rows);
 void ssd1322_contrast(uint8_t value);         // 0..255 (command 0xC1)
 void ssd1322_display(bool on);
 void ssd1322_invert(bool on);

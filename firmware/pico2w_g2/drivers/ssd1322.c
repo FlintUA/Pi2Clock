@@ -70,6 +70,27 @@ void ssd1322_init(const int8_t *reset_gpios, unsigned reset_count) {
     CMD0(0xAF);                 // display on
 }
 
+// Burn-in protection (0.8.4): the picture is sent shifted by whole bytes (2 pixels) sideways and whole
+// rows up or down; the frame buffer itself stays where the UI drew it. What is pushed over an edge is
+// not shown (the layouts keep their edges empty or nearly so).
+static int shift_bytes, shift_rows;
+void ssd1322_shift(int dx_pixels, int dy_rows) {
+    shift_bytes = dx_pixels / 2;
+    shift_rows = dy_rows;
+}
+
+// One physical row: `count` bytes from physical byte `b0`, taken from the shifted frame buffer.
+static void send_row(int row, int b0, int count) {
+    static uint8_t line[OLED_W / 2];
+    int src = row - shift_rows;
+    if (!shift_bytes && !shift_rows) { spi_write_blocking(OLED_SPI, &oled_fb[row * (OLED_W / 2) + b0], (size_t)count); return; }
+    for (int i = 0; i < count; ++i) {
+        int sb = b0 + i - shift_bytes;
+        line[i] = src >= 0 && src < OLED_H && sb >= 0 && sb < OLED_W / 2 ? oled_fb[src * (OLED_W / 2) + sb] : 0;
+    }
+    spi_write_blocking(OLED_SPI, line, (size_t)count);
+}
+
 void ssd1322_flush(void) {
     // 256 pixels = 64 column addresses of 4 pixels; these panels start at column 0x1C.
     CMD(0x15, 0x1C, 0x5B);
@@ -78,13 +99,15 @@ void ssd1322_flush(void) {
     uint8_t write_ram = 0x5C;
     spi_write_blocking(OLED_SPI, &write_ram, 1);
     gpio_put(PIN_DC, 1);
-    spi_write_blocking(OLED_SPI, oled_fb, sizeof oled_fb);
+    if (!shift_bytes && !shift_rows) spi_write_blocking(OLED_SPI, oled_fb, sizeof oled_fb);
+    else for (int r = 0; r < OLED_H; ++r) send_row(r, 0, OLED_W / 2);
     end();
 }
 
-// Part of the frame buffer only (whole 4-pixel columns): used for the fading clock colon, so the
-// shared SPI bus is not loaded with full frames 25 times a second.
+// Part of the frame buffer only (whole 4-pixel columns): used for the clock colon, so the shared SPI
+// bus is not loaded with full frames. x, y, w, h are frame-buffer coordinates; the shift is applied.
 void ssd1322_flush_rect(int x, int y, int w, int h) {
+    x += shift_bytes * 2; y += shift_rows;
     if (w <= 0 || h <= 0) return;
     if (x < 0) { w += x; x = 0; }
     if (y < 0) { h += y; y = 0; }
@@ -99,7 +122,7 @@ void ssd1322_flush_rect(int x, int y, int w, int h) {
     uint8_t write_ram = 0x5C;
     spi_write_blocking(OLED_SPI, &write_ram, 1);
     gpio_put(PIN_DC, 1);
-    for (int r = y; r < y + h; ++r) spi_write_blocking(OLED_SPI, &oled_fb[r * (OLED_W / 2) + c0 * 2], (size_t)(c1 - c0 + 1) * 2);
+    for (int r = y; r < y + h; ++r) send_row(r, c0 * 2, (c1 - c0 + 1) * 2);
     end();
 }
 

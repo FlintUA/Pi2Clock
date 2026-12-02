@@ -171,6 +171,47 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_M_MELODY,         "Melody before chime",         "Мелодия перед боем",            "Melodie vor dem Schlag") \
     X(T_M_HALF,           "Half-hour signal",            "Сигнал в полчаса",              "Halbstundensignal") \
     X(T_M_CHIME_VOLUME,   "Signal volume",               "Громкость сигналов",            "Signallautstärke") \
+    X(T_M_TEST,           "Check",                       "Проверка",                      "Prüfung") \
+    X(T_M_SHIFT,          "Pixel shift",                 "Сдвиг изображения",             "Bildverschiebung") \
+    X(T_T_KEYS,           "Keys",                        "Клавиши",                       "Tasten") \
+    X(T_T_SOUND,          "Sound",                       "Звук",                          "Ton") \
+    X(T_T_SENSORS,        "Clock and sensors",           "Часы и датчики",                "Uhr und Sensoren") \
+    X(T_HINT_TEST_EXIT,   "4 long: exit",                "4 долго: выход",                "4 lang: Ende") \
+    X(T_K_KEY,            "Key",                         "Клавиша",                       "Taste") \
+    X(T_K_PRESSED,        "%s: pressed",                 "%s: нажата",                    "%s: gedrückt") \
+    X(T_K_RELEASED,       "%s: %lu ms",                  "%s: %lu мс",                    "%s: %lu ms") \
+    X(T_K_TIMER_ENC,      "Timer encoder",               "Энкодер таймеров",              "Timer-Drehknopf") \
+    X(T_K_VOLUME_ENC,     "Volume encoder",              "Энкодер громкости",             "Lautstärke-Drehknopf") \
+    X(T_K_TURN_PRESS,     "%+d, pressed %u",             "%+d, нажат %u",                 "%+d, gedrückt %u") \
+    X(T_L_NOW,            "Now",                         "Сейчас",                        "Jetzt") \
+    X(T_L_RED,            "Red",                         "Красный",                       "Rot") \
+    X(T_L_GREEN,          "Green",                       "Зелёный",                       "Grün") \
+    X(T_L_BLUE,           "Blue",                        "Синий",                         "Blau") \
+    X(T_L_WHITE,          "White",                       "Белый",                         "Weiß") \
+    X(T_L_LED_N,          "LED %u",                      "Светодиод %u",                  "LED %u") \
+    X(T_S_TONE,           "Tone %u Hz",                  "Тон %u Гц",                     "Ton %u Hz") \
+    X(T_S_SWEEP,          "Frequency sweep",             "Перебор частот",                "Frequenzlauf") \
+    X(T_S_BELL,           "Bell",                        "Колокол",                       "Glocke") \
+    X(T_S_VOLUME,         "Volume",                      "Громкость",                     "Lautstärke") \
+    X(T_HINT_TEST_NEXT,   "Press: next",                 "Нажать: далее",                 "Drücken: weiter") \
+    X(T_C_FS,             "File system",                 "Файловая система",              "Dateisystem") \
+    X(T_C_SIZE,           "Size",                        "Объём",                         "Größe") \
+    X(T_C_MB,             "%lu MB",                      "%lu МБ",                        "%lu MB") \
+    X(T_C_SPEED,          "Read speed",                  "Чтение",                        "Lesen") \
+    X(T_C_KBS,            "%lu KB/s",                    "%lu КБ/с",                      "%lu KB/s") \
+    X(T_C_CRC,            "CRC errors",                  "Ошибки CRC",                    "CRC-Fehler") \
+    X(T_C_FOLDER,         "Folder PI2CLOCK",             "Папка PI2CLOCK",                "Ordner PI2CLOCK") \
+    X(T_C_CHIMES,         "Chime sounds",                "Звуки боя",                     "Schlagklänge") \
+    X(T_C_COLLS,          "Collections",                 "Коллекций",                     "Sammlungen") \
+    X(T_SN_TIME,          "RTC time",                    "Время RTC",                     "RTC-Zeit") \
+    X(T_SN_RTC,           "RTC battery",                 "Батарея RTC",                   "RTC-Batterie") \
+    X(T_SN_OK,            "OK",                          "В порядке",                     "In Ordnung") \
+    X(T_SN_LOST,          "Time was lost",               "Время сбивалось",               "Zeit verloren") \
+    X(T_SN_TEMP,          "Temperature",                 "Температура",                   "Temperatur") \
+    X(T_SN_HUM,           "Humidity",                    "Влажность",                     "Luftfeuchte") \
+    X(T_SN_PRESS,         "Pressure",                    "Давление",                      "Luftdruck") \
+    X(T_SN_UPTIME,        "Uptime",                      "Работает",                      "Laufzeit") \
+    X(T_SN_UPTIME_FMT,    "%lu h %lu min",               "%lu ч %lu мин",                 "%lu h %lu min") \
     X(T_COLLECTIONS,      "COLLECTIONS",                 "КОЛЛЕКЦИИ",                     "SAMMLUNGEN") \
     X(T_ALL_MUSIC,        "All music",                   "Вся музыка",                    "Alle Musik") \
     X(T_HINT_SYNC_FAIL,   "Check failed",                "Сверить не удалось",            "Fehlgeschlagen")

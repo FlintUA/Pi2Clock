@@ -50,3 +50,13 @@ bool card_exists(const char *path) {
     FILINFO fi;
     return mounted && path && f_stat(path, &fi) == FR_OK && !(fi.fattrib & AM_DIR);
 }
+
+const char *card_fs_name(void) {
+    if (!mounted) return NULL;
+    return fs.fs_type == FS_EXFAT ? "exFAT" : fs.fs_type == FS_FAT32 ? "FAT32" : fs.fs_type == FS_FAT16 ? "FAT16" : "FAT12";
+}
+
+uint32_t card_size_mb(void) {
+    if (!mounted) return 0;
+    return (uint32_t)((uint64_t)(fs.n_fatent - 2u) * fs.csize / 2048u);   // clusters x sectors of 512 bytes
+}

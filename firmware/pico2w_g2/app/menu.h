@@ -2,6 +2,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define MENU_MAX_ROWS 12u             // rows of one list (0.8.4: the top level has nine)
+
 // SETTINGS menu (G2 0.5, structure approved by the user 2026-11-30). Pure navigation logic, host-tested
 // (tests/menu_test.c); main.c applies the results and ui.c draws the screens.
 //
@@ -11,9 +13,9 @@
 // on confirmation; MINUS or leaving the menu restores the old value.
 typedef enum {
     // top level, in this order
-    MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_NETWORK, MI_ABOUT,
+    MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_NETWORK, MI_ABOUT, MI_TEST,
     // "Display"
-    MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP,
+    MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP, MI_SHIFT,
     // "Time and date"
     MI_SYNC, MI_SET_TIME,
     // "LEDs" (0.5.1)
@@ -22,6 +24,8 @@ typedef enum {
     MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END,
     MI_QA_ALARM, MI_QA_TIMER, MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY,   // quiet mode per event (0.8.0)
     MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME,
+    // "Check" (0.8.4): hardware tests for assembly and service
+    MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS,
     MI_COUNT,
     MI_ROOT = MI_COUNT
 } menu_item_t;

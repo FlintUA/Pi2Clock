@@ -73,6 +73,7 @@ void settings_defaults(g2_settings_t *s) {
     s->music_mode = 1;                          // shuffle, as the player opened before 0.7.0
     memcpy(s->quiet_actions, quiet_default_actions, sizeof s->quiet_actions);
     s->oled_contrast_night = 3 * 16 - 1; s->led_brightness_night = 10;   // 3 of 16, 10 %
+    s->oled_shift = 1;
     birthday_defaults(s->birthdays);
 }
 

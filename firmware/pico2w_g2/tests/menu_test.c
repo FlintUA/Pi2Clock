@@ -14,7 +14,7 @@ int main(void) {
     menu_open(&m);
     assert(m.mode == MENU_LIST && m.parent == MI_ROOT && menu_selected(&m) == MI_DISPLAY);
     menu_rotate(&m, -1, &ctx);                                   // wraps to the last row
-    assert(menu_selected(&m) == MI_ABOUT);
+    assert(menu_selected(&m) == MI_TEST);                        // the last row (0.8.4)
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_DISPLAY);
     assert(menu_back(&m).kind == MENU_R_EXIT);                   // MINUS at the top: clock

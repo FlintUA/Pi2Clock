@@ -164,7 +164,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 
 | Item | 0.5.0 | Contents |
 | --- | --- | --- |
-| Экран / Anzeige | yes | Clock face (classic, seven-segment, pixel, smooth) with live preview; text font (pixel / smooth); brightness by day and at night 1–16 (0.8.3; night = the quiet-hours window); flip display. |
+| Экран / Anzeige | yes | Clock face (classic, seven-segment, pixel, smooth) with live preview; text font (pixel / smooth); brightness by day and at night 1–16 (0.8.3; night = the quiet-hours window); flip display; pixel shift against burn-in (0.8.4, default on). |
 | Язык / Sprache | yes | Русский, Deutsch, English, each in its own name |
 | Время и дата | yes | Check with the Internet now ("Сверка...", then "Время сверено" with a green flash or "Сверить не удалось" with a red one, at most 20 s; 0.5.1, user request); set manually (day, month, year, hour, minute; seconds start at 0; the hour skipped when the clocks go forward is refused) |
 | Светодиоды / LEDs | 0.5.1, 0.8.3 | Brightness by day and at night 10–100 % (all four LEDs light white while it is changed; night = the quiet-hours window). Night dimming, hourly wave and visual alerts mode follow with those functions. |
@@ -173,6 +173,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Таймеры, дни рождения, кнопки | later | As approved: timer warning and end sound; birthday editor; touch polarity (needs a safe way back if a wrong polarity makes the keys unusable) |
 | Сеть / Netzwerk | yes | Information: state, network name, IP address, signal in dBm, when the time was last checked. The network name is shown on the OLED only, never in the USB log. |
 | О часах / Über die Uhr | yes | Model, version, build date, SD card, number of music tracks, climate sensor. (Free space on the card needs a scan of the FAT and is left out.) |
+| Проверка / Prüfung | 0.8.4 | Hardware check for assembly and service, see [Check](#check) |
 
 ## Hourly chime and quiet hours
 
@@ -202,6 +203,21 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Birthday | Light only | slow rainbow |
 
 "Nothing" keeps both the speaker and the LEDs silent for that event; the screen still shows alarms, finished timers and birthdays. USB: `quiet [on|off]` shows or switches it with the per-event list. Voice messages (later) join the list with default "nothing".
+
+## Check
+
+**Agreed 2026-12-02, G2 0.8.4:** SETTINGS → Проверка, for everyone (kit builders, service), not a developer option. Each test runs until **4-MINUS is held**; the clock keeps time meanwhile.
+
+| Test | What it does |
+| --- | --- |
+| Экран | Full-screen patterns, without text, changed with the TIMER encoder (turn or press) or 5-SETTINGS: white, 16 grey levels, checkerboard and its inverse, frame and cross, dim grey, black. White and dim grey show burnt-in or darker areas (the large digits age first), the checkerboard stuck pixels, black pixels that stay lit. |
+| Клавиши | The last key with its number (`4 Minus: нажата`, `… 120 мс`) and, for both encoders, the turn count and presses: wrong wiring or a swapped key shows at once. |
+| Светодиоды | Red, green, blue, white on all four, then a white dot running 1 → 4 (order and colour); at the current brightness. |
+| Звук | 440 Hz, 1 kHz, a sweep 100 Hz → 8 kHz in third-octave steps, the built-in bell; the TIMER encoder or 5 changes the sound, the volume encoder the volume. Rattles, distortion and dead ranges are heard. |
+| SD-карта | File system, size, read speed (up to 128 KB of a chime file or track), corrected CRC errors, folder `PI2CLOCK`, chime sounds found (of 14), collections and tracks; a press measures again. |
+| Часы и датчики | RTC time and whether it was lost (RTC battery), temperature, humidity, pressure, Wi-Fi signal, uptime. |
+
+**Burn-in protection (0.8.4):** the picture moves to the next of nine positions (±2 pixels sideways, ±1 row) every three minutes, on every screen except the display check (SETTINGS → Экран → Сдвиг изображения, default on). Together with the night brightness this slows the ageing of the pixels under the large digits.
 
 ## Status strip on the clock screen
 
