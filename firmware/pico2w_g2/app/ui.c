@@ -65,8 +65,9 @@ static int icon_wifi(int x, int y, unsigned level, bool dim, bool crossed) {
 
 static int icon_muted(int x, int y) {                 // speaker with a cross
     static const char *const rows[9] = {
-        "...#.....", "..##.....", "####.....", "####.#..#", "####..##.", "####..##.", "..##.#..#",
-        "...#.....", "........."};   // the cross one row lower (0.9.5, test remark)
+        "...#.....", "..##.....", "####.#..#", "####..##.", "####..##.", "####.#..#", "..##.....",
+        "...#.....", "........."};
+    y += 2;                          // 0.9.6 (user): the whole icon 2 px lower, the cross as before on the speaker
     for (int r = 0; r < 9; ++r)
         for (int c = 0; c < 9; ++c)
             if (rows[r][c] == '#') fb_pixel(x + c, y + r, 12);
