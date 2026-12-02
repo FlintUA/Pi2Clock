@@ -225,7 +225,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 | --- | --- |
 | Колонка | Opens the speaker list and starts a search (about 10 s; the list fills while it runs). The TIMER encoder chooses, its press or 5-SETTINGS connects (pairs a new speaker) and saves the choice; 4-MINUS back to the menu, 3-MODE to the clock. `*` marks the saved speaker, `+` a paired one. The row shows the saved speaker's name. |
 | Подключение | Shows Подключена / Подключение... / Не подключена; a press disconnects or connects the saved speaker. The clock connects at start only if the speaker was left connected. |
-| Громкость колонки | 0–30, heard at once (AVRCP absolute volume, or gain on the sent audio when the speaker does not accept it); sent again whenever the speaker connects. |
+| Громкость колонки | Also the volume encoder (0.9.3, as in G1) while a sound plays on the speaker, or nothing plays and music goes to a connected speaker; otherwise the encoder sets the clock volume. 0–30, heard at once (AVRCP absolute volume, or gain on the sent audio when the speaker does not accept it); sent again whenever the speaker connects. |
 | Музыка, Бой часов, Будильник, Таймер | Колонка or Часы for each event. Defaults: music and chime to the speaker, alarm and timer on the clock. The birthday melody follows music. Key clicks and other beeps always stay on the clock. |
 | Забыть колонку | Removes the pairing and the saved speaker. |
 

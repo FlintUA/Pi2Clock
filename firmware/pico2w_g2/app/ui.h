@@ -37,6 +37,7 @@ void ui_clock_colon_tick(uint64_t now_ms);
 void ui_overlay(const char *top, const char *bottom, uint32_t ms);   // shown over the clock
 // Volume overlay with a bar; percent < 0 means muted.
 void ui_overlay_volume(int percent, uint32_t ms);
+void ui_overlay_level(const char *title, int percent, const char *value, uint32_t ms);   // bar with own title and value
 bool ui_overlay_active(uint64_t now_ms);
 void ui_splash(const char *line1, const char *line2);
 void ui_timers(const ui_timer_t timers[G2_TIMER_COUNT], unsigned selected, const char *hint);

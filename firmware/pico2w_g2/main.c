@@ -243,6 +243,7 @@ static unsigned bt_state(void);                 // 0 none chosen or switched off
 static void bt_list_open(void);
 static void bt_connect_toggle(void);
 static void bt_forget(void);
+static bool bt_volume_turn(int steps);          // the volume encoder sets the speaker volume when it plays
 
 static void alert_update(uint64_t now) {
     int f = finished_index();
@@ -531,7 +532,8 @@ static void open_alarms(const char *hint) {
 static void ringing_input(const input_event_t *e) {
     uint64_t now = to_ms_since_boot(get_absolute_time());
     if (e->type == INPUT_TURN) {
-        if (e->key == KEY_VOLUME_ENC) {
+        if (e->key == KEY_VOLUME_ENC && player_on_bt()) bt_volume_turn(e->steps);   // the alarm rings on the speaker
+        else if (e->key == KEY_VOLUME_ENC) {
             int v = (ring_volume >= 0 ? ring_volume : (int)audio_out_get_volume()) + e->steps * 2;
             ring_volume = v < 0 ? 0 : v > 100 ? 100 : v;
         }
@@ -1764,6 +1766,23 @@ static void bt_forget(void) {
     menu_say(T_BT_FORGOTTEN, true);
     feedback(true);
 }
+// The volume encoder (0.9.3, as in G1): while a sound plays on the speaker, or nothing plays and music
+// goes to a connected speaker, a detent changes the speaker volume by 1 of 30; saved 3 s after the last turn.
+static uint64_t bt_volume_save_ms;
+static bool bt_volume_turn(int steps) {
+    if (!radio_ok) return false;
+    bool speaker = player_on_bt() || (!player_active() && settings.bt_route[BR_MUSIC] && player_bt_ready());
+    if (!speaker) return false;
+    int v = (int)settings.bt_volume + steps;
+    settings.bt_volume = (uint8_t)(v < 0 ? 0 : v > 30 ? 30 : v);
+    bt_set_volume(settings.bt_volume);
+    static char value[12];
+    snprintf(value, sizeof value, "%u / 30", settings.bt_volume);
+    ui_overlay_level(T(T_BT_VOLUME), settings.bt_volume * 100 / 30, value, 1500);
+    bt_volume_save_ms = to_ms_since_boot(get_absolute_time()) + 3000u;
+    return true;
+}
+
 // Start: the saved speaker becomes the connect target (BTstack connects it as soon as it works); the
 // saved volume is sent to the speaker whenever a stream begins (AVRCP or PCM gain).
 static void bt_boot(void) {
@@ -1789,6 +1808,10 @@ static void bt_service(uint64_t now) {
     view.bt = (uint8_t)(settings.bt_addr[0] && (s || settings.bt_auto) ? (s ? 2 : 1) : 0);
     view.bt_name = settings.bt_name[0] ? settings.bt_name : settings.bt_addr;
     if (screen == SCREEN_BT_LIST && now >= bt_list_until_ms) bt_list_close(false);
+    if (bt_volume_save_ms && now >= bt_volume_save_ms) {
+        bt_volume_save_ms = 0; settings_save(&settings);
+        printf("[BT] speaker volume %u/30 saved\n", settings.bt_volume);
+    }
 }
 #else
 static void bt_set_volume(uint8_t level) { (void)level; }
@@ -1799,6 +1822,7 @@ static void bt_list_draw(void) {}
 static void bt_connect_toggle(void) { bt_list_open(); }
 static void bt_forget(void) { bt_list_open(); }
 static void bt_service(uint64_t now) { (void)now; }
+static bool bt_volume_turn(int steps) { (void)steps; return false; }
 #endif
 
 static void handle_input(const input_event_t *e) {
@@ -1846,6 +1870,7 @@ static void handle_input(const input_event_t *e) {
     if (e->type == INPUT_PRESS) return;           // actions happen on release (short/long known)
     bool hold = e->type == INPUT_RELEASE && e->held_ms >= INPUT_LONG_PRESS_MS;
 
+    if (e->type == INPUT_TURN && e->key == KEY_VOLUME_ENC && bt_volume_turn(e->steps)) return;   // as in G1 (0.9.3)
     if (e->type == INPUT_TURN && e->key == KEY_VOLUME_ENC) {
         int v = (int)settings.volume + e->steps * 2;
         settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);

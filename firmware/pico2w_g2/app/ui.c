@@ -25,6 +25,10 @@ void ui_overlay_volume(int percent, uint32_t ms) {
     ui_overlay(T(T_VOLUME), "", ms);
     overlay_volume = percent < 0 ? -1 : percent > 100 ? 100 : percent;
 }
+void ui_overlay_level(const char *title, int percent, const char *value, uint32_t ms) {
+    ui_overlay(title, value, ms);
+    overlay_volume = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+}
 
 bool ui_overlay_active(uint64_t now_ms) { return overlay_until_ms && now_ms < overlay_until_ms; }
 
@@ -198,10 +202,11 @@ void ui_clock(const ui_clock_t *v) {
     fb_clear(0);
     if (ui_overlay_active(now) && overlay_volume >= -1) {
         // Volume: label, a bar with 10 % ticks, the number (or "Muted") below.
-        centered(2, T(T_VOLUME), 12);
+        centered(2, overlay_top, 12);             // "Громкость" or "Громкость колонки" (0.9.3)
         volume_bar(28, 20, OLED_W - 56, overlay_volume);
         char b[40];
-        if (overlay_volume < 0) snprintf(b, sizeof b, "%s", T(T_MUTED)); else snprintf(b, sizeof b, "%d %%", overlay_volume);
+        if (overlay_bottom[0]) snprintf(b, sizeof b, "%s", overlay_bottom);
+        else if (overlay_volume < 0) snprintf(b, sizeof b, "%s", T(T_MUTED)); else snprintf(b, sizeof b, "%d %%", overlay_volume);
         fb_text_small((OLED_W - text_width_small(b)) / 2, 46, b, 15);
         clock_flush();
         return;
