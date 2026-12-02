@@ -181,6 +181,7 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_BT_OUT_CLOCK,     "Clock",                       "Часы",                          "Uhr") \
     X(T_BT_FORGET,        "Forget speaker",              "Забыть колонку",                "Lautsprecher vergessen") \
     X(T_BT_LIST,          "SPEAKERS",                    "КОЛОНКИ",                       "LAUTSPRECHER") \
+    X(T_BT_FIND_NEW,      "Find new...",                 "Найти новые...",                "Neue suchen...") \
     X(T_BT_SEARCHING,     "Searching...",                "Поиск...",                      "Suche...") \
     X(T_BT_R_CHIME,       "Chime",                       "Бой часов",                     "Stundenschlag") \
     X(T_BT_NONE,          "Not chosen",                  "Не выбрана",                    "Keiner") \

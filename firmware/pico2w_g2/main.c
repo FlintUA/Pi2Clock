@@ -1704,10 +1704,12 @@ static void bt_save_choice(const char *addr, const char *name, bool autoconnect)
     settings_save(&settings);
 }
 
-// The speaker list: the saved speakers first (no search needed), then those the search finds
-// (about 10 s; the list fills while it is open).
-#define BT_ROWS (4u + CLOCK_BT_MAX_DEVICES)
-typedef struct { clock_bt_device_t d; uint8_t kind; } bt_row_t;   // kind: 2 current, 1 saved, 0 found
+// The speaker list: the saved speakers first, then "Найти новые..." and, after it was chosen, the
+// speakers the search finds (about 10 s). A search disconnects the current speaker (BTstack, as in G1),
+// so it starts only on request (0.9.5; 0.9.4 searched on opening and left the speaker disconnected
+// when the list was closed without a choice); closing the list then connects the saved speaker again.
+#define BT_ROWS (5u + CLOCK_BT_MAX_DEVICES)
+typedef struct { clock_bt_device_t d; uint8_t kind; } bt_row_t;   // kind: 2 current, 1 saved, 0 found, 3 search
 static unsigned bt_rows(bt_row_t rows[BT_ROWS]) {           // call with the BT lock held
     unsigned n = 0;
     if (settings.bt_addr[0]) {
@@ -1724,6 +1726,7 @@ static unsigned bt_rows(bt_row_t rows[BT_ROWS]) {           // call with the BT 
         rows[n++].kind = 1;
     }
     unsigned saved = n, found = clock_a2dp_scan_count();
+    if (!clock_a2dp_scan_active()) { memset(&rows[n], 0, sizeof rows[n]); rows[n++].kind = 3; }
     for (unsigned i = 0; i < found && n < BT_ROWS; ++i) {
         clock_bt_device_t d;
         if (!clock_a2dp_scan_get(i, &d)) continue;
@@ -1739,16 +1742,22 @@ static unsigned bt_rows(bt_row_t rows[BT_ROWS]) {           // call with the BT 
 }
 static unsigned bt_cursor;
 static uint64_t bt_list_until_ms;
+static bool bt_searched;                        // a search ran since the list opened
 static void bt_list_open(void) {
     if (!radio_ok) { menu_say(T_RADIO_OFF, true); feedback(false); return; }
-    async_context_t *c = bt_lock(); bool ok = clock_a2dp_scan_start(); bt_unlock(c);
-    printf("[BT-SCAN] %s from the menu\n", ok ? "started" : "already running or not ready");
-    bt_cursor = 0;
+    bt_cursor = 0; bt_searched = false;
     bt_list_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
     screen = SCREEN_BT_LIST;
 }
 static void bt_list_close(bool to_menu) {
-    async_context_t *c = bt_lock(); clock_a2dp_scan_stop(); bt_unlock(c);
+    async_context_t *c = bt_lock();
+    clock_a2dp_scan_stop();
+    if (bt_searched && settings.bt_auto && settings.bt_addr[0]) {   // the search dropped the speaker
+        bool ok = clock_a2dp_select_target(settings.bt_addr);
+        printf("[BT] list closed: %s %s again\n", ok ? "connecting" : "cannot connect", settings.bt_addr);
+    }
+    bt_unlock(c);
+    bt_searched = false;
     if (to_menu) screen = SCREEN_MENU; else menu_exit();
 }
 static void bt_list_input(const input_event_t *e) {
@@ -1762,11 +1771,19 @@ static void bt_list_input(const input_event_t *e) {
     if (e->type != INPUT_RELEASE) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) {
         if (bt_cursor >= n) return;
+        if (rows[bt_cursor].kind == 3) {                          // "Найти новые..."
+            c = bt_lock(); bool ok = clock_a2dp_scan_start(); bt_unlock(c);
+            if (ok) bt_searched = true;
+            printf("[BT-SCAN] %s from the menu\n", ok ? "started" : "already running or not ready");
+            feedback(ok);
+            return;
+        }
         clock_bt_device_t d = rows[bt_cursor].d;
         c = bt_lock();
         bool ok = clock_a2dp_select_target(d.address);           // stops the search, connects (pairs if new)
         bt_unlock(c);
         if (ok) bt_save_choice(d.address, d.name, true);
+        bt_searched = false;
         printf("[BT] menu: %s %s (%s)\n", ok ? "connecting to" : "cannot use", d.address, d.name);
         screen = SCREEN_MENU;
         menu_say(ok ? T_I_CONNECTING : T_BT_DISCONNECTED, true);
@@ -1777,7 +1794,7 @@ static void bt_list_input(const input_event_t *e) {
 static void bt_list_draw(void) {
     static bt_row_t rows[BT_ROWS];
     static char names[4][28];
-    static const char *const marks[3] = {"", "+", "*"};
+    static const char *const marks[4] = {"", "+", "*", ""};
     ui_menu_t m;
     memset(&m, 0, sizeof m);
     m.title = T(T_BT_LIST);
@@ -1790,7 +1807,7 @@ static void bt_list_draw(void) {
     unsigned w0 = bt_cursor > 3u ? bt_cursor - 3u : 0u;
     for (unsigned r = 0; r < 4 && w0 + r < n; ++r) {
         const bt_row_t *x = &rows[w0 + r];
-        snprintf(names[r], sizeof names[r], "%s", x->d.name[0] ? x->d.name : x->d.address);
+        snprintf(names[r], sizeof names[r], "%s", x->kind == 3 ? T(T_BT_FIND_NEW) : x->d.name[0] ? x->d.name : x->d.address);
         m.rows[r] = (ui_menu_row_t){names[r], marks[x->kind]};
         m.count = r + 1;
     }
