@@ -110,7 +110,8 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_M_ABOUT,          "About",                       "О часах",                       "Über die Uhr") \
     X(T_M_FACE,           "Clock face",                  "Циферблат",                     "Zifferblatt") \
     X(T_M_FONT,           "Text font",                   "Шрифт текста",                  "Schrift") \
-    X(T_M_BRIGHTNESS,     "Brightness",                  "Яркость",                       "Helligkeit") \
+    X(T_M_BRIGHTNESS,     "Brightness by day",           "Яркость днём",                  "Helligkeit am Tag") \
+    X(T_M_BRIGHTNESS_NIGHT, "Brightness at night",       "Яркость ночью",                 "Helligkeit nachts") \
     X(T_M_FLIP,           "Flip display",                "Перевернуть экран",             "Anzeige drehen") \
     X(T_M_SYNC,           "Check with Internet",         "Сверить по сети",               "Mit Internet abgleichen") \
     X(T_M_SET_TIME,       "Set manually",                "Установить вручную",            "Manuell stellen") \
@@ -150,7 +151,7 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_I_YES,            "Yes",                         "Есть",                          "Ja") \
     X(T_I_NO,             "No",                          "Нет",                           "Nein") \
     X(T_M_LEDS,           "LEDs",                        "Светодиоды",                    "LEDs") \
-    X(T_M_LED_BRIGHTNESS, "LED brightness",              "Яркость светодиодов",           "LED-Helligkeit") \
+    X(T_M_LED_BRIGHTNESS, "Brightness by day",           "Яркость днём",                  "Helligkeit am Tag") \
     X(T_HINT_SYNCING,     "Checking...",                 "Сверка...",                     "Abgleich...") \
     X(T_HINT_SYNC_OK,     "Time checked",                "Время сверено",                 "Zeit abgeglichen") \
     X(T_M_QUIET,          "Quiet mode",                  "Тихий режим",                   "Ruhemodus") \

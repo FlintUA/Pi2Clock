@@ -13,11 +13,11 @@ typedef enum {
     // top level, in this order
     MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_NETWORK, MI_ABOUT,
     // "Display"
-    MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_FLIP,
+    MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP,
     // "Time and date"
     MI_SYNC, MI_SET_TIME,
     // "LEDs" (0.5.1)
-    MI_LED_BRIGHTNESS,
+    MI_LED_BRIGHTNESS, MI_LED_NIGHT,
     // "Quiet hours" and "Signals" (0.6.0)
     MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END,
     MI_QA_ALARM, MI_QA_TIMER, MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY,   // quiet mode per event (0.8.0)

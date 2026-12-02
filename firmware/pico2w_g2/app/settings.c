@@ -72,6 +72,7 @@ void settings_defaults(g2_settings_t *s) {
     s->quiet_on = 1; s->quiet_start = 22u * 60u; s->quiet_end = 7u * 60u;
     s->music_mode = 1;                          // shuffle, as the player opened before 0.7.0
     memcpy(s->quiet_actions, quiet_default_actions, sizeof s->quiet_actions);
+    s->oled_contrast_night = 3 * 16 - 1; s->led_brightness_night = 10;   // 3 of 16, 10 %
     birthday_defaults(s->birthdays);
 }
 
@@ -113,6 +114,8 @@ bool settings_load(g2_settings_t *s) {
     if (s->chime_mode > 2) s->chime_mode = 1;
     if (s->chime_volume > 100) s->chime_volume = 40;
     if (s->music_mode > 2) s->music_mode = 0;
+    if (!s->oled_contrast_night) s->oled_contrast_night = 3 * 16 - 1;
+    if (s->led_brightness_night < 10 || s->led_brightness_night > 100) s->led_brightness_night = 10;
     for (unsigned i = 0; i < 5u; ++i) if (s->quiet_actions[i] > QA_NOTHING) s->quiet_actions[i] = quiet_default_actions[i];
     if (s->quiet_start >= 1440u || s->quiet_end >= 1440u) { s->quiet_start = 22u * 60u; s->quiet_end = 7u * 60u; }
     s->wifi_ssid[sizeof s->wifi_ssid - 1] = 0; s->wifi_password[sizeof s->wifi_password - 1] = 0;

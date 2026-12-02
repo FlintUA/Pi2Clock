@@ -43,9 +43,12 @@ typedef struct {
     uint8_t music_mode;      // lib_mode_t: 0 in order, 1 shuffle, 2 repeat one
     // Added in 0.8.0: what each event does in quiet mode (app/quiet.h, quiet_action_t per quiet_event_t).
     uint8_t quiet_actions[5];
+    // Added in 0.8.3: night brightness (night = the quiet-hours window, also when its schedule is off).
+    uint8_t oled_contrast_night;   // SSD1322 0xC1 value at night
+    uint8_t led_brightness_night;  // 10..100
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, quiet_actions) + 5u)
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, led_brightness_night) + sizeof(uint8_t))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

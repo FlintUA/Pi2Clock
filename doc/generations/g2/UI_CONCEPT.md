@@ -164,10 +164,10 @@ Values are applied **live** while they are changed — the clock face is shown f
 
 | Item | 0.5.0 | Contents |
 | --- | --- | --- |
-| Экран / Anzeige | yes | Clock face (classic, seven-segment, pixel, smooth) with live preview; text font (pixel / smooth); brightness 1–16; flip display. Day/night/auto brightness follows with quiet hours (0.5.1). |
+| Экран / Anzeige | yes | Clock face (classic, seven-segment, pixel, smooth) with live preview; text font (pixel / smooth); brightness by day and at night 1–16 (0.8.3; night = the quiet-hours window); flip display. |
 | Язык / Sprache | yes | Русский, Deutsch, English, each in its own name |
 | Время и дата | yes | Check with the Internet now ("Сверка...", then "Время сверено" with a green flash or "Сверить не удалось" with a red one, at most 20 s; 0.5.1, user request); set manually (day, month, year, hour, minute; seconds start at 0; the hour skipped when the clocks go forward is refused) |
-| Светодиоды / LEDs | 0.5.1 | Brightness 10–100 % (all four LEDs light white while it is changed). Night dimming, hourly wave and visual alerts mode follow with those functions. |
+| Светодиоды / LEDs | 0.5.1, 0.8.3 | Brightness by day and at night 10–100 % (all four LEDs light white while it is changed; night = the quiet-hours window). Night dimming, hourly wave and visual alerts mode follow with those functions. |
 | Тихий режим / Ruhemodus | 0.6.0, 0.8.0 | By schedule on/off, start, end in quarter hours (default on, 22:00–07:00); then for each event what it does in quiet mode: alarm, timer, hourly chime, half-hour signal, birthday — sound and light / light only / nothing (see [Quiet mode](#quiet-mode)). |
 | Сигналы / Signale | 0.6.0 | Hourly chime: off / strikes (default) / double beep; melody before the strikes; half-hour signal; signal volume (own level, 0–100 %). Each choice plays a sample while it is changed. |
 | Таймеры, дни рождения, кнопки | later | As approved: timer warning and end sound; birthday editor; touch polarity (needs a safe way back if a wrong polarity makes the keys unusable) |

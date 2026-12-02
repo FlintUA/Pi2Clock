@@ -25,18 +25,20 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_FACE]       = {MK_CHOICE, 0, 3},     // 0 classic, 1 seven-segment, 2 pixel, 3 smooth
     [MI_FONT]       = {MK_CHOICE, 0, 1},     // 0 pixel, 1 smooth
     [MI_BRIGHTNESS] = {MK_RANGE, 1, 16},
+    [MI_BRIGHTNESS_NIGHT] = {MK_RANGE, 1, 16},   // 0.8.3
     [MI_FLIP]       = {MK_CHOICE, 0, 1},
     [MI_SYNC]       = {MK_ACTION, 0, 0},
     [MI_SET_TIME]   = {MK_DATETIME, 0, 0},
     [MI_LED_BRIGHTNESS] = {MK_RANGE, 1, 10},   // 10..100 %
+    [MI_LED_NIGHT]  = {MK_RANGE, 1, 10},
 };
 
 static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_NETWORK, MI_ABOUT};
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
                                          MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
 static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME};
-static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS};
-static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_FLIP};
+static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS, MI_LED_NIGHT};
+static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP};
 static const menu_item_t time_rows[] = {MI_SYNC, MI_SET_TIME};
 
 const menu_item_info_t *menu_info(menu_item_t item) { return item < MI_COUNT ? &items[item] : NULL; }

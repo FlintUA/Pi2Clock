@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- G2 firmware 0.8.3 (2026-12-02): 0.8.2 accepted. Night brightness: SETTINGS → Экран and → Светодиоды have "by day" and "at night" levels (defaults at night: display 3 of 16, LEDs 10 %); night is the quiet-hours window, also when its schedule is off. The levels switch by themselves at the start and end of the window; a level being changed in the menu shows at once. New settings fields.
 - G2 firmware 0.8.2 (2026-12-02): 0.8.0/0.8.1 accepted on the prototype. Music paused by switching quiet mode on resumes when quiet mode is switched off with the encoder again (wish from the test).
 - G2 firmware 0.8.1 (2026-12-02): the volume encoder press shows no overlay any more; only the crossed-speaker icon in the status strip tells that quiet mode is on (user request).
 - G2 firmware 0.8.0 (2026-12-02): quiet mode (scheme approved by the user): the volume encoder press switches it (it replaced "mute"), the quiet hours switch it on by themselves and a press lifts it until they end; for each event (alarm, timer, hourly chime, half-hour signal, birthday) SETTINGS → Тихий режим chooses sound and light / light only / nothing (defaults: alarm sound and light, timer light, chime light, half hour nothing, birthday light). In quiet mode the chime becomes a soft LED wave, the half-hour signal a weak glow. Icon: a crossed speaker in quiet mode, none in normal mode. Logic in `app/quiet.c` (host test `g2_quiet`), LED patterns in `signals.c` (tests extended); new settings field; USB `quiet [on|off]`.
