@@ -229,7 +229,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Музыка, Бой часов, Будильник, Таймер | Колонка or Часы for each event. Defaults: music and chime to the speaker, alarm and timer on the clock. The birthday melody follows music. Key clicks and other beeps always stay on the clock. |
 | Забыть колонку | Removes the pairing and the saved speaker. |
 
-A sound goes to the speaker only when it is connected and streaming at the moment the sound starts; otherwise it plays on the clock. A speaker lost while playing stops that sound; an alarm or a timer goes on ringing on the clock. Status strip: the Bluetooth rune when a speaker is connected, dim while the saved speaker is being connected.
+A sound goes to the speaker only when it is connected and streaming at the moment the sound starts; otherwise it plays on the clock. A speaker lost while playing stops that sound; an alarm or a timer goes on ringing on the clock. A speaker that takes no audio for 2 s without ending the stream counts as lost (0.9.2). Status strip: the Bluetooth rune when a speaker is connected, dim while the saved speaker is being connected.
 
 **Burn-in protection (0.8.4):** the picture moves to the next of nine positions (±2 pixels sideways, ±1 row) every three minutes, on every screen except the display check (SETTINGS → Экран → Сдвиг изображения, default on). Together with the night brightness this slows the ageing of the pixels under the large digits. A direction is used only when the edge it would push out is empty (0.8.5), so nothing is cut: screens with text up to both edges (menus) stay in place sideways, the clock screens keep 2 free pixels at both sides and move.
 
@@ -238,7 +238,7 @@ A sound goes to the speaker only when it is connected and streaming at the momen
 **Decision 2026-11-30 (variant A of three mock-ups), G2 0.4.4:** the NTP text ("Wi-Fi  NTP 3 min ago") left the clock screen — it means nothing to most users. The bottom left shows icons instead:
 
 - **Wi-Fi:** 1–3 lit arcs from the signal strength (≥ −60 / −70 / −80 dBm) when connected; blinking while connecting after start-up; dim and crossed with "Нет сети" when the network is lost; nothing when no network is set (the clock is used offline).
-- **Quiet mode:** a crossed speaker 🔇 while quiet mode is on; no icon in normal mode (0.8.0, user decision 2026-12-02; 0.7.1 showed a moon, 0.7.2 a speaker with "zz"). - **Bluetooth (0.9.1):** the Bluetooth rune when the speaker is connected, dim while the saved speaker is being connected (for example while it is switched off); nothing when no speaker is chosen or it was disconnected in the menu.
+- **Quiet mode:** a crossed speaker 🔇 while quiet mode is on; no icon in normal mode (0.8.0, user decision 2026-12-02; 0.7.1 showed a moon, 0.7.2 a speaker with "zz"). - **Bluetooth (0.9.1):** the Bluetooth rune when the speaker is connected, with the speaker name beside it (0.9.2, cut to about 60 pixels), dim while the saved speaker is being connected (for example while it is switched off); nothing when no speaker is chosen or it was disconnected in the menu.
 - "Время не сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day (or not since start-up, after ten minutes).
 - The rest of the line keeps timers, music and notices; the pressure stays at the right. Network details (name, address, signal, last time check) move to SETTINGS → Сеть (0.5.0).
 

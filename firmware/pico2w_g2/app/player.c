@@ -204,11 +204,30 @@ static int16_t bt_prev_l, bt_prev_r;
 static bool bt_first, bt_eof;
 static uint32_t bt_block[AUDIO_BLOCK_FRAMES * 2];
 static uint32_t bt_pushed;
-bool player_bt_ready(void) { return clock_a2dp_stream_active() && clock_a2dp_current_rate() == 44100u; }
+// A speaker that stopped taking audio without ending the stream (0.9.2: an alarm on a switched-off
+// speaker fell silent) is not used again until its stream has ended or a minute has passed.
+static bool bt_bad;
+static uint64_t bt_bad_us;
+bool player_bt_ready(void) {
+    bool active = clock_a2dp_stream_active();
+    if (bt_bad && (!active || time_us_64() - bt_bad_us > 60000000ull)) bt_bad = false;
+    return !bt_bad && active && clock_a2dp_current_rate() == 44100u;
+}
+static uint32_t bt_seen_consumed;
+static uint64_t bt_seen_us;
+static bool bt_stalled(void) {                  // the sender has read nothing for 2 s while the ring plays
+    uint64_t now = time_us_64();
+    uint32_t c = clock_pcm_ring_consumed();
+    if (c != bt_seen_consumed || !clock_pcm_ring_active() || clock_pcm_ring_available() == 0u) {
+        bt_seen_consumed = c; bt_seen_us = now; return false;
+    }
+    return now - bt_seen_us > 2000000ull;
+}
 static void bt_begin(uint32_t rate) {
     clock_pcm_ring_set_active(false);
     clock_pcm_ring_reset();
     bt_src_rate = rate; bt_phase = 0; bt_first = true; bt_eof = false; bt_pushed = 0;
+    bt_seen_consumed = clock_pcm_ring_consumed(); bt_seen_us = time_us_64();
 }
 static bool bt_room(void) {                    // one decoded block, resampled up from 8 kHz at most
     uint32_t need = AUDIO_BLOCK_FRAMES * 44100u / (bt_src_rate ? bt_src_rate : 44100u) + 8u;
@@ -472,7 +491,7 @@ bool player_resume(void) {
     if ((source != SRC_MP3 && source != SRC_WAV) || !paused) return false;
     paused = false;
 #ifdef G2_ENABLE_BT
-    if (out_bt) { clock_pcm_ring_set_paused(false); return true; }
+    if (out_bt) { clock_pcm_ring_set_paused(false); bt_seen_us = time_us_64(); return true; }
 #endif
     uint32_t rate = source == SRC_WAV ? wav_rate : helix_mp3_get_sample_rate(&decoder);
     prefill();
@@ -521,6 +540,12 @@ void player_service(void) {
 #ifdef G2_ENABLE_BT
     if (out_bt) {
         if (!clock_a2dp_stream_active()) { printf("[BT-OUT] speaker lost: %s stops\n", name); player_stop(); return; }
+        if (bt_stalled()) {
+            printf("[BT-OUT] speaker takes no audio for 2 s: %s stops, the clock plays until it is back\n", name);
+            bt_bad = true; bt_bad_us = time_us_64();
+            player_stop();
+            return;
+        }
         if (!bt_fill(3) && clock_pcm_ring_available() == 0u) { printf("[BT-OUT] end of %s\n", name); player_stop(); }
         return;
     }

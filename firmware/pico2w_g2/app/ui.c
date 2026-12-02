@@ -527,12 +527,19 @@ void ui_player(const ui_player_t *p) {
     ssd1322_flush();
 }
 
+static void fit_text(char *out, unsigned size, const char *text, int max_w);
 static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now) {
     uint64_t blink = now / 500u;
     if (v->wifi == UI_WIFI_OK) *bx = icon_wifi(*bx, 53, v->wifi_level, false, false);
     else if (v->wifi == UI_WIFI_CONNECTING) *bx = (blink & 1u) ? icon_wifi(*bx, 53, 3, false, false) : *bx + 16;
     else if (v->wifi == UI_WIFI_OFFLINE) *bx = icon_wifi(*bx, 53, 3, true, true);
     if (v->bt) *bx = icon_bt(*bx, 53, v->bt == 1);   // speaker chosen: dim while connecting (0.9.1)
+    if (v->bt == 2 && v->bt_name && v->bt_name[0]) {   // its name (user wish 0.9.1 test)
+        char n[40];
+        fit_text(n, sizeof n, v->bt_name, 60);
+        fb_text_small(*bx - 2, 51, n, 8);
+        *bx += text_width_small(n) + fb_small_w();
+    }
     if (v->quiet) *bx = icon_muted(*bx, 53);   // quiet mode (0.8.0): the crossed speaker, nothing in normal mode
 }
 

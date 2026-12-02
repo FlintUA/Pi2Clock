@@ -464,7 +464,13 @@ static void alarms_service(uint64_t now) {
         last_input_ms = now;          // an editor open under the alarm gets its full idle time again
         printf("[ALARM] %d not stopped within 5 min: missed\n", g2_alarms_first_missed(&alarms) + 1);
     }
-    if (alarms.ringing >= 0 && !player_active()) play_alarm_sound(ring_choice[alarms.ringing]);   // the track ended
+    if (alarms.ringing >= 0 && player_active() && player_paused()) {   // a ringing alarm is never paused (0.9.2)
+        player_resume(); puts("[ALARM] sound was paused: resumed");
+    }
+    if (alarms.ringing >= 0 && !player_active()) {          // the track ended or the speaker was lost
+        play_alarm_sound(ring_choice[alarms.ringing]);
+        printf("[ALARM] sound %s on the %s\n", player_active() ? "restarted" : "NOT restarted", player_on_bt() ? "speaker" : "clock");
+    }
     if (alarm_preview && !player_active()) alarm_preview = false;
 
     const ds1302_datetime_t *local = trusted_local();
@@ -1781,6 +1787,7 @@ static void bt_service(uint64_t now) {
     if (s != streaming) printf("[BT] speaker %s\n", s ? "connected: stream ready" : "disconnected");
     streaming = s;
     view.bt = (uint8_t)(settings.bt_addr[0] && (s || settings.bt_auto) ? (s ? 2 : 1) : 0);
+    view.bt_name = settings.bt_name[0] ? settings.bt_name : settings.bt_addr;
     if (screen == SCREEN_BT_LIST && now >= bt_list_until_ms) bt_list_close(false);
 }
 #else
@@ -1955,12 +1962,19 @@ static void draw(uint64_t now) {
 }
 
 static bool settings_loaded;
+#ifdef G2_ENABLE_BT
+static int bt_main_result = -1;                 // repeated in the start-up text (0.9.2: the first print comes too early)
+#endif
 // The start-up text is printed whenever a terminal opens the USB port, so it is never missed
 // (0.1.0 printed it once, 1.5 s after reset, before the terminal had reconnected).
 static void banner(void) {
     printf("\n=== %s %s (%s %s) ===\n", CLOCK_DEVICE_MODEL, G2_FIRMWARE_VERSION, __DATE__, __TIME__);
     printf("[SETTINGS] %s\n", settings_loaded ? "loaded from Flash" : "defaults (nothing saved yet)");
     printf("[RADIO] %s\n", radio_ok ? "ready" : "unavailable; clock continues offline");
+#ifdef G2_ENABLE_BT
+    if (radio_ok) printf("[BT] stack started (btstack_main=%d), saved speaker %s, connect at start %s\n", bt_main_result,
+                         settings.bt_addr[0] ? settings.bt_addr : "-", settings.bt_auto ? "on" : "off");
+#endif
     printf("[INPUT] touch keys %s, polarity %s\n", inputs_mcp_present() ? "on MCP23017" : "on GPIO",
            inputs_touch_inverted() ? "inverted" : "normal");
     printf("[SD] %s\n", sd_ok ? "FAT32 ready (2 MHz)" : "not ready");
@@ -2332,7 +2346,7 @@ int main(void) {
     radio_ok = cyw43_arch_init() == PICO_OK;
     network_time_init(radio_ok);
 #ifdef G2_ENABLE_BT
-    if (radio_ok) { printf("[BT] btstack_main=%d\n", btstack_main(0, NULL)); bt_boot(); }   // Bluetooth speakers (0.9.0, as G1)
+    if (radio_ok) { bt_main_result = btstack_main(0, NULL); printf("[BT] btstack_main=%d\n", bt_main_result); bt_boot(); }   // Bluetooth speakers (0.9.0, as G1)
 #endif
     if (radio_ok && settings.wifi_ssid[0]) network_time_configure_profiles(settings.wifi_ssid, settings.wifi_password, "", "");
     wifi_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;

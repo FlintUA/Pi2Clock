@@ -19,6 +19,7 @@ typedef struct {
     uint8_t wifi_level;                // 0..3 arcs from the signal strength
     bool quiet;                        // quiet mode: crossed speaker (0.8.0)
     uint8_t bt;                        // Bluetooth speaker (0.9.1): 0 none, 1 connecting (dim), 2 connected
+    const char *bt_name;               // shown beside the icon while connected (0.9.2), cut to about 60 px
     const char *status_text;           // "Нет сети", "Время не сверено" or NULL
     uint8_t clock_face;                // 0 classic (0.4.4 layout), 1 seven-segment, 2 pixel, 3 smooth (0.4.5)
     const char *music_line;            // "\uE002 003  2:41" while the player is on, else NULL
