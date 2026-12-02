@@ -48,9 +48,15 @@ typedef struct {
     uint8_t led_brightness_night;  // 10..100
     // Added in 0.8.4: burn-in protection.
     uint8_t oled_shift;            // 1 = shift the picture by up to 2 pixels every few minutes (default)
+    // Added in 0.9.1: Bluetooth speaker (the pairing itself is kept by BTstack in its own flash bank).
+    char bt_addr[18];              // chosen speaker "XX:XX:XX:XX:XX:XX", empty = none; connected at start
+    char bt_name[32];
+    uint8_t bt_volume;             // 0..30 (AVRCP absolute volume or PCM gain), default 15
+    uint8_t bt_route[4];           // music, chime, alarm, timer: 1 = to the speaker when it is connected
+    uint8_t bt_auto;               // 1 = connect the chosen speaker at start ("Отключить" clears it)
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, oled_shift) + sizeof(uint8_t))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, bt_auto) + sizeof(uint8_t))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

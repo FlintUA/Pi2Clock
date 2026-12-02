@@ -215,7 +215,21 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Светодиоды | Red, green, blue, white on all four, then a white dot running 1 → 4 (order and colour); at the current brightness. |
 | Звук | 440 Hz, 1 kHz, a sweep 100 Hz → 8 kHz in third-octave steps, the built-in bell; the TIMER encoder or 5 changes the sound, the volume encoder the volume. Rattles, distortion and dead ranges are heard. |
 | SD-карта | File system, size, read speed (up to 128 KB of a chime file or track), corrected CRC errors, folder `PI2CLOCK`, chime sounds found (of 14), collections and tracks; a press measures again. |
-| Часы и датчики | RTC time and whether it was lost (RTC battery), temperature, humidity, pressure, Wi-Fi signal, uptime. |
+| Часы и датчики | RTC time and whether it was lost (RTC battery), temperature, humidity, pressure, Wi-Fi signal, Bluetooth speaker state (0.9.1), uptime. |
+
+## Bluetooth speaker
+
+**Agreed 2026-12-02 ("as in G1: per event"), G2 0.9.1:** SETTINGS → Bluetooth.
+
+| Item | What it does |
+| --- | --- |
+| Колонка | Opens the speaker list and starts a search (about 10 s; the list fills while it runs). The TIMER encoder chooses, its press or 5-SETTINGS connects (pairs a new speaker) and saves the choice; 4-MINUS back to the menu, 3-MODE to the clock. `*` marks the saved speaker, `+` a paired one. The row shows the saved speaker's name. |
+| Подключение | Shows Подключена / Подключение... / Не подключена; a press disconnects or connects the saved speaker. The clock connects at start only if the speaker was left connected. |
+| Громкость колонки | 0–30, heard at once (AVRCP absolute volume, or gain on the sent audio when the speaker does not accept it); sent again whenever the speaker connects. |
+| Музыка, Бой часов, Будильник, Таймер | Колонка or Часы for each event. Defaults: music and chime to the speaker, alarm and timer on the clock. The birthday melody follows music. Key clicks and other beeps always stay on the clock. |
+| Забыть колонку | Removes the pairing and the saved speaker. |
+
+A sound goes to the speaker only when it is connected and streaming at the moment the sound starts; otherwise it plays on the clock. A speaker lost while playing stops that sound; an alarm or a timer goes on ringing on the clock. Status strip: the Bluetooth rune when a speaker is connected, dim while the saved speaker is being connected.
 
 **Burn-in protection (0.8.4):** the picture moves to the next of nine positions (±2 pixels sideways, ±1 row) every three minutes, on every screen except the display check (SETTINGS → Экран → Сдвиг изображения, default on). Together with the night brightness this slows the ageing of the pixels under the large digits. A direction is used only when the edge it would push out is empty (0.8.5), so nothing is cut: screens with text up to both edges (menus) stay in place sideways, the clock screens keep 2 free pixels at both sides and move.
 
@@ -224,7 +238,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 **Decision 2026-11-30 (variant A of three mock-ups), G2 0.4.4:** the NTP text ("Wi-Fi  NTP 3 min ago") left the clock screen — it means nothing to most users. The bottom left shows icons instead:
 
 - **Wi-Fi:** 1–3 lit arcs from the signal strength (≥ −60 / −70 / −80 dBm) when connected; blinking while connecting after start-up; dim and crossed with "Нет сети" when the network is lost; nothing when no network is set (the clock is used offline).
-- **Quiet mode:** a crossed speaker 🔇 while quiet mode is on; no icon in normal mode (0.8.0, user decision 2026-12-02; 0.7.1 showed a moon, 0.7.2 a speaker with "zz"). A Bluetooth speaker icon follows with that function.
+- **Quiet mode:** a crossed speaker 🔇 while quiet mode is on; no icon in normal mode (0.8.0, user decision 2026-12-02; 0.7.1 showed a moon, 0.7.2 a speaker with "zz"). - **Bluetooth (0.9.1):** the Bluetooth rune when the speaker is connected, dim while the saved speaker is being connected (for example while it is switched off); nothing when no speaker is chosen or it was disconnected in the menu.
 - "Время не сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day (or not since start-up, after ten minutes).
 - The rest of the line keeps timers, music and notices; the pressure stays at the right. Network details (name, address, signal, last time check) move to SETTINGS → Сеть (0.5.0).
 

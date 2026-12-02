@@ -74,6 +74,8 @@ void settings_defaults(g2_settings_t *s) {
     memcpy(s->quiet_actions, quiet_default_actions, sizeof s->quiet_actions);
     s->oled_contrast_night = 3 * 16 - 1; s->led_brightness_night = 10;   // 3 of 16, 10 %
     s->oled_shift = 1;
+    s->bt_volume = 15;
+    s->bt_route[0] = 1; s->bt_route[1] = 1;     // music and the chime to the speaker; alarm and timer on the clock
     birthday_defaults(s->birthdays);
 }
 
@@ -115,6 +117,10 @@ bool settings_load(g2_settings_t *s) {
     if (s->chime_mode > 2) s->chime_mode = 1;
     if (s->chime_volume > 100) s->chime_volume = 40;
     if (s->music_mode > 2) s->music_mode = 0;
+    s->bt_addr[sizeof s->bt_addr - 1] = 0; s->bt_name[sizeof s->bt_name - 1] = 0;
+    if (s->bt_volume > 30) s->bt_volume = 15;
+    for (unsigned i = 0; i < 4u; ++i) s->bt_route[i] = s->bt_route[i] ? 1 : 0;
+    s->bt_auto = s->bt_auto && s->bt_addr[0] ? 1 : 0;
     if (!s->oled_contrast_night) s->oled_contrast_night = 3 * 16 - 1;
     if (s->led_brightness_night < 10 || s->led_brightness_night > 100) s->led_brightness_night = 10;
     for (unsigned i = 0; i < 5u; ++i) if (s->quiet_actions[i] > QA_NOTHING) s->quiet_actions[i] = quiet_default_actions[i];

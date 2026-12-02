@@ -111,7 +111,7 @@ static void refresh_climate(uint64_t now) {
 static quiet_t quiet;
 static quiet_action_t qa(quiet_event_t e);
 static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME,
-              SCREEN_PLAYER, SCREEN_MENU, SCREEN_COLLECTIONS, SCREEN_TEST } screen = SCREEN_HOME;
+              SCREEN_PLAYER, SCREEN_MENU, SCREEN_COLLECTIONS, SCREEN_TEST, SCREEN_BT_LIST } screen = SCREEN_HOME;
 static void show_volume(void) { ui_overlay_volume((int)settings.volume, 1500); }
 static quiet_action_t qa(quiet_event_t e) { return quiet_action(&quiet, settings.quiet_actions, e); }
 
@@ -232,13 +232,29 @@ static void save_timer_durations(void) {
     if (changed) settings_save(&settings);
 }
 
+// Where a sound goes (0.9.1, "as in G1": per event). The route holds for the next start only, so key
+// clicks and beeps always stay on the clock; without a connected speaker everything plays on the clock.
+enum { BR_MUSIC, BR_CHIME, BR_ALARM, BR_TIMER };
+static void route_next(unsigned event) { player_route_bt(settings.bt_route[event] != 0); }
+
+// ---- Bluetooth speaker (0.9.1): implemented with the USB commands below ---------------------
+static void bt_set_volume(uint8_t level);
+static unsigned bt_state(void);                 // 0 none chosen or switched off, 1 connecting, 2 connected
+static void bt_list_open(void);
+static void bt_connect_toggle(void);
+static void bt_forget(void);
+
 static void alert_update(uint64_t now) {
     int f = finished_index();
     bool sound = quiet_sound(qa(QE_TIMER));
     if (f >= 0 && !alert_owner && sound && !audio_reserved()) {
         // A finishing timer stops music (it does not resume, as decided for G1 timers).
+        route_next(BR_TIMER);
         player_alert((unsigned)f + 1u);          // T1: groups of one beep, T2: groups of two
+        player_route_bt(false);
         alert_owner = true; alert_started_ms = now;
+    } else if (f >= 0 && alert_owner && sound && !player_active() && now - alert_started_ms < ALERT_MAX_MS) {
+        player_alert((unsigned)f + 1u);          // the speaker was lost (0.9.1): go on with the clock speaker
     } else if (alert_owner && (f < 0 || !sound || now - alert_started_ms >= ALERT_MAX_MS)) {
         if (player_alerting()) player_stop();
         if (f < 0) alert_owner = false;
@@ -408,9 +424,12 @@ static void play_alarm_sound(unsigned choice) {
     static char path[300];
     if (choice && choice <= lib.ntrack && sd_ok) {
         lib_track_path(&lib, choice - 1u, path, sizeof path);
-        if (play_file(path)) return;
+        route_next(BR_ALARM);
+        if (play_file(path)) { player_route_bt(false); return; }
     }
+    route_next(BR_ALARM);
     player_pattern(alarm_signal, COUNT_OF(alarm_signal), true, "alarm signal");
+    player_route_bt(false);
 }
 
 static void ring_begin(uint64_t now) {
@@ -469,8 +488,13 @@ static void alarms_service(uint64_t now) {
         birthday_melody_pending = false;
         player_stop();
         apply_volume(now);
-        birthday_melody_playing = (sd_ok && player_wav("PI2CLOCK/sounds/alerts/birthday.wav")) ||
-                                  player_pattern(birthday_melody, COUNT_OF(birthday_melody), false, "birthday melody");
+        route_next(BR_MUSIC);                    // the birthday melody goes where the music goes
+        birthday_melody_playing = sd_ok && player_wav("PI2CLOCK/sounds/alerts/birthday.wav");
+        if (!birthday_melody_playing) {
+            route_next(BR_MUSIC);
+            birthday_melody_playing = player_pattern(birthday_melody, COUNT_OF(birthday_melody), false, "birthday melody");
+        }
+        player_route_bt(false);
     }
     if (birthday_melody_playing && !player_active()) birthday_melody_playing = false;
 }
@@ -683,7 +707,10 @@ static bool music_play_current(void) {
     lib_track_title(&lib, mp.track, mp.title, sizeof mp.title);
     mp.paused = mp.restart = false;
     apply_volume(to_ms_since_boot(get_absolute_time()));
-    if (play_file(path)) { mp.id = player_id(); return true; }
+    route_next(BR_MUSIC);
+    bool ok = play_file(path);
+    player_route_bt(false);
+    if (ok) { mp.id = player_id(); return true; }
     mp.id = 0;
     mp.paused = true; mp.restart = true;
     return false;
@@ -915,7 +942,9 @@ static void chime_next(void) {
     // (0.6.0 queued about 0.14 s - the attack of the first strike - at the music volume).
     audio_out_volume(chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume);
     while (chime.i < chime.n) {
+        route_next(BR_CHIME);
         bool ok = chime_action(&chime.act[chime.i++]);
+        player_route_bt(false);
         if (ok) { snprintf(chime.source, sizeof chime.source, "%s", player_source()); return; }
     }
     chime.on = chime.preview = false;
@@ -1083,10 +1112,11 @@ static void test_input(const input_event_t *e) {
     }
     if (e->type == INPUT_RELEASE && e->key == KEY_MINUS && e->held_ms >= INPUT_LONG_PRESS_MS) { test_stop(); return; }
     if (test.kind == TEST_KEYS) return;
-    if (test.kind == TEST_CARD || test.kind == TEST_SENSORS) {   // seven rows: the encoder scrolls, a press measures again
+    if (test.kind == TEST_CARD || test.kind == TEST_SENSORS) {   // 7-8 rows: the encoder scrolls, a press measures again
         if (e->type == INPUT_TURN && e->key == KEY_TIMER_ENC) {
             int st = (int)test.step + (e->steps < 0 ? -1 : 1);
-            test.step = (unsigned)(st < 0 ? 0 : st > 3 ? 3 : st);
+            int last = test.kind == TEST_SENSORS ? 4 : 3;           // sensors: eight rows since 0.9.1
+            test.step = (unsigned)(st < 0 ? 0 : st > last ? last : st);
         } else if (e->type == INPUT_RELEASE && (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) && test.kind == TEST_CARD)
             test_card_measure();
         return;
@@ -1220,8 +1250,10 @@ static void test_draw(uint64_t now) {
         m.rows[3] = (ui_menu_row_t){T(T_SN_HUM), v[2]};
         m.rows[4] = (ui_menu_row_t){T(T_SN_PRESS), v[3]};
         m.rows[5] = (ui_menu_row_t){T(T_I_SIGNAL), v[5]};
-        m.rows[6] = (ui_menu_row_t){T(T_SN_UPTIME), v[4]};
-        m.count = 7;
+        m.rows[6] = (ui_menu_row_t){T(T_M_BT), T(bt_state() == 2 ? T_BT_CONNECTED : bt_state() == 1 ? T_I_CONNECTING :
+                                                  settings.bt_addr[0] ? T_BT_DISCONNECTED : T_BT_NONE)};
+        m.rows[7] = (ui_menu_row_t){T(T_SN_UPTIME), v[4]};
+        m.count = 8;
         m.first = test.step;
         break;
     }
@@ -1245,7 +1277,10 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
-    [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME};
+    [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME,
+    [MI_BT] = T_M_BT, [MI_BT_SPEAKER] = T_BT_SPEAKER, [MI_BT_CONNECT] = T_BT_CONNECTION, [MI_BT_VOLUME] = T_BT_VOLUME,
+    [MI_BT_R_MUSIC] = T_BT_R_MUSIC, [MI_BT_R_CHIME] = T_BT_R_CHIME, [MI_BT_R_ALARM] = T_QE_ALARM, [MI_BT_R_TIMER] = T_QE_TIMER,
+    [MI_BT_FORGET] = T_BT_FORGET};
 static const ui_text_t face_names[4] = {T_FACE_CLASSIC, T_FACE_SEG, T_FACE_PIXEL, T_FACE_SMOOTH};
 
 static int contrast_level(uint8_t c) { int l = ((int)c + 1) / 16; return l < 1 ? 1 : l > 16 ? 16 : l; }
@@ -1289,6 +1324,8 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_CHIME_MELODY] = settings.chime_melody ? 1 : 0;
     c->value[MI_HALF] = settings.chime_half ? 1 : 0;
     c->value[MI_CHIME_VOLUME] = (settings.chime_volume + 2) / 5;
+    c->value[MI_BT_VOLUME] = settings.bt_volume;
+    for (unsigned i = 0; i < 4u; ++i) c->value[MI_BT_R_MUSIC + i] = settings.bt_route[i];
     if (view.rtc_ok && !view.rtc_osf) {
         c->year = view.local.year; c->month = view.local.month; c->day = view.local.day;
         c->hour = view.local.hour; c->minute = view.local.minute;
@@ -1305,6 +1342,7 @@ static void menu_apply(menu_item_t it, int v) {
     case MI_LED_BRIGHTNESS: case MI_LED_NIGHT:   // leds_update() lights them while editing
         leds_brightness((unsigned)v * 10u); shown_led = -1; break;
     case MI_CHIME_VOLUME: chime_volume_draft = v * 5; break;
+    case MI_BT_VOLUME: bt_set_volume((uint8_t)v); break;          // heard at once on the speaker
     default: break;
     }
 }
@@ -1361,6 +1399,9 @@ static void menu_handle(menu_result_t r) {
         case MI_CHIME_MELODY: settings.chime_melody = (uint8_t)r.value; break;
         case MI_HALF: settings.chime_half = (uint8_t)r.value; break;
         case MI_CHIME_VOLUME: settings.chime_volume = (uint8_t)(r.value * 5); break;
+        case MI_BT_VOLUME: settings.bt_volume = (uint8_t)r.value; break;
+        case MI_BT_R_MUSIC: case MI_BT_R_CHIME: case MI_BT_R_ALARM: case MI_BT_R_TIMER:
+            settings.bt_route[r.item - MI_BT_R_MUSIC] = (uint8_t)r.value; break;
         default: break;
         }
         settings_save(&settings);
@@ -1370,6 +1411,9 @@ static void menu_handle(menu_result_t r) {
         break;
     case MENU_R_ACTION:
         if (r.item >= MI_T_DISPLAY && r.item <= MI_T_SENSORS) { test_start((test_kind_t)(r.item - MI_T_DISPLAY)); break; }
+        if (r.item == MI_BT_SPEAKER) { bt_list_open(); break; }
+        if (r.item == MI_BT_CONNECT) { bt_connect_toggle(); break; }
+        if (r.item == MI_BT_FORGET) { bt_forget(); break; }
         {                                          // MI_SYNC: compare the clock with the Internet now
         bool ready = radio_ok && network_time_home_status(to_ms_since_boot(get_absolute_time())).state == NETWORK_HOME_READY;
         if (ready) {
@@ -1463,6 +1507,10 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_CHIME_VOLUME: snprintf(buf, size, "%d %%", v * 5); return buf;
     case MI_QA_ALARM: case MI_QA_TIMER: case MI_QA_CHIME: case MI_QA_HALF: case MI_QA_BIRTHDAY:
         return T(v == QA_LIGHT ? T_QA_LIGHT : v == QA_NOTHING ? T_QA_NOTHING : T_QA_SOUND);
+    case MI_BT_VOLUME: snprintf(buf, size, "%d / 30", v); return buf;
+    case MI_BT_R_MUSIC: case MI_BT_R_CHIME: case MI_BT_R_ALARM: case MI_BT_R_TIMER: return T(v ? T_BT_SPEAKER : T_BT_OUT_CLOCK);
+    case MI_BT_SPEAKER: return settings.bt_addr[0] ? (settings.bt_name[0] ? settings.bt_name : settings.bt_addr) : T(T_BT_NONE);
+    case MI_BT_CONNECT: { unsigned st = bt_state(); return T(st == 2 ? T_BT_CONNECTED : st == 1 ? T_I_CONNECTING : T_BT_DISCONNECTED); }
     default: return "";
     }
 }
@@ -1499,7 +1547,8 @@ static void menu_draw(uint64_t now) {
         for (unsigned i = 0; i < m.count; ++i) {
             int v = m.editing && i == menu.cursor ? menu.draft : ctx.value[items[i]];
             const menu_item_info_t *in = menu_info(items[i]);
-            const char *val = in->kind == MK_CHOICE || in->kind == MK_RANGE ? menu_value_text(items[i], v, values[i], sizeof values[i]) :
+            const char *val = in->kind == MK_CHOICE || in->kind == MK_RANGE || items[i] == MI_BT_SPEAKER || items[i] == MI_BT_CONNECT ?
+                              menu_value_text(items[i], v, values[i], sizeof values[i]) :
                               in->kind == MK_SUB || in->kind == MK_INFO ? ">" : "";
             m.rows[i] = (ui_menu_row_t){T(menu_label[items[i]]), val};
         }
@@ -1527,7 +1576,7 @@ static void menu_input(const input_event_t *e) {
 }
 
 #ifdef G2_ENABLE_BT
-// ---- Bluetooth speakers (0.9.0, from G1): USB commands; the menu follows in 0.9.1 --------------------
+// ---- Bluetooth speakers (0.9.0, from G1; menu 0.9.1) ------------------------------------------------
 // BTstack is not thread-safe and runs in the async context's background interrupt: calls that change its
 // state take the (recursive) async context lock first, as in G1.
 static async_context_t *bt_lock(void) {
@@ -1577,17 +1626,21 @@ static bool bt_command(const char *line, const char *arg) {
         puts(ok ? "[BT] test tone" : "[BT] no stream for the test tone");
     } else if (!strcmp(line, "bt-stop")) {
         c = bt_lock(); clock_a2dp_stop_tone(); bt_unlock(c);
-    } else if (!strcmp(line, "bt-route")) {               // bt-route on|off: every sound started from now on
-        if (arg) player_route_bt(!strcmp(arg, "on"));
-        printf("[BT] route to the speaker: %s (speaker %s)\n", player_routed_bt() ? "on" : "off",
+    } else if (!strcmp(line, "bt-route")) {    // bt-route on|off: every sound to the speaker (test; the menu routes per event)
+        if (arg) player_force_bt(!strcmp(arg, "on"));
+        printf("[BT] every sound to the speaker: %s (speaker %s)\n", player_forced_bt() ? "on" : "off",
                player_bt_ready() ? "streaming at 44.1 kHz" : "not ready");
     } else if (!strcmp(line, "bt-status")) {
         clock_a2dp_diag_t d;
         c = bt_lock(); clock_a2dp_print_status(); clock_a2dp_diagnostics(&d); bt_unlock(c);
         printf("[BT] target %s, stream %s %lu Hz, volume %u/30 (%s), route %s, now %s\n", clock_a2dp_target(),
                clock_a2dp_stream_active() ? "active" : "inactive", (unsigned long)clock_a2dp_current_rate(), clock_a2dp_volume(),
-               clock_a2dp_pcm_volume_fallback() ? "PCM" : "AVRCP", player_routed_bt() ? "speaker" : "amplifier",
+               clock_a2dp_pcm_volume_fallback() ? "PCM" : "AVRCP", player_forced_bt() ? "all forced" : "per event",
                player_on_bt() ? "on the speaker" : "amplifier/idle");
+        printf("[BT] saved speaker %s (%s), auto %s, volume %u/30, routes music %s chime %s alarm %s timer %s\n",
+               settings.bt_addr[0] ? settings.bt_addr : "-", settings.bt_name, settings.bt_auto ? "on" : "off",
+               settings.bt_volume, settings.bt_route[0] ? "speaker" : "clock", settings.bt_route[1] ? "speaker" : "clock",
+               settings.bt_route[2] ? "speaker" : "clock", settings.bt_route[3] ? "speaker" : "clock");
         printf("[BT] sender: sent %lu, late %lu, max gap %lu ms, trimmed %lu ms; ring %lu/%u frames, underruns %lu\n",
                (unsigned long)d.sent, (unsigned long)d.late, (unsigned long)d.gap_max_ms, (unsigned long)d.trimmed_ms,
                (unsigned long)clock_pcm_ring_available(), CLOCK_PCM_RING_FRAMES, (unsigned long)clock_pcm_ring_underruns());
@@ -1599,6 +1652,146 @@ static bool bt_command(const char *line, const char *arg) {
                 " bt-route on|off, bt-status, bt-frames N, bt-bitpool N");
     return true;
 }
+
+// Menu side (0.9.1). The pairing keys stay in BTstack's own flash bank; the settings keep the chosen
+// speaker, whether to connect it at start, its volume and the four routes.
+static void bt_set_volume(uint8_t level) {
+    if (!radio_ok) return;
+    async_context_t *c = bt_lock(); clock_a2dp_set_volume(level); bt_unlock(c);
+}
+static unsigned bt_state(void) {
+    if (!radio_ok || !settings.bt_addr[0]) return 0;
+    async_context_t *c = bt_lock();
+    bool streaming = clock_a2dp_stream_active(), target = clock_a2dp_target()[0] != 0;
+    bt_unlock(c);
+    return streaming ? 2u : target ? 1u : 0u;
+}
+static void bt_save_choice(const char *addr, const char *name, bool autoconnect) {
+    snprintf(settings.bt_addr, sizeof settings.bt_addr, "%s", addr);
+    snprintf(settings.bt_name, sizeof settings.bt_name, "%s", name);
+    settings.bt_auto = autoconnect && addr[0] ? 1 : 0;
+    settings_save(&settings);
+}
+
+// The speaker list: a Bluetooth search (about 10 s) fills it while it is open.
+static unsigned bt_cursor;
+static uint64_t bt_list_until_ms;
+static void bt_list_open(void) {
+    if (!radio_ok) { menu_say(T_RADIO_OFF, true); feedback(false); return; }
+    async_context_t *c = bt_lock(); bool ok = clock_a2dp_scan_start(); bt_unlock(c);
+    printf("[BT-SCAN] %s from the menu\n", ok ? "started" : "already running or not ready");
+    bt_cursor = 0;
+    bt_list_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
+    screen = SCREEN_BT_LIST;
+}
+static void bt_list_close(bool to_menu) {
+    async_context_t *c = bt_lock(); clock_a2dp_scan_stop(); bt_unlock(c);
+    if (to_menu) screen = SCREEN_MENU; else menu_exit();
+}
+static void bt_list_input(const input_event_t *e) {
+    async_context_t *c = bt_lock(); unsigned n = clock_a2dp_scan_count(); bt_unlock(c);
+    bt_list_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
+    if (e->type == INPUT_TURN) {
+        if (e->key == KEY_TIMER_ENC && n) bt_cursor = (unsigned)(((int)bt_cursor + e->steps % (int)n + (int)n) % (int)n);
+        return;
+    }
+    if (e->type != INPUT_RELEASE) return;
+    if (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) {
+        clock_bt_device_t d;
+        c = bt_lock();
+        bool got = bt_cursor < n && clock_a2dp_scan_get(bt_cursor, &d);
+        bool ok = got && clock_a2dp_select_target(d.address);    // stops the search, connects (pairs if new)
+        bt_unlock(c);
+        if (!got) return;
+        if (ok) bt_save_choice(d.address, d.name, true);
+        printf("[BT] menu: %s %s (%s)\n", ok ? "connecting to" : "cannot use", d.address, d.name);
+        screen = SCREEN_MENU;
+        menu_say(ok ? T_I_CONNECTING : T_BT_DISCONNECTED, true);
+        feedback(ok);
+    } else if (e->key == KEY_MINUS) bt_list_close(true);
+    else if (e->key == KEY_MODE) bt_list_close(false);
+}
+static void bt_list_draw(void) {
+    static char names[4][28];
+    static const char *marks[4];
+    clock_bt_device_t d;
+    ui_menu_t m;
+    memset(&m, 0, sizeof m);
+    m.title = T(T_BT_LIST);
+    m.hint = T(T_HINT_BACK);
+    async_context_t *c = bt_lock();
+    unsigned n = clock_a2dp_scan_count();
+    bool active = clock_a2dp_scan_active();
+    if (bt_cursor >= n) bt_cursor = n ? n - 1u : 0u;
+    unsigned w0 = bt_cursor > 3u ? bt_cursor - 3u : 0u;
+    for (unsigned r = 0; r < 4 && w0 + r < n; ++r) {
+        if (!clock_a2dp_scan_get(w0 + r, &d)) break;
+        snprintf(names[r], sizeof names[r], "%s", d.name[0] ? d.name : d.address);
+        marks[r] = !strcmp(d.address, settings.bt_addr) ? "*" : clock_a2dp_has_link_key(d.address) ? "+" : "";
+        m.rows[r] = (ui_menu_row_t){names[r], marks[r]};
+        m.count = r + 1;
+    }
+    bt_unlock(c);
+    if (m.count) { m.selectable = true; m.selected = bt_cursor - w0; }
+    else m.rows[m.count++] = (ui_menu_row_t){T(active ? T_BT_SEARCHING : T_BT_NOT_FOUND), ""};
+    if (active && n) m.hint = T(T_BT_SEARCHING);
+    ui_menu(&m);
+}
+static void bt_connect_toggle(void) {
+    if (!settings.bt_addr[0]) { menu_say(T_BT_CHOOSE_FIRST, true); feedback(false); return; }
+    if (!radio_ok) { menu_say(T_RADIO_OFF, true); feedback(false); return; }
+    async_context_t *c = bt_lock();
+    bool on = clock_a2dp_target()[0] != 0;
+    bool ok = true;
+    if (on) clock_a2dp_disconnect(); else ok = clock_a2dp_select_target(settings.bt_addr);
+    bt_unlock(c);
+    if (ok) { settings.bt_auto = on ? 0 : 1; settings_save(&settings); }   // also decides the start
+    printf("[BT] menu: %s %s\n", on ? "disconnect" : "connect", settings.bt_addr);
+    menu_say(on ? T_BT_DISCONNECTED : T_I_CONNECTING, true);
+    feedback(ok);
+}
+static void bt_forget(void) {
+    if (!settings.bt_addr[0]) { menu_say(T_BT_CHOOSE_FIRST, true); feedback(false); return; }
+    if (radio_ok) { async_context_t *c = bt_lock(); clock_a2dp_forget(settings.bt_addr); clock_a2dp_clear_target(); bt_unlock(c); }
+    printf("[BT] menu: forget %s\n", settings.bt_addr);
+    bt_save_choice("", "", false);
+    menu_say(T_BT_FORGOTTEN, true);
+    feedback(true);
+}
+// Start: the saved speaker becomes the connect target (BTstack connects it as soon as it works); the
+// saved volume is sent to the speaker whenever a stream begins (AVRCP or PCM gain).
+static void bt_boot(void) {
+    async_context_t *c = bt_lock();
+    clock_a2dp_set_volume(settings.bt_volume);
+    if (settings.bt_auto && settings.bt_addr[0]) {
+        bool ok = clock_a2dp_select_target(settings.bt_addr);
+        printf("[BT] saved speaker %s: %s\n", settings.bt_addr, ok ? "will connect" : "rejected");
+    }
+    bt_unlock(c);
+}
+static void bt_service(uint64_t now) {
+    static bool streaming;
+    static uint64_t next_ms;
+    if (!radio_ok || now < next_ms) return;
+    next_ms = now + 500u;
+    async_context_t *c = bt_lock();
+    bool s = clock_a2dp_stream_active();
+    if (s && !streaming) clock_a2dp_set_volume(settings.bt_volume);
+    bt_unlock(c);
+    if (s != streaming) printf("[BT] speaker %s\n", s ? "connected: stream ready" : "disconnected");
+    streaming = s;
+    view.bt = (uint8_t)(settings.bt_addr[0] && (s || settings.bt_auto) ? (s ? 2 : 1) : 0);
+    if (screen == SCREEN_BT_LIST && now >= bt_list_until_ms) bt_list_close(false);
+}
+#else
+static void bt_set_volume(uint8_t level) { (void)level; }
+static unsigned bt_state(void) { return 0; }
+static void bt_list_open(void) { menu_say(T_RADIO_OFF, true); feedback(false); }
+static void bt_list_input(const input_event_t *e) { (void)e; }
+static void bt_list_draw(void) {}
+static void bt_connect_toggle(void) { bt_list_open(); }
+static void bt_forget(void) { bt_list_open(); }
+static void bt_service(uint64_t now) { (void)now; }
 #endif
 
 static void handle_input(const input_event_t *e) {
@@ -1655,6 +1848,7 @@ static void handle_input(const input_event_t *e) {
     }
     if (screen == SCREEN_MENU && e->key != KEY_VOLUME_ENC) { menu_input(e); return; }
     if (screen == SCREEN_COLLECTIONS && e->key != KEY_VOLUME_ENC) { collections_input(e); return; }
+    if (screen == SCREEN_BT_LIST && e->key != KEY_VOLUME_ENC) { bt_list_input(e); return; }
     if (screen == SCREEN_PLAYER && e->key != KEY_VOLUME_ENC) { player_input(e, hold); return; }
     if (screen >= SCREEN_ALARMS && screen != SCREEN_PLAYER && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
@@ -1735,6 +1929,7 @@ static void draw(uint64_t now) {
         return;
     }
     if (screen == SCREEN_COLLECTIONS) { collections_draw(); return; }
+    if (screen == SCREEN_BT_LIST) { bt_list_draw(); return; }
     if (screen == SCREEN_ALARM_VOLUME) { ui_alarm_volume(volume_draft, ramp_draft); return; }
     if (screen == SCREEN_PLAYER) {
         const char *coll = mp.coll >= 0 ? lib_coll_name(&lib, (unsigned)mp.coll) : T(T_ALL_MUSIC);
@@ -2137,7 +2332,7 @@ int main(void) {
     radio_ok = cyw43_arch_init() == PICO_OK;
     network_time_init(radio_ok);
 #ifdef G2_ENABLE_BT
-    if (radio_ok) printf("[BT] btstack_main=%d\n", btstack_main(0, NULL));   // Bluetooth speakers (0.9.0, as G1)
+    if (radio_ok) { printf("[BT] btstack_main=%d\n", btstack_main(0, NULL)); bt_boot(); }   // Bluetooth speakers (0.9.0, as G1)
 #endif
     if (radio_ok && settings.wifi_ssid[0]) network_time_configure_profiles(settings.wifi_ssid, settings.wifi_password, "", "");
     wifi_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
@@ -2180,6 +2375,7 @@ int main(void) {
         music_service(now);
         chime_service(now);
         test_service(now);
+        bt_service(now);
         sd_load_service();
         apply_volume(now);
         if (radio_ok && !iso_wifi) {

@@ -13,7 +13,7 @@
 // on confirmation; MINUS or leaving the menu restores the old value.
 typedef enum {
     // top level, in this order
-    MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_NETWORK, MI_ABOUT, MI_TEST,
+    MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_BT, MI_NETWORK, MI_ABOUT, MI_TEST,
     // "Display"
     MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP, MI_SHIFT,
     // "Time and date"
@@ -26,6 +26,8 @@ typedef enum {
     MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME,
     // "Check" (0.8.4): hardware tests for assembly and service
     MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS,
+    // "Bluetooth" (0.9.1)
+    MI_BT_SPEAKER, MI_BT_CONNECT, MI_BT_VOLUME, MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_FORGET,
     MI_COUNT,
     MI_ROOT = MI_COUNT
 } menu_item_t;

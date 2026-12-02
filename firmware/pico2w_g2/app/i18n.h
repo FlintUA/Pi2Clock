@@ -171,6 +171,22 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_M_MELODY,         "Melody before chime",         "Мелодия перед боем",            "Melodie vor dem Schlag") \
     X(T_M_HALF,           "Half-hour signal",            "Сигнал в полчаса",              "Halbstundensignal") \
     X(T_M_CHIME_VOLUME,   "Signal volume",               "Громкость сигналов",            "Signallautstärke") \
+    X(T_M_BT,             "Bluetooth",                   "Bluetooth",                     "Bluetooth") \
+    X(T_BT_SPEAKER,       "Speaker",                     "Колонка",                       "Lautsprecher") \
+    X(T_BT_CONNECTION,    "Connection",                  "Подключение",                   "Verbindung") \
+    X(T_BT_CONNECTED,     "Connected",                   "Подключена",                    "Verbunden") \
+    X(T_BT_DISCONNECTED,  "Not connected",               "Не подключена",                 "Getrennt") \
+    X(T_BT_VOLUME,        "Speaker volume",              "Громкость колонки",             "Lautsprecher-Lautstärke") \
+    X(T_BT_R_MUSIC,       "Music",                       "Музыка",                        "Musik") \
+    X(T_BT_OUT_CLOCK,     "Clock",                       "Часы",                          "Uhr") \
+    X(T_BT_FORGET,        "Forget speaker",              "Забыть колонку",                "Lautsprecher vergessen") \
+    X(T_BT_LIST,          "SPEAKERS",                    "КОЛОНКИ",                       "LAUTSPRECHER") \
+    X(T_BT_SEARCHING,     "Searching...",                "Поиск...",                      "Suche...") \
+    X(T_BT_R_CHIME,       "Chime",                       "Бой часов",                     "Stundenschlag") \
+    X(T_BT_NONE,          "Not chosen",                  "Не выбрана",                    "Keiner") \
+    X(T_BT_NOT_FOUND,     "Nothing found",               "Ничего не найдено",             "Nichts gefunden") \
+    X(T_BT_CHOOSE_FIRST,  "Choose a speaker",            "Сначала выберите колонку",      "Zuerst wählen") \
+    X(T_BT_FORGOTTEN,     "Speaker forgotten",           "Колонка забыта",                "Vergessen") \
     X(T_M_TEST,           "Check",                       "Проверка",                      "Prüfung") \
     X(T_M_SHIFT,          "Pixel shift",                 "Сдвиг изображения",             "Bildverschiebung") \
     X(T_T_KEYS,           "Keys",                        "Клавиши",                       "Tasten") \

@@ -30,10 +30,12 @@ bool player_paused(void);
 uint32_t player_position_s(void);                      // seconds decoded in the current MP3
 void player_service(void);                             // call often from the main loop
 bool player_active(void);
-// Bluetooth speaker output (0.9.0): when routed and a speaker streams at 44.1 kHz, sounds started from now
-// on go to the speaker (resampled to 44.1 kHz) instead of the amplifier. Without G2_ENABLE_BT: never.
+// Bluetooth speaker output (0.9.0): when routed and a speaker streams at 44.1 kHz, the next sound started
+// goes to the speaker (resampled to 44.1 kHz) instead of the amplifier. Without G2_ENABLE_BT: never.
+// The caller sets the route before every start (0.9.1: per event); force sends every sound (USB test).
 void player_route_bt(bool on);
-bool player_routed_bt(void);
+void player_force_bt(bool on);
+bool player_forced_bt(void);
 bool player_bt_ready(void);          // a speaker streams and accepts audio
 bool player_on_bt(void);             // the current sound goes to the speaker
 uint32_t player_id(void);                              // 0 when idle; new with every start

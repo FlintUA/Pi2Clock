@@ -42,7 +42,7 @@ static size_t io_read(void *ctx, void *data, size_t bytes) { (void)ctx; return c
 
 // Output (0.9.0): the I2S amplifier or, when routed and a speaker streams at 44.1 kHz, the PCM ring the
 // Bluetooth A2DP sender reads (firmware/common/audio/pcm_ring). The choice is made when a sound starts.
-static bool want_bt, out_bt;
+static bool want_bt, force_bt, out_bt;      // want: set by the caller before each start (0.9.1 routes per event)
 static int32_t gain(void) { return out_bt ? 32767 : audio_out_gain_q15(); }   // Bluetooth: the speaker sets the volume
 
 static bool fill_tone(uint32_t *block) {
@@ -248,7 +248,8 @@ static bool bt_fill(unsigned max_blocks) {
 bool player_bt_ready(void) { return false; }
 #endif
 void player_route_bt(bool on) { want_bt = on; }
-bool player_routed_bt(void) { return want_bt; }
+void player_force_bt(bool on) { force_bt = on; }
+bool player_forced_bt(void) { return force_bt; }
 bool player_on_bt(void) { return out_bt; }
 
 static void prefill(void) {
@@ -265,7 +266,8 @@ static void prefill(void) {
 // Every start: choose the output, fill, start (replaces prefill(); audio_out_start(rate)).
 static void out_start(uint32_t rate) {
 #ifdef G2_ENABLE_BT
-    out_bt = want_bt && player_bt_ready();
+    out_bt = (want_bt || force_bt) && player_bt_ready();
+    want_bt = false;                            // one start only: clicks and beeps stay on the clock
     if (out_bt) { bt_begin(rate); bt_fill(64); printf("[BT-OUT] %s at %lu Hz to the speaker\\n", name, (unsigned long)rate); return; }
 #endif
     out_bt = false;

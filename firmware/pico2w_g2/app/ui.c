@@ -69,6 +69,15 @@ static int icon_muted(int x, int y) {                 // speaker with a cross
     return x + 12;
 }
 
+static int icon_bt(int x, int y, bool dim) {           // the Bluetooth rune
+    static const char *const rows[9] = {
+        "...#...", "...##..", ".#.#.#.", "..###..", "...#...", "..###..", ".#.#.#.", "...##..", "...#..."};
+    for (int r = 0; r < 9; ++r)
+        for (int c = 0; c < 7; ++c)
+            if (rows[r][c] == '#') fb_pixel(x + c, y + r, dim ? 4 : 12);
+    return x + 10;
+}
+
 // The colon blinks: on for one second, off for the next (0.5 Hz). History: 0.4.7 blinked once per
 // second, 0.4.8 faded smoothly, 0.4.9 faded at 0.5 Hz; the user chose hard on/off at 0.5 Hz
 // (2026-11-30). It follows the RTC seconds (on in even seconds): every frame notes when the RTC
@@ -523,6 +532,7 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now) {
     if (v->wifi == UI_WIFI_OK) *bx = icon_wifi(*bx, 53, v->wifi_level, false, false);
     else if (v->wifi == UI_WIFI_CONNECTING) *bx = (blink & 1u) ? icon_wifi(*bx, 53, 3, false, false) : *bx + 16;
     else if (v->wifi == UI_WIFI_OFFLINE) *bx = icon_wifi(*bx, 53, 3, true, true);
+    if (v->bt) *bx = icon_bt(*bx, 53, v->bt == 1);   // speaker chosen: dim while connecting (0.9.1)
     if (v->quiet) *bx = icon_muted(*bx, 53);   // quiet mode (0.8.0): the crossed speaker, nothing in normal mode
 }
 

@@ -29,6 +29,13 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_FLIP]       = {MK_CHOICE, 0, 1},
     [MI_SHIFT]      = {MK_CHOICE, 0, 1},     // 0.8.4 burn-in protection
     [MI_TEST]       = {MK_SUB, 0, 0},
+    [MI_BT]         = {MK_SUB, 0, 0},
+    [MI_BT_SPEAKER] = {MK_ACTION, 0, 0},     // the speaker list (search)
+    [MI_BT_CONNECT] = {MK_ACTION, 0, 0},     // connect / disconnect the chosen speaker
+    [MI_BT_VOLUME]  = {MK_RANGE, 0, 30},
+    [MI_BT_R_MUSIC] = {MK_CHOICE, 0, 1}, [MI_BT_R_CHIME] = {MK_CHOICE, 0, 1},   // 0 clock, 1 speaker
+    [MI_BT_R_ALARM] = {MK_CHOICE, 0, 1}, [MI_BT_R_TIMER] = {MK_CHOICE, 0, 1},
+    [MI_BT_FORGET]  = {MK_ACTION, 0, 0},
     [MI_T_DISPLAY]  = {MK_ACTION, 0, 0}, [MI_T_KEYS] = {MK_ACTION, 0, 0}, [MI_T_LEDS] = {MK_ACTION, 0, 0},
     [MI_T_SOUND]    = {MK_ACTION, 0, 0}, [MI_T_CARD] = {MK_ACTION, 0, 0}, [MI_T_SENSORS] = {MK_ACTION, 0, 0},
     [MI_SYNC]       = {MK_ACTION, 0, 0},
@@ -37,7 +44,10 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_LED_NIGHT]  = {MK_RANGE, 1, 10},
 };
 
-static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_NETWORK, MI_ABOUT, MI_TEST};
+static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_BT, MI_NETWORK, MI_ABOUT,
+                                        MI_TEST};
+static const menu_item_t bt_rows[] = {MI_BT_SPEAKER, MI_BT_CONNECT, MI_BT_VOLUME, MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM,
+                                      MI_BT_R_TIMER, MI_BT_FORGET};
 static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS};
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
                                          MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
@@ -55,6 +65,7 @@ unsigned menu_children(menu_item_t parent, menu_item_t out[], unsigned max) {
     else if (parent == MI_TIME) { rows = time_rows; n = sizeof time_rows / sizeof time_rows[0]; }
     else if (parent == MI_LEDS) { rows = led_rows; n = sizeof led_rows / sizeof led_rows[0]; }
     else if (parent == MI_QUIET) { rows = quiet_rows; n = sizeof quiet_rows / sizeof quiet_rows[0]; }
+    else if (parent == MI_BT) { rows = bt_rows; n = sizeof bt_rows / sizeof bt_rows[0]; }
     else if (parent == MI_TEST) { rows = test_rows; n = sizeof test_rows / sizeof test_rows[0]; }
     else if (parent == MI_SIGNALS) { rows = signal_rows; n = sizeof signal_rows / sizeof signal_rows[0]; }
     else if (parent != MI_ROOT) n = 0;

@@ -112,6 +112,22 @@ int main(void) {
     assert(menu_press(&m, &ctx).kind == MENU_R_COMMIT);
     menu_back(&m);
 
+    // Bluetooth (0.9.1): eight rows, the speaker list is an action, routes are two-way choices
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_BT);
+    menu_press(&m, &ctx);
+    assert(menu_selected(&m) == MI_BT_SPEAKER && menu_press(&m, &ctx).kind == MENU_R_ACTION);
+    menu_rotate(&m, 3, &ctx);
+    assert(menu_selected(&m) == MI_BT_R_MUSIC);
+    ctx.value[MI_BT_R_MUSIC] = 1;
+    menu_press(&m, &ctx);
+    r = menu_rotate(&m, 1, &ctx);
+    assert(r.item == MI_BT_R_MUSIC && r.value == 0);
+    menu_back(&m);
+    menu_rotate(&m, -4, &ctx);                                   // wraps to the last row
+    assert(menu_selected(&m) == MI_BT_FORGET);
+    menu_back(&m);
+
     // information page scrolls within its lines
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_NETWORK);
