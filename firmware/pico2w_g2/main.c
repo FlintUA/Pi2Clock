@@ -4,6 +4,7 @@
 // See doc/generations/g2/FIRMWARE_PLAN.md and UI_CONCEPT.md.
 #include <ctype.h>
 #include <stdio.h>
+#include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
 #include "pico/stdlib.h"
@@ -41,6 +42,12 @@
 #include "menu.h"
 #include "chimes.h"
 #include "quiet.h"
+#ifdef G2_ENABLE_BT
+#include "clock_a2dp_control.h"
+#include "pcm_ring.h"
+#include "pico/async_context.h"
+int btstack_main(int argc, const char *argv[]);
+#endif
 #include "lwip/netif.h"
 #include "lwip/ip4_addr.h"
 
@@ -1519,6 +1526,81 @@ static void menu_input(const input_event_t *e) {
     }
 }
 
+#ifdef G2_ENABLE_BT
+// ---- Bluetooth speakers (0.9.0, from G1): USB commands; the menu follows in 0.9.1 --------------------
+// BTstack is not thread-safe and runs in the async context's background interrupt: calls that change its
+// state take the (recursive) async context lock first, as in G1.
+static async_context_t *bt_lock(void) {
+    async_context_t *c = radio_ok ? cyw43_arch_async_context() : NULL;
+    if (c) async_context_acquire_lock_blocking(c);
+    return c;
+}
+static void bt_unlock(async_context_t *c) { if (c) async_context_release_lock(c); }
+
+static bool bt_command(const char *line, const char *arg) {
+    if (strncmp(line, "bt-", 3)) return false;
+    if (!radio_ok) { puts("[BT] radio not ready"); return true; }
+    async_context_t *c;
+    if (!strcmp(line, "bt-scan")) {
+        c = bt_lock(); bool ok = clock_a2dp_scan_start(); bt_unlock(c);
+        puts(ok ? "[BT-SCAN] started; `bt-devices` after about 10 s" : "[BT-SCAN] not ready or already running");
+    } else if (!strcmp(line, "bt-devices")) {
+        c = bt_lock();
+        unsigned n = clock_a2dp_scan_count();
+        printf("[BT-SCAN] %u device(s)%s\n", n, clock_a2dp_scan_active() ? ", still scanning" : "");
+        for (unsigned i = 0; i < n; ++i) {
+            clock_bt_device_t d;
+            if (clock_a2dp_scan_get(i, &d)) printf("  %u %s %s %d dBm%s\n", i + 1, d.address, d.name, (int)d.rssi,
+                                                 clock_a2dp_has_link_key(d.address) ? " (paired)" : "");
+        }
+        bt_unlock(c);
+    } else if (!strcmp(line, "bt-use") && arg) {        // bt-use N (from bt-devices) or bt-use MAC
+        char addr[18] = "";
+        unsigned n = 0;
+        c = bt_lock();
+        if (strlen(arg) == 17) snprintf(addr, sizeof addr, "%s", arg);
+        else if (sscanf(arg, "%u", &n) == 1 && n >= 1) { clock_bt_device_t d; if (clock_a2dp_scan_get(n - 1, &d)) snprintf(addr, sizeof addr, "%s", d.address); }
+        bool ok = addr[0] && clock_a2dp_select_target(addr);
+        bt_unlock(c);
+        printf("[BT] %s %s\n", ok ? "connecting to" : "cannot use", addr[0] ? addr : arg);
+    } else if (!strcmp(line, "bt-disconnect")) {
+        c = bt_lock(); clock_a2dp_disconnect(); bt_unlock(c);
+        puts("[BT] disconnected (pairing kept)");
+    } else if (!strcmp(line, "bt-forget") && arg) {
+        c = bt_lock(); bool ok = clock_a2dp_forget(arg); bt_unlock(c);
+        printf("[BT] forget %s: %s\n", arg, ok ? "done" : "not known");
+    } else if (!strcmp(line, "bt-vol") && arg) {          // 0..30, AVRCP absolute volume or PCM gain
+        int v = atoi(arg);
+        c = bt_lock(); clock_a2dp_set_volume((uint8_t)(v < 0 ? 0 : v > 30 ? 30 : v)); bt_unlock(c);
+    } else if (!strcmp(line, "bt-tone")) {
+        c = bt_lock(); bool ok = clock_a2dp_play_tone(); bt_unlock(c);
+        puts(ok ? "[BT] test tone" : "[BT] no stream for the test tone");
+    } else if (!strcmp(line, "bt-stop")) {
+        c = bt_lock(); clock_a2dp_stop_tone(); bt_unlock(c);
+    } else if (!strcmp(line, "bt-route")) {               // bt-route on|off: every sound started from now on
+        if (arg) player_route_bt(!strcmp(arg, "on"));
+        printf("[BT] route to the speaker: %s (speaker %s)\n", player_routed_bt() ? "on" : "off",
+               player_bt_ready() ? "streaming at 44.1 kHz" : "not ready");
+    } else if (!strcmp(line, "bt-status")) {
+        clock_a2dp_diag_t d;
+        c = bt_lock(); clock_a2dp_print_status(); clock_a2dp_diagnostics(&d); bt_unlock(c);
+        printf("[BT] target %s, stream %s %lu Hz, volume %u/30 (%s), route %s, now %s\n", clock_a2dp_target(),
+               clock_a2dp_stream_active() ? "active" : "inactive", (unsigned long)clock_a2dp_current_rate(), clock_a2dp_volume(),
+               clock_a2dp_pcm_volume_fallback() ? "PCM" : "AVRCP", player_routed_bt() ? "speaker" : "amplifier",
+               player_on_bt() ? "on the speaker" : "amplifier/idle");
+        printf("[BT] sender: sent %lu, late %lu, max gap %lu ms, trimmed %lu ms; ring %lu/%u frames, underruns %lu\n",
+               (unsigned long)d.sent, (unsigned long)d.late, (unsigned long)d.gap_max_ms, (unsigned long)d.trimmed_ms,
+               (unsigned long)clock_pcm_ring_available(), CLOCK_PCM_RING_FRAMES, (unsigned long)clock_pcm_ring_underruns());
+    } else if (!strcmp(line, "bt-frames") && arg) {
+        c = bt_lock(); clock_a2dp_set_frames((unsigned)atoi(arg)); bt_unlock(c);
+    } else if (!strcmp(line, "bt-bitpool") && arg) {
+        c = bt_lock(); clock_a2dp_set_bitpool((unsigned)atoi(arg)); bt_unlock(c);
+    } else puts("[BT] commands: bt-scan, bt-devices, bt-use N|MAC, bt-disconnect, bt-forget MAC, bt-vol 0-30, bt-tone, bt-stop,"
+                " bt-route on|off, bt-status, bt-frames N, bt-bitpool N");
+    return true;
+}
+#endif
+
 static void handle_input(const input_event_t *e) {
     last_input_ms = to_ms_since_boot(get_absolute_time());
     if (e->type == INPUT_TURN) printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
@@ -1710,8 +1792,15 @@ static void status(void) {
            inputs_mcp_present() ? "yes" : "no", bme280_present() ? "yes" : "no", inputs_touch_inverted() ? "inverted" : "normal");
     printf("[STATUS] alarm volume %u %%, fade-in %s, ringing %d, missed mask 0x%02x\n", settings.alarm_volume,
            settings.alarm_ramp ? "on" : "off", alarms.ringing + 1, alarms.missed_mask);
-    printf("[STATUS] volume %u %%%s, OLED %s, Wi-Fi \"%s\" (%s)\n", settings.volume, quiet_active(&quiet) ? " (quiet mode)" : "", settings.oled_flip ? "flipped" : "normal",
-           settings.wifi_ssid, network_text);
+    // the network name is never printed (0.9.0: this line printed it before)
+    printf("[STATUS] volume %u %%%s, OLED %s, Wi-Fi %s (%s)\n", settings.volume, quiet_active(&quiet) ? " (quiet mode)" : "", settings.oled_flip ? "flipped" : "normal",
+           settings.wifi_ssid[0] ? "***" : "not set", network_text);
+    {                                                   // memory (0.9.0: Bluetooth added about 90 KB)
+        extern char __bss_end__, __StackLimit;
+        struct mallinfo mi = mallinfo();
+        printf("[STATUS] RAM: static end %p, heap in use %lu bytes, free for the heap %lu bytes\n", (void *)&__bss_end__,
+               (unsigned long)mi.uordblks, (unsigned long)((uintptr_t)&__StackLimit - (uintptr_t)&__bss_end__ - (uintptr_t)mi.arena));
+    }
     network_time_status();
 }
 
@@ -1808,6 +1897,9 @@ static void bday_command(char *arg) {
 static void handle(char *line) {
     char *arg = strchr(line, ' ');
     if (arg) *arg++ = 0;
+#ifdef G2_ENABLE_BT
+    if (bt_command(line, arg)) return;                 // bt-* (0.9.0)
+#endif
     if (!strcmp(line, "help")) help();
     else if (!strcmp(line, "status")) status();
     else if (!strcmp(line, "time")) {
@@ -2044,6 +2136,9 @@ int main(void) {
     // Radio first: cyw43_arch_init loads the chip firmware and blocks (742 ms gap in the bring-up test).
     radio_ok = cyw43_arch_init() == PICO_OK;
     network_time_init(radio_ok);
+#ifdef G2_ENABLE_BT
+    if (radio_ok) printf("[BT] btstack_main=%d\n", btstack_main(0, NULL));   // Bluetooth speakers (0.9.0, as G1)
+#endif
     if (radio_ok && settings.wifi_ssid[0]) network_time_configure_profiles(settings.wifi_ssid, settings.wifi_password, "", "");
     wifi_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
 

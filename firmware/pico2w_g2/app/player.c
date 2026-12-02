@@ -7,6 +7,10 @@
 #include "card.h"
 #include "sd_spi.h"
 #include "helix_mp3.h"
+#ifdef G2_ENABLE_BT
+#include "pcm_ring.h"
+#include "clock_a2dp_control.h"
+#endif
 
 static enum { SRC_NONE, SRC_TONE, SRC_MP3, SRC_ALERT, SRC_PATTERN, SRC_WAV, SRC_BELL } source;
 static const player_note_t *notes;
@@ -36,8 +40,13 @@ static uint32_t bell_phase[BELL_PARTIALS], bell_step[BELL_PARTIALS];
 static int io_seek(void *ctx, int offset) { (void)ctx; return offset >= 0 && card_seek((uint32_t)offset) ? 0 : -1; }
 static size_t io_read(void *ctx, void *data, size_t bytes) { (void)ctx; return card_read(data, bytes); }
 
+// Output (0.9.0): the I2S amplifier or, when routed and a speaker streams at 44.1 kHz, the PCM ring the
+// Bluetooth A2DP sender reads (firmware/common/audio/pcm_ring). The choice is made when a sound starts.
+static bool want_bt, out_bt;
+static int32_t gain(void) { return out_bt ? 32767 : audio_out_gain_q15(); }   // Bluetooth: the speaker sets the volume
+
 static bool fill_tone(uint32_t *block) {
-    int32_t g = audio_out_gain_q15();
+    int32_t g = gain();
     const uint32_t beep = 44100u * 15u / 100u, slot = 2u * beep;   // 150 ms tone, 150 ms gap
     for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
         int16_t s = sine[(phase >> 8) & 255u];
@@ -64,7 +73,7 @@ static void note_begin(void) {
 // Note sequence (alarm signal, birthday melody): 5 ms attack, 30 ms release, silence for hz 0.
 static bool fill_pattern(uint32_t *block) {
     if (note_index >= note_count) return false;
-    int32_t g = audio_out_gain_q15();
+    int32_t g = gain();
     for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
         int16_t s = 0;
         if (note_index < note_count) {
@@ -92,7 +101,7 @@ static bool fill_mp3(uint32_t *block) {
     decode_frames += n;
     if (!n) return false;
     if (n < AUDIO_BLOCK_FRAMES) ++short_reads;
-    int32_t g = audio_out_gain_q15();
+    int32_t g = gain();
     for (size_t i = 0; i < AUDIO_BLOCK_FRAMES; ++i)
         audio_set(block, (unsigned)i, i < n ? pcm[2 * i] : 0, i < n ? pcm[2 * i + 1] : 0, g);
     return true;
@@ -134,7 +143,7 @@ static bool fill_wav(uint32_t *block) {
     if (!frames) return false;
     if (frames < AUDIO_BLOCK_FRAMES) ++short_reads;
     decode_frames += frames;
-    int32_t g = audio_out_gain_q15();
+    int32_t g = gain();
     for (size_t i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
         int16_t l = 0, r = 0;
         if (i < frames) { l = pcm[i * wav_channels]; r = wav_channels == 2 ? pcm[i * 2 + 1] : l; }
@@ -159,7 +168,7 @@ static void bell_strike(void) {
 }
 
 static bool fill_bell(uint32_t *block) {
-    int32_t g = audio_out_gain_q15();
+    int32_t g = gain();
     bool sound = false;
     for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
         if (bell_pos >= bell_interval && bell_left) bell_strike();
@@ -187,12 +196,81 @@ static bool fill_any(uint32_t *b) {
     }
 }
 
+#ifdef G2_ENABLE_BT
+// Linear resampling to 44.1 kHz as in G1 (mp3_probe.c), integer phase, no drift across blocks.
+#define BT_PREFILL_FRAMES 8192u                  // about 186 ms before the sender starts reading
+static uint32_t bt_src_rate, bt_phase;
+static int16_t bt_prev_l, bt_prev_r;
+static bool bt_first, bt_eof;
+static uint32_t bt_block[AUDIO_BLOCK_FRAMES * 2];
+static uint32_t bt_pushed;
+bool player_bt_ready(void) { return clock_a2dp_stream_active() && clock_a2dp_current_rate() == 44100u; }
+static void bt_begin(uint32_t rate) {
+    clock_pcm_ring_set_active(false);
+    clock_pcm_ring_reset();
+    bt_src_rate = rate; bt_phase = 0; bt_first = true; bt_eof = false; bt_pushed = 0;
+}
+static bool bt_room(void) {                    // one decoded block, resampled up from 8 kHz at most
+    uint32_t need = AUDIO_BLOCK_FRAMES * 44100u / (bt_src_rate ? bt_src_rate : 44100u) + 8u;
+    return clock_pcm_ring_free() >= need;
+}
+static void bt_push_block(const uint32_t *b) {
+    for (unsigned i = 0; i < AUDIO_BLOCK_FRAMES; ++i) {
+        int16_t l = (int16_t)(b[2 * i] >> 16), r = (int16_t)(b[2 * i + 1] >> 16);
+        if (bt_src_rate == 44100u) { if (clock_pcm_ring_push(l, r)) ++bt_pushed; continue; }
+        if (bt_first) { bt_prev_l = l; bt_prev_r = r; bt_first = false; continue; }
+        while (bt_phase < 44100u) {
+            int32_t ol = bt_prev_l + (int32_t)(((int64_t)(l - bt_prev_l) * bt_phase) / 44100);
+            int32_t orr = bt_prev_r + (int32_t)(((int64_t)(r - bt_prev_r) * bt_phase) / 44100);
+            if (clock_pcm_ring_push((int16_t)ol, (int16_t)orr)) ++bt_pushed;
+            bt_phase += bt_src_rate;
+        }
+        bt_phase -= 44100u;
+        bt_prev_l = l; bt_prev_r = r;
+    }
+}
+static void bt_activate(void) {
+    if (!clock_pcm_ring_active() && (clock_pcm_ring_available() >= BT_PREFILL_FRAMES || bt_eof)) {
+        clock_pcm_ring_set_active(true);
+        printf("[BT-OUT] %s: started, %lu frames buffered\\n", name, (unsigned long)clock_pcm_ring_available());
+    }
+}
+// Fills the ring; returns false when the source ended (then the ring drains).
+static bool bt_fill(unsigned max_blocks) {
+    for (unsigned k = 0; k < max_blocks && !bt_eof && bt_room(); ++k) {
+        if (!fill_any(bt_block)) { bt_eof = true; clock_pcm_ring_set_eof(true); break; }
+        bt_push_block(bt_block);
+    }
+    bt_activate();
+    return !bt_eof;
+}
+#else
+bool player_bt_ready(void) { return false; }
+#endif
+void player_route_bt(bool on) { want_bt = on; }
+bool player_routed_bt(void) { return want_bt; }
+bool player_on_bt(void) { return out_bt; }
+
 static void prefill(void) {
+#ifdef G2_ENABLE_BT
+    if (out_bt) { bt_fill(64); return; }
+#endif
     uint32_t *b;
     while ((b = audio_out_acquire()) != NULL) {
         if (!fill_any(b)) break;
         audio_out_commit();
     }
+}
+
+// Every start: choose the output, fill, start (replaces prefill(); audio_out_start(rate)).
+static void out_start(uint32_t rate) {
+#ifdef G2_ENABLE_BT
+    out_bt = want_bt && player_bt_ready();
+    if (out_bt) { bt_begin(rate); bt_fill(64); printf("[BT-OUT] %s at %lu Hz to the speaker\\n", name, (unsigned long)rate); return; }
+#endif
+    out_bt = false;
+    prefill();
+    audio_out_start(rate);
 }
 
 bool player_tone(unsigned hz, uint32_t sample_rate) {
@@ -203,8 +281,7 @@ bool player_tone(unsigned hz, uint32_t sample_rate) {
     phase_step = (uint32_t)((uint64_t)hz * 256u * 256u / sample_rate);
     source = SRC_TONE;
     snprintf(name, sizeof name, "tone %u Hz", hz);
-    prefill();
-    audio_out_start(sample_rate);
+    out_start(sample_rate);
     printf("[I2S] %s at %lu Hz, volume %u %%\n", name, (unsigned long)sample_rate, audio_out_get_volume());
     return true;
 }
@@ -220,8 +297,7 @@ bool player_alert(unsigned beeps) {
     alert_period = beeps * 2u * (44100u * 15u / 100u) + 44100u;   // groups, then 1 s pause
     source = SRC_ALERT;
     snprintf(name, sizeof name, "signal x%u", beeps);
-    prefill();
-    audio_out_start(44100u);
+    out_start(44100u);
     return true;
 }
 bool player_alerting(void) { return source == SRC_ALERT; }
@@ -234,8 +310,7 @@ bool player_pattern(const player_note_t *seq, unsigned count, bool loop, const c
     note_begin();
     source = SRC_PATTERN;
     snprintf(name, sizeof name, "%s", label ? label : "pattern");
-    prefill();
-    audio_out_start(44100u);
+    out_start(44100u);
     return true;
 }
 bool player_pattern_playing(void) { return source == SRC_PATTERN; }
@@ -291,8 +366,7 @@ bool player_wav(const char *path) {
     decode_frames = 0; short_reads = 0;
     printf("[WAV] playing %s: %lu Hz, %u ch, %lu ms, volume %u %%\n", path, (unsigned long)wav_rate, wav_channels,
            (unsigned long)((uint64_t)wav_left * 1000u / (wav_rate * wav_channels * 2u)), audio_out_get_volume());
-    prefill();
-    audio_out_start(wav_rate);
+    out_start(wav_rate);
     return true;
 }
 void player_set_chain(player_chain_fn next) { chain = next; }
@@ -359,8 +433,7 @@ bool player_bell(unsigned strikes, unsigned interval_ms) {
     bell_strike();
     source = SRC_BELL;
     snprintf(name, sizeof name, "bell x%u", strikes);
-    prefill();
-    audio_out_start(44100u);
+    out_start(44100u);
     return true;
 }
 
@@ -377,8 +450,7 @@ bool player_mp3(const char *path) {
     source = SRC_MP3;
     snprintf(name, sizeof name, "%s", path);
     decode_us = time_us_64() - t0; decode_frames = 0; short_reads = 0;
-    prefill();
-    audio_out_start(rate);
+    out_start(rate);
     printf("[MP3] playing %s: %lu Hz, %lu bit/s, volume %u %%, init %llu us\n", path, (unsigned long)rate,
            (unsigned long)helix_mp3_get_bitrate(&decoder), audio_out_get_volume(), (unsigned long long)decode_us);
     return true;
@@ -387,6 +459,9 @@ bool player_mp3(const char *path) {
 // Pause keeps the decoder and the file position; the few queued blocks (about 0.14 s) are dropped.
 bool player_pause(void) {                    // MP3 and WAV (0.7.0: music can be WAV)
     if ((source != SRC_MP3 && source != SRC_WAV) || paused) return false;
+#ifdef G2_ENABLE_BT
+    if (out_bt) { clock_pcm_ring_set_paused(true); paused = true; return true; }   // the ring keeps its audio
+#endif
     audio_out_stop();
     paused = true;
     return true;
@@ -394,6 +469,9 @@ bool player_pause(void) {                    // MP3 and WAV (0.7.0: music can be
 bool player_resume(void) {
     if ((source != SRC_MP3 && source != SRC_WAV) || !paused) return false;
     paused = false;
+#ifdef G2_ENABLE_BT
+    if (out_bt) { clock_pcm_ring_set_paused(false); return true; }
+#endif
     uint32_t rate = source == SRC_WAV ? wav_rate : helix_mp3_get_sample_rate(&decoder);
     prefill();
     audio_out_start(rate);
@@ -412,6 +490,16 @@ void player_stop(void) {
     ++starts;
     paused = false;
     audio_out_stop();
+#ifdef G2_ENABLE_BT
+    if (out_bt) {
+        clock_pcm_ring_set_active(false);
+        clock_pcm_ring_set_paused(false);
+        clock_pcm_ring_reset();
+        if (was) printf("[BT-OUT] stopped: %lu frames sent, ring underruns %lu\n", (unsigned long)bt_pushed,
+                        (unsigned long)clock_pcm_ring_underruns());
+    }
+    out_bt = false;
+#endif
     if (decoder_open) { helix_mp3_deinit(&decoder); card_close(); decoder_open = false; }
     if (source == SRC_WAV) { card_close(); wav_left = 0; }
     chain = NULL;
@@ -428,6 +516,13 @@ void player_service(void) {
     }
     last_service_us = now;
     if (source == SRC_NONE || paused) return;
+#ifdef G2_ENABLE_BT
+    if (out_bt) {
+        if (!clock_a2dp_stream_active()) { printf("[BT-OUT] speaker lost: %s stops\n", name); player_stop(); return; }
+        if (!bt_fill(3) && clock_pcm_ring_available() == 0u) { printf("[BT-OUT] end of %s\n", name); player_stop(); }
+        return;
+    }
+#endif
     // Up to three blocks per call: a long main-loop pass (an OLED frame takes about 35 ms on the shared
     // bus) must not drain the queue while WAV data is read from the card (0.6.1: one underrun per strike).
     bool ended = false;

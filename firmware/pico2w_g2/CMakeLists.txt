@@ -66,6 +66,35 @@ add_subdirectory("${G2_HELIX_PATH}" "${CMAKE_CURRENT_BINARY_DIR}/helix_mp3_build
 
 target_link_libraries(pi2clock_g2 pico_stdlib pico_flash hardware_i2c hardware_spi hardware_pio hardware_dma hardware_flash
     pico_cyw43_arch_lwip_threadsafe_background helix_mp3 m)
+# Bluetooth speakers (0.9.0): the A2DP source of G1 (firmware/common/bt), built the same way - the BTstack
+# example of the installed SDK patched at configure time (not redistributed).
+option(G2_ENABLE_BT "Bluetooth A2DP speakers" ON)
+if(G2_ENABLE_BT)
+    if(NOT DEFINED PICO_EXAMPLES_PATH)
+        get_filename_component(_pico_home "${PICO_SDK_PATH}/../.." ABSOLUTE)
+        set(PICO_EXAMPLES_PATH "${_pico_home}/pico-examples")
+    endif()
+    if(NOT EXISTS "${PICO_EXAMPLES_PATH}/bluetooth/config/btstack_config_common.h")
+        message(FATAL_ERROR "Set PICO_EXAMPLES_PATH to your pico-examples checkout (or -DG2_ENABLE_BT=OFF)")
+    endif()
+    set(_bt "${CMAKE_CURRENT_LIST_DIR}/../common/bt")
+    set(_a2dp_orig "${PICO_SDK_PATH}/lib/btstack/example/a2dp_source_demo.c")
+    set(_a2dp_generated "${CMAKE_CURRENT_BINARY_DIR}/clock_a2dp_source_generated.c")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_a2dp_orig}" "${_bt}/patch_a2dp_source.cmake")
+    execute_process(COMMAND "${CMAKE_COMMAND}" "-DUPSTREAM_SOURCE=${_a2dp_orig}" "-DPATCHED_SOURCE=${_a2dp_generated}"
+        "-DAUTO_TARGET_ADDR=" "-DMAX_BITPOOL=53" -P "${_bt}/patch_a2dp_source.cmake" RESULT_VARIABLE _patch_result)
+    if(NOT _patch_result EQUAL 0)
+        message(FATAL_ERROR "Could not prepare the A2DP source from the installed SDK")
+    endif()
+    target_sources(pi2clock_g2 PRIVATE "${_a2dp_generated}" "${PICO_SDK_PATH}/lib/btstack/src/btstack_audio_generator.c"
+        ${COMMON}/audio/pcm_ring.c)
+    target_include_directories(pi2clock_g2 PRIVATE "${_bt}" "${COMMON}/audio" "${PICO_EXAMPLES_PATH}/bluetooth/config"
+        "${PICO_SDK_PATH}/lib/btstack/3rd-party/hxcmod-player" "${PICO_SDK_PATH}/lib/btstack/3rd-party/hxcmod-player/mods")
+    target_link_libraries(pi2clock_g2 pico_btstack_cyw43 pico_btstack_ble pico_btstack_classic pico_btstack_sbc_encoder)
+    target_compile_definitions(pi2clock_g2 PRIVATE G2_ENABLE_BT=1)
+    message(STATUS "G2: Bluetooth A2DP enabled")
+endif()
+
 file(GLOB _g2_own_sources CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/*.c" "${CMAKE_CURRENT_LIST_DIR}/app/*.c"
     "${CMAKE_CURRENT_LIST_DIR}/drivers/*.c")
 set_property(SOURCE ${_g2_own_sources} APPEND PROPERTY COMPILE_OPTIONS -Wall -Wextra -Wno-unused-parameter)

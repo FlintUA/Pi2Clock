@@ -6,6 +6,7 @@ $root = $PSScriptRoot
 $homeSdk = Join-Path $env:USERPROFILE '.pico-sdk'
 $sdk = Join-Path $homeSdk 'sdk\2.3.1'
 $cmake = Join-Path $homeSdk 'cmake\v4.3.4\bin\cmake.exe'
+$examples = Join-Path $homeSdk 'pico-examples'   # Bluetooth configuration (0.9.0), as build-clock-bt.ps1
 $source = Join-Path $root 'firmware\pico2w_g2'
 $build = [IO.Path]::GetFullPath($BuildDirectory)
 function Find-PicoTool([string]$relativeRoot, [string]$fileName) {
@@ -17,6 +18,7 @@ function Find-PicoTool([string]$relativeRoot, [string]$fileName) {
 }
 if (-not (Test-Path $cmake)) { throw "CMake missing: $cmake" }
 if (-not (Test-Path $sdk)) { throw "Pico SDK missing: $sdk" }
+if (-not (Test-Path (Join-Path $examples 'bluetooth\config\btstack_config_common.h'))) { throw "pico-examples missing from $examples" }
 $gcc = Find-PicoTool 'toolchain' 'arm-none-eabi-gcc.exe'
 $gxx = Join-Path (Split-Path $gcc -Parent) 'arm-none-eabi-g++.exe'
 $ninja = Find-PicoTool 'ninja' 'ninja.exe'
@@ -25,7 +27,7 @@ $picotool = Find-PicoTool 'picotool' 'picotool.exe'
 $env:PATH = "$(Split-Path $gcc -Parent);$(Split-Path $ninja -Parent);$env:PATH"
 $options = @(
     '-S',$source,'-B',$build,'-G','Ninja',
-    '-DPICO_BOARD=pico2_w','-DPICO_PLATFORM=rp2350-arm-s',"-DPICO_SDK_PATH=$sdk",
+    '-DPICO_BOARD=pico2_w','-DPICO_PLATFORM=rp2350-arm-s',"-DPICO_SDK_PATH=$sdk","-DPICO_EXAMPLES_PATH=$examples",
     "-DCMAKE_MAKE_PROGRAM=$ninja","-DCMAKE_C_COMPILER=$gcc","-DCMAKE_CXX_COMPILER=$gxx","-DCMAKE_ASM_COMPILER=$gcc",
     "-Dpioasm_DIR=$(Split-Path $pioasm -Parent)","-Dpicotool_DIR=$(Split-Path $picotool -Parent)"
 )
