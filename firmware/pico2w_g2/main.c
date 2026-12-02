@@ -1296,8 +1296,7 @@ static void handle_input(const input_event_t *e) {
     if (e->key == KEY_VOLUME_ENC && !hold) {       // quiet mode on/off (0.8.0; was "mute")
         bool on = quiet_toggle(&quiet);
         if (on && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; }   // as G1 mute
-        ui_overlay(T(T_M_QUIET), T(on ? T_ON : T_OFF), 1500);
-        view.quiet = on;
+        view.quiet = on;                           // only the status icon shows it (user 2026-12-02: no overlay)
         printf("[QUIET] %s\n", on ? "on" : "off");
         return;
     }

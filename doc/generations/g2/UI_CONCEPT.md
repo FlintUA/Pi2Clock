@@ -190,7 +190,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 **Scheme approved 2026-12-02, G2 0.8.0** (logic `firmware/pico2w_g2/app/quiet.c`, host test `g2_quiet`). Two modes: 🔊 normal — sound with voice (later) and light; 🔇 quiet — notifications by the WS2812 LEDs as chosen.
 
 - **Switching:** the volume encoder press switches quiet mode on and off (it replaced "mute"). During the quiet hours (SETTINGS → Тихий режим → По расписанию, default 22:00–07:00) it is on by itself; a press lifts it until the quiet hours end, the next quiet hours are quiet again. Switching it on by hand pauses the music; music started in quiet mode plays (the user asked for it).
-- **Icon:** a crossed speaker in the status strip while it is on; nothing in normal mode.
+- **Icon:** a crossed speaker in the status strip while it is on; nothing in normal mode. The encoder press shows no overlay, only the icon changes (0.8.1, user request).
 - **Per event** (SETTINGS → Тихий режим), what happens in quiet mode; in normal mode everything has sound and light:
 
 | Event | Default in quiet mode | Light |
