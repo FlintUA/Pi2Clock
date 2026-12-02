@@ -51,7 +51,7 @@ static bool radio_ready;
 #include "pico/cyw43_arch.h"
 #include "clock_a2dp_control.h"
 #include "bt_catalog.h"
-#include "audio/pcm_ring.h"
+#include "pcm_ring.h"
 int btstack_main(int argc, const char *argv[]);
 // BTstack is not thread-safe and runs in the async context's background interrupt. Calls from
 // the main loop that touch Bluetooth state take the (recursive) async context lock first.

@@ -44,7 +44,7 @@ add_executable(speaking_clock_c
     audio/router.c
     audio/speech.c
     audio/mp3_probe.c
-    audio/pcm_ring.c
+    ${CLOCK_COMMON}/audio/pcm_ring.c
     services/settings_store.c
 )
 target_include_directories(speaking_clock_c PRIVATE
@@ -56,6 +56,7 @@ target_include_directories(speaking_clock_c PRIVATE
     ${CLOCK_COMMON}/app
     ${CLOCK_COMMON}/drivers
     ${CLOCK_COMMON}/services
+    ${CLOCK_COMMON}/audio
 )
 # Use the full 4 KiB SCRATCH_Y bank for the main stack.
 target_compile_definitions(speaking_clock_c PRIVATE PICO_STACK_SIZE=0x1000)
@@ -134,7 +135,7 @@ if(CLOCK_ENABLE_A2DP)
     if(NOT EXISTS "${PICO_EXAMPLES_PATH}/bluetooth/config/btstack_config_common.h")
         message(FATAL_ERROR "Set PICO_EXAMPLES_PATH to your pico-examples checkout")
     endif()
-    set(_a2dp_test "${CMAKE_CURRENT_LIST_DIR}/../../experiments/bluetooth_a2dp_nest/nest_autotest")
+    set(_a2dp_test "${CLOCK_COMMON}/bt")   # shared with G2 since 2026-12-02 (was experiments/…/nest_autotest)
     set(_a2dp_orig "${PICO_SDK_PATH}/lib/btstack/example/a2dp_source_demo.c")
     set(_a2dp_generated "${CMAKE_CURRENT_BINARY_DIR}/clock_a2dp_source_generated.c")
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS

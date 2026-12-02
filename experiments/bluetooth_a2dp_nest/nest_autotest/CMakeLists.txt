@@ -20,19 +20,22 @@ set(CMAKE_CXX_STANDARD 17)
 
 pico_sdk_init()
 
+# The patch and the Bluetooth headers moved to firmware/common/bt on 2026-12-02 (shared by G1 and G2).
+get_filename_component(CLOCK_BT_COMMON "${CMAKE_CURRENT_LIST_DIR}/../../../firmware/common/bt" ABSOLUTE)
+
 # Transform the upstream example at configure time, without checking in its
 # restrictive-licensed source. The generated file lives only in build/.
 set(NEST_A2DP_UPSTREAM "${PICO_SDK_PATH}/lib/btstack/example/a2dp_source_demo.c")
 set(NEST_A2DP_PATCHED "${CMAKE_CURRENT_BINARY_DIR}/a2dp_source_clock_tone.c")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${NEST_A2DP_UPSTREAM}"
-    "${CMAKE_CURRENT_LIST_DIR}/patch_a2dp_source.cmake"
+    "${CLOCK_BT_COMMON}/patch_a2dp_source.cmake"
 )
 execute_process(
     COMMAND "${CMAKE_COMMAND}"
         "-DUPSTREAM_SOURCE=${NEST_A2DP_UPSTREAM}"
         "-DPATCHED_SOURCE=${NEST_A2DP_PATCHED}"
-        -P "${CMAKE_CURRENT_LIST_DIR}/patch_a2dp_source.cmake"
+        -P "${CLOCK_BT_COMMON}/patch_a2dp_source.cmake"
     RESULT_VARIABLE NEST_A2DP_PATCH_RESULT
 )
 if (NOT NEST_A2DP_PATCH_RESULT EQUAL 0)
@@ -56,6 +59,7 @@ target_link_libraries(nest_a2dp_autotest PRIVATE
 
 target_include_directories(nest_a2dp_autotest PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
+    ${CLOCK_BT_COMMON}
     ${PICO_EXAMPLES_PATH}/bluetooth/config
     ${PICO_SDK_PATH}/lib/btstack/3rd-party/hxcmod-player
     ${PICO_SDK_PATH}/lib/btstack/3rd-party/hxcmod-player/mods

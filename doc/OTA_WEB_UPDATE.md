@@ -41,7 +41,7 @@ Before erasing, the service requires an idle application, saved settings, no Wi-
 
 ### Bluetooth autoconnect blocks Upload (sequence 15, 2026-11-20)
 
-The phone-web Upload update button stays disabled even with a valid `.clockota` file selected and the browser already paired, whenever the clock has a saved Bluetooth autoconnect target, regardless of whether that speaker is actually connected or streaming. `ota_idle` in [main.c](../firmware/pico2w_c/main.c) requires `!clock_a2dp_autoconnect_enabled()`, and that function (generated into the build from [patch_a2dp_source.cmake](../experiments/bluetooth_a2dp_nest/nest_autotest/patch_a2dp_source.cmake)) returns true whenever a target address is saved:
+The phone-web Upload update button stays disabled even with a valid `.clockota` file selected and the browser already paired, whenever the clock has a saved Bluetooth autoconnect target, regardless of whether that speaker is actually connected or streaming. `ota_idle` in [main.c](../firmware/pico2w_c/main.c) requires `!clock_a2dp_autoconnect_enabled()`, and that function (generated into the build from [patch_a2dp_source.cmake](../firmware/common/bt/patch_a2dp_source.cmake)) returns true whenever a target address is saved:
 
 ```c
 bool clock_a2dp_autoconnect_enabled(void){ return !clock_bt_boot_held && clock_autoconnect_target[0]!=0; }
