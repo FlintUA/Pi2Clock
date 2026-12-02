@@ -56,15 +56,15 @@ int main(void) {
         sig_state_t q = {0};
         q.finished_timer = -1;
         q.chime_wave = true; q.chime_ms = 1000;
-        sig_rgb_t o[4];
-        q.now_ms = 1000 + 350; signals_compute(&q, o);
-        assert(o[0].b > 100 && o[3].b == 0);
-        q.now_ms = 1000 + 900 + 350; signals_compute(&q, o);
-        assert(o[3].b > 100 && o[0].b == 0);
-        q.now_ms = 1000 + SIG_WAVE_MS + 1; signals_compute(&q, o);
-        assert(o[0].b == 0 && o[3].b == 0);
-        q.chime_wave = false; q.half_glow = true; q.half_ms = 5000; q.now_ms = 5400; signals_compute(&q, o);
-        assert(o[0].b > 50 && o[0].b == o[3].b && o[0].b < 100);
+        sig_rgb_t w[4];
+        q.now_ms = 1000 + 350; signals_compute(&q, w);
+        assert(w[0].b > 100 && w[3].b == 0);
+        q.now_ms = 1000 + 900 + 350; signals_compute(&q, w);
+        assert(w[3].b > 100 && w[0].b == 0);
+        q.now_ms = 1000 + SIG_WAVE_MS + 1; signals_compute(&q, w);
+        assert(w[0].b == 0 && w[3].b == 0);
+        q.chime_wave = false; q.half_glow = true; q.half_ms = 5000; q.now_ms = 5400; signals_compute(&q, w);
+        assert(w[0].b > 50 && w[0].b == w[3].b && w[0].b < 100);
     }
     return 0;
 }
