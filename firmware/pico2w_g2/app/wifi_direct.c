@@ -23,7 +23,7 @@ static uint32_t served;
 // ---- the page (Russian; the clock's menu language is not followed yet) ---------------------------
 static const char page[] =
 "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
-"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Pi2Clock Wi-Fi</title><style>"
+"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Pi2Clock G2 Wi-Fi</title><style>"
 "body{font:16px system-ui,sans-serif;margin:0;padding:16px;max-width:480px;background:#f6f6f4;color:#222}"
 "h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 8px}.m{color:#666;font-size:14px}"
 "ul{list-style:none;padding:0;margin:0}li{background:#fff;border:1px solid #ddd;border-radius:6px;padding:10px;margin:6px 0;"
@@ -32,14 +32,14 @@ static const char page[] =
 "button{font:inherit;padding:10px 14px;border:0;border-radius:6px;background:#1f5fa8;color:#fff}"
 "button.s{background:#ddd;color:#222;padding:6px 10px}#r{padding:10px;border-radius:6px;margin:12px 0;display:none}"
 ".ok{background:#dff3df}.bad{background:#f7dede}.wait{background:#fff4d0}</style></head><body>"
-"<h1>Pi2Clock: домашний Wi-Fi</h1><div class=\"m\" id=\"v\"></div><div id=\"r\"></div>"
+"<h1>Pi2Clock G2: домашний Wi-Fi</h1><div class=\"m\" id=\"v\"></div><div id=\"r\"></div>"
 "<h2>Сохранённые сети</h2><ul id=\"saved\"></ul>"
 "<h2>Добавить сеть</h2><button class=\"s\" id=\"sb\" onclick=\"scan()\">Найти сети</button><ul id=\"found\"></ul>"
 "<label>Имя сети<input id=\"ss\" autocomplete=\"off\" autocapitalize=\"none\"></label>"
 "<label>Пароль<input id=\"pw\" type=\"password\" autocomplete=\"off\"></label>"
 "<button onclick=\"add()\">Сохранить и подключить</button>"
-"<p class=\"m\">Часы проверят подключение (до 45 секунд). Если получится — сеть сохранится и часы останутся в ней, "
-"эта страница закроется. Если нет — часы вернутся к своей сети, подключитесь к ней снова и обновите страницу.</p>"
+"<p class=\"m\">Часы проверят подключение (до 45 секунд). Если получится — сеть сохранится и часы останутся в ней. "
+"Если нет — часы вернутся туда, где были. Телефон при этом может потерять связь с часами: подключитесь снова и обновите страницу.</p>"
 "<script>"
 "function hx(s){return Array.from(new TextEncoder().encode(s)).map(b=>b.toString(16).padStart(2,'0')).join('')}"
 "function el(t,x){var e=document.createElement(t);e.textContent=x;return e}"
@@ -47,7 +47,7 @@ static const char page[] =
 "function show(s){var r=document.getElementById('r'),m={testing:['wait','Проверяю подключение к «'+s.result_ssid+'»…'],"
 "ok:['ok','Подключено к «'+s.result_ssid+'». Сеть сохранена.'],failed:['bad','Не удалось подключиться к «'+s.result_ssid+'». Проверьте пароль.'],"
 "full:['bad','Уже сохранены две сети: сначала забудьте одну.']}[s.result];r.style.display=m?'block':'none';if(m){r.className=m[0];r.textContent=m[1]}}"
-"async function load(){var s=await (await fetch('/api/state')).json();document.getElementById('v').textContent='Сеть часов '+s.ap+', версия '+s.version;"
+"async function load(){var s=await (await fetch('/api/state')).json();document.getElementById('v').textContent=(s.direct?'Сеть часов '+s.ap:'Часы в домашней сети')+', версия '+s.version;"
 "var u=document.getElementById('saved');u.innerHTML='';s.saved.forEach(function(n,i){if(!n)return;var li=el('li','');li.append(el('span',n+(i==s.current?' (основная)':'')));"
 "var b=el('button','Забыть');b.className='s';b.onclick=async function(){if(confirm('Забыть «'+n+'»?')){await post('/api/forget',''+(i+1));load()}};li.append(b);u.append(li)});"
 "if(!u.children.length)u.append(el('li','Нет сохранённых сетей'));show(s);"
@@ -106,8 +106,8 @@ static int state_json(char *out, size_t cap) {
     char a[80], r[80], s0[80], s1[80];
     if (json_str(a, sizeof a, view.ap_ssid) < 0 || json_str(r, sizeof r, view.result_ssid) < 0 ||
         json_str(s0, sizeof s0, view.saved[0]) < 0 || json_str(s1, sizeof s1, view.saved[1]) < 0) return -1;
-    int n = snprintf(out, cap, "{\"ap\":%s,\"version\":\"%s\",\"saved\":[%s,%s],\"current\":%u,\"result\":\"%s\",\"result_ssid\":%s,"
-                     "\"scanning\":%s,\"scan\":[", a, view.version, s0, s1, view.current,
+    int n = snprintf(out, cap, "{\"direct\":%s,\"ap\":%s,\"version\":\"%s\",\"saved\":[%s,%s],\"current\":%u,\"result\":\"%s\",\"result_ssid\":%s,"
+                     "\"scanning\":%s,\"scan\":[", view.direct ? "true" : "false", a, view.version, s0, s1, view.current,
                      results[view.result <= WD_RESULT_FULL ? view.result : 0], r, scan.active ? "true" : "false");
     for (unsigned i = 0; i < scan.count && n > 0 && (size_t)n < cap; ++i) {
         char e[80];
@@ -181,9 +181,19 @@ static void send_json(http_conn_t *c, const char *json) {
     tcp_write(c->pcb, json, (u16_t)len, TCP_WRITE_FLAG_COPY);
     tcp_output(c->pcb);
 }
-static void handle(http_conn_t *c, const char *method, const char *path, const char *body) {
+static void redirect(http_conn_t *c) {
+    static const char r[] = "HTTP/1.1 302 Found\r\nLocation: http://" WD_AP_ADDRESS "/\r\nContent-Length: 0\r\n"
+                            "Connection: close\r\n\r\n";
+    tcp_write(c->pcb, r, sizeof r - 1u, 0);
+    tcp_output(c->pcb);
+}
+static void handle(http_conn_t *c, const char *method, const char *path, const char *host, const char *body) {
     ++served;
     bool post = !strcmp(method, "POST");
+    printf("[WIFI-DIRECT] %s %s%s\n", method, path, host[0] && strcmp(host, WD_AP_ADDRESS) ? " (other host)" : "");
+    // On the clock's network a phone checking for Internet asks for another host: sending it to the
+    // clock's address makes the phone show the page as a sign-in page (0.10.1).
+    if (active && host[0] && strcmp(host, WD_AP_ADDRESS)) { redirect(c); return; }
     if (!strcmp(path, "/api/state")) {
         if (state_json(out, sizeof out) < 0) snprintf(out, sizeof out, "{\"error\":\"too long\"}");
         send_json(c, out);
@@ -220,7 +230,16 @@ static void http_try(http_conn_t *c) {
     if (sscanf(c->buf, "%7s %47s", method, path) != 2) { http_free(c); return; }
     char *q = strchr(path, '?');
     if (q) *q = 0;
-    handle(c, method, path, body);
+    char host[48] = {0};
+    char *h = strstr(c->buf, "\r\nHost:");
+    if (!h) h = strstr(c->buf, "\r\nhost:");
+    if (h && h < end) {
+        h += 7;
+        while (*h == ' ') ++h;
+        unsigned k = 0;
+        while (k < sizeof host - 1u && h[k] && h[k] != '\r' && h[k] != ':') { host[k] = h[k]; ++k; }
+    }
+    handle(c, method, path, host, body);
     memset(c->buf, 0, sizeof c->buf);              // a password may have been in it
     http_free(c);
 }
@@ -228,7 +247,7 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err
     http_conn_t *c = arg;
     if (!c) { if (p) pbuf_free(p); tcp_abort(pcb); return ERR_ABRT; }
     if (!p) { http_free(c); return ERR_OK; }
-    if (err == ERR_OK && active) {
+    if (err == ERR_OK) {
         uint16_t room = (uint16_t)(HTTP_BUF - c->len);
         uint16_t n = p->tot_len < room ? p->tot_len : room;
         pbuf_copy_partial(p, c->buf + c->len, n, 0);
@@ -237,7 +256,6 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err
         tcp_recved(pcb, p->tot_len);
     }
     pbuf_free(p);
-    if (!active) { http_free(c); return ERR_OK; }
     if (c->pcb) http_try(c);
     return ERR_OK;
 }
@@ -249,7 +267,6 @@ static void http_err(void *arg, err_t err) {
 static err_t http_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     (void)arg;
     if (err != ERR_OK || !pcb) return ERR_VAL;
-    if (!active) { tcp_abort(pcb); return ERR_ABRT; }         // the page only on the clock's own network
     http_conn_t *c = NULL;
     for (unsigned i = 0; i < HTTP_CONNS; ++i) if (!conns[i].used) { c = &conns[i]; break; }
     if (!c) { tcp_abort(pcb); return ERR_ABRT; }
@@ -297,7 +314,7 @@ void wd_init(void) {
         else tcp_close(l);
     } else if (l) tcp_close(l);
     cyw43_arch_lwip_end();
-    printf("[WIFI-DIRECT] web server %s\n", server_ready ? "ready (served only on the clock's own network)" : "FAILED");
+    printf("[WIFI-DIRECT] web server %s\n", server_ready ? "ready on port 80" : "FAILED");
 }
 
 bool wd_start(const char *ap_ssid, const char *password) {
@@ -339,9 +356,11 @@ bool wd_active(void) { return active; }
 
 unsigned wd_clients(void) {
     if (!active) return 0;
-    int n = 0;
+    // With no MAC buffer the driver reports the maximum (10), not the phones connected (0.10.0 bug).
+    static uint8_t macs[10 * 6];
+    int n = 10;
     cyw43_arch_lwip_begin();
-    cyw43_wifi_ap_get_stas(&cyw43_state, &n, NULL);
+    cyw43_wifi_ap_get_stas(&cyw43_state, &n, macs);
     cyw43_arch_lwip_end();
     return n > 0 ? (unsigned)n : 0u;
 }

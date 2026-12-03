@@ -278,10 +278,11 @@ static int32_t rssi = -100;                     // also shown in the SETTINGS me
 // (or none is saved) the clock opens its own network with the setup page, and tries the home networks
 // again every 5 minutes while no phone is connected. "Директ" chosen in the menu stays after a restart.
 // A network added on the page is tried for up to 45 s and saved only when it connects.
-#define NET_HOME_WAIT_MS 60000u
+#define NET_HOME_WAIT_MS 90000u          // 0.10.1: 60 s; at start 120 s (the radio also brings up Bluetooth)
+#define NET_BOOT_WAIT_MS 120000u
 #define NET_RETRY_MS 300000u
 static struct {
-    bool direct, auto_direct, trial_auto;
+    bool direct, auto_direct, trial_auto, trial_from_direct;
     uint64_t home_since_ms, retry_ms, publish_ms;
     int trial;                                  // 0 none, 1 about to start, 2 connecting
     uint64_t trial_ms;
@@ -323,7 +324,7 @@ static void net_boot(uint64_t now) {
     snprintf(net.ap_ssid, sizeof net.ap_ssid, "Pi2Clock-%s", id + strlen(id) - 4);
     wd_init();
     if (settings.wifi_mode == 1u || !net_any()) net_direct(settings.wifi_mode != 1u, now);
-    else { net_profiles(settings.wifi_first); net.home_since_ms = now; }
+    else { net_profiles(settings.wifi_first); net.home_since_ms = now + (NET_BOOT_WAIT_MS - NET_HOME_WAIT_MS); }
 }
 static void net_forget(unsigned slot) {
     if (slot == 0u) {
@@ -347,6 +348,7 @@ static void net_publish(void) {
     v.result = net.result;
     snprintf(v.result_ssid, sizeof v.result_ssid, "%s", net.result_ssid);
     snprintf(v.version, sizeof v.version, "%s", G2_FIRMWARE_VERSION);
+    v.direct = net.direct;
     wd_publish(&v);
 }
 static void net_service(uint64_t now) {
@@ -363,7 +365,7 @@ static void net_service(uint64_t now) {
             if (slot > 1u) { net.result = WD_RESULT_FULL; puts("[WIFI] page: two networks saved already"); }
             else {
                 net.cand = r.net; net.trial_slot = slot; net.trial = 1; net.trial_ms = now + 3000u;
-                net.trial_auto = net.auto_direct;
+                net.trial_auto = net.auto_direct; net.trial_from_direct = net.direct;
                 net.result = WD_RESULT_TESTING;
                 printf("[WIFI] page: new home network *** for place %u, trying in 3 s\n", slot + 1u);
             }
@@ -396,16 +398,22 @@ static void net_service(uint64_t now) {
         } else if (now >= net.trial_ms) {
             net.result = WD_RESULT_FAILED; net.trial = 0;
             memset(&net.cand, 0, sizeof net.cand);
-            net_profiles(settings.wifi_first);
-            net_direct(net.trial_auto, now);
+            if (net.trial_from_direct) { net_profiles(settings.wifi_first); net_direct(net.trial_auto, now); }
+            else net_home(settings.wifi_first, now);            // the page was opened at home (0.10.1)
             ui_overlay(T(T_M_NETWORK), T(T_NET_FAILED), 3000);
-            puts("[WIFI] new home network did not connect in 45 s: not saved, back to the clock's network");
+            printf("[WIFI] new home network did not connect in 45 s: not saved, back to the %s\n",
+                   net.trial_from_direct ? "clock's network" : "home network");
         }
         return;
     }
     if (!net.direct) {
         if (ready) net.home_since_ms = now;
-        else if (now - net.home_since_ms > NET_HOME_WAIT_MS) net_direct(true, now);
+        else if (now > net.home_since_ms + NET_HOME_WAIT_MS) {
+            network_home_status_t h = network_time_home_status(now);
+            printf("[WIFI] no home network for %lu s (state %d, %lu s): direct mode\n",
+                   (unsigned long)((now - net.home_since_ms) / 1000u), (int)h.state, (unsigned long)h.seconds);
+            net_direct(true, now);
+        }   // (home_since may lie ahead at start)
     } else if (net.auto_direct && net_any() && now >= net.retry_ms) {
         if (wd_clients() == 0u) { puts("[WIFI] trying the home networks again"); net_home(settings.wifi_first, now); }
         else net.retry_ms = now + 60000u;              // a phone is on the clock's network: not now

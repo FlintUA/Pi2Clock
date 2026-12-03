@@ -2,8 +2,9 @@
 // Direct Wi-Fi (G2 0.10.0, as G1's phone page): the clock's own access point with a small web page for a
 // phone. The page lists the networks around, adds a home network (name and password) and forgets one;
 // the main loop does the connecting. A DNS answer for every name makes phones open the page by
-// themselves (captive portal). The page is served only while the access point runs: home networks are
-// changed only by someone who can read the access point password on the clock's screen.
+// themselves (captive portal). 0.10.1: the page is also served on the home network (user: as G1, the
+// home network is trusted); on the clock's own network only someone who can read its password on the
+// screen gets in.
 // Never print a network name or password: the log shows "***".
 #include <stdbool.h>
 #include <stdint.h>
@@ -24,6 +25,7 @@ typedef struct {
     wd_result_t result;
     char result_ssid[33];
     char version[16];
+    bool direct;                        // the clock runs its own network (else: at home)
 } wd_view_t;
 
 void wd_init(void);                                       // once, after cyw43_arch_init(); the web server
