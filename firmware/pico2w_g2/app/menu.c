@@ -20,7 +20,9 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_CHIME_MELODY] = {MK_CHOICE, 0, 1},
     [MI_HALF]       = {MK_CHOICE, 0, 1},
     [MI_CHIME_VOLUME] = {MK_RANGE, 0, 20},   // 0..100 % in steps of 5
-    [MI_NETWORK]    = {MK_INFO, 0, 0},
+    [MI_NETWORK]    = {MK_SUB, 0, 0},           // 0.10.0: was the state page itself
+    [MI_NET_SELECT] = {MK_ACTION, 0, 0},
+    [MI_NET_INFO]   = {MK_INFO, 0, 0},
     [MI_ABOUT]      = {MK_INFO, 0, 0},
     [MI_FACE]       = {MK_CHOICE, 0, 3},     // 0 classic, 1 seven-segment, 2 pixel, 3 smooth
     [MI_FONT]       = {MK_CHOICE, 0, 1},     // 0 pixel, 1 smooth
@@ -49,6 +51,7 @@ static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUI
 // "Звук" (0.9.9, was "Bluetooth"): where each sound goes first, then the speaker itself.
 static const menu_item_t bt_rows[] = {MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_SPEAKER, MI_BT_CONNECT,
                                       MI_BT_VOLUME, MI_BT_FORGET};
+static const menu_item_t net_rows[] = {MI_NET_SELECT, MI_NET_INFO};
 static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS};
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
                                          MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
@@ -66,6 +69,7 @@ unsigned menu_children(menu_item_t parent, menu_item_t out[], unsigned max) {
     else if (parent == MI_TIME) { rows = time_rows; n = sizeof time_rows / sizeof time_rows[0]; }
     else if (parent == MI_LEDS) { rows = led_rows; n = sizeof led_rows / sizeof led_rows[0]; }
     else if (parent == MI_QUIET) { rows = quiet_rows; n = sizeof quiet_rows / sizeof quiet_rows[0]; }
+    else if (parent == MI_NETWORK) { rows = net_rows; n = sizeof net_rows / sizeof net_rows[0]; }
     else if (parent == MI_BT) { rows = bt_rows; n = sizeof bt_rows / sizeof bt_rows[0]; }
     else if (parent == MI_TEST) { rows = test_rows; n = sizeof test_rows / sizeof test_rows[0]; }
     else if (parent == MI_SIGNALS) { rows = signal_rows; n = sizeof signal_rows / sizeof signal_rows[0]; }

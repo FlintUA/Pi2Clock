@@ -1,0 +1,37 @@
+#pragma once
+// Direct Wi-Fi (G2 0.10.0, as G1's phone page): the clock's own access point with a small web page for a
+// phone. The page lists the networks around, adds a home network (name and password) and forgets one;
+// the main loop does the connecting. A DNS answer for every name makes phones open the page by
+// themselves (captive portal). The page is served only while the access point runs: home networks are
+// changed only by someone who can read the access point password on the clock's screen.
+// Never print a network name or password: the log shows "***".
+#include <stdbool.h>
+#include <stdint.h>
+
+#define WD_SAVED 2u                     // home networks (network_time tries both in turn)
+#define WD_AP_ADDRESS "192.168.4.1"
+
+typedef struct { char ssid[33], password[65]; } wd_net_t;
+typedef enum { WD_RESULT_NONE, WD_RESULT_TESTING, WD_RESULT_OK, WD_RESULT_FAILED, WD_RESULT_FULL } wd_result_t;
+typedef enum { WD_REQ_NONE, WD_REQ_ADD, WD_REQ_FORGET } wd_req_kind_t;
+typedef struct { wd_req_kind_t kind; wd_net_t net; unsigned slot; } wd_request_t;
+
+// What the page shows; published by the main loop.
+typedef struct {
+    char ap_ssid[24];
+    char saved[WD_SAVED][33];
+    unsigned current;                   // saved network the clock uses at home (0/1)
+    wd_result_t result;
+    char result_ssid[33];
+    char version[16];
+} wd_view_t;
+
+void wd_init(void);                                       // once, after cyw43_arch_init(); the web server
+bool wd_start(const char *ap_ssid, const char *password);  // access point, DHCP, DNS (home Wi-Fi suspended)
+void wd_stop(void);                                       // back to the home network
+bool wd_active(void);
+unsigned wd_clients(void);                                // phones connected to the access point
+void wd_publish(const wd_view_t *view);
+bool wd_take_request(wd_request_t *request);              // from the page, for the main loop
+void wd_service(uint64_t now_ms);                         // scan timeout
+uint32_t wd_requests(void);                               // diagnostics: HTTP requests served

@@ -15,7 +15,7 @@ typedef struct {
     bool climate; float celsius, humidity, hpa; bool humidity_valid;
     const char *network;               // short network/NTP state text (USB status only since 0.4.4)
     // Status strip at the bottom left (0.4.4, user choice "variant A"): Wi-Fi icon and mute icon.
-    enum { UI_WIFI_NONE, UI_WIFI_CONNECTING, UI_WIFI_OK, UI_WIFI_OFFLINE } wifi;
+    enum { UI_WIFI_NONE, UI_WIFI_CONNECTING, UI_WIFI_OK, UI_WIFI_OFFLINE, UI_WIFI_DIRECT } wifi;   // direct: 0.10.0
     uint8_t wifi_level;                // 0..3 arcs from the signal strength
     bool quiet;                        // quiet mode: crossed speaker (0.8.0)
     uint8_t bt;                        // Bluetooth speaker (0.9.1): 0 none, 1 connecting (dim), 2 connected

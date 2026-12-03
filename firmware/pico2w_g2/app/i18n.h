@@ -181,6 +181,20 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_BT_OUT_CLOCK,     "Clock",                       "Часы",                          "Uhr") \
     X(T_BT_FORGET,        "Forget speaker",              "Забыть колонку",                "Lautsprecher vergessen") \
     X(T_BT_LIST,          "SPEAKERS",                    "КОЛОНКИ",                       "LAUTSPRECHER") \
+    X(T_NET_SELECT,       "Connection",                  "Подключение",                   "Verbindung") \
+    X(T_NET_INFO,         "State",                       "Состояние",                     "Status") \
+    X(T_NET_LIST,         "NETWORKS",                    "СЕТИ",                          "NETZE") \
+    X(T_NET_DIRECT,       "Direct (clock network)",      "Директ (сеть часов)",           "Direkt (Uhr-Netz)") \
+    X(T_NET_NONE,         "No home networks yet",        "Домашних сетей нет",            "Keine Heimnetze") \
+    X(T_NET_MODE,         "Mode",                        "Режим",                         "Modus") \
+    X(T_NET_HOME,         "Home network",                "Домашняя сеть",                 "Heimnetz") \
+    X(T_NET_DIRECT_SHORT, "Direct",                      "Директ",                        "Direkt") \
+    X(T_NET_AP,           "Clock network",               "Сеть часов",                    "Uhr-Netz") \
+    X(T_NET_PASSWORD,     "Password",                    "Пароль",                        "Passwort") \
+    X(T_NET_ADDRESS,      "Page",                        "Страница",                      "Seite") \
+    X(T_NET_PHONES,       "Phones",                      "Телефонов",                     "Telefone") \
+    X(T_NET_SAVED_OK,     "Connected",                   "Подключено",                    "Verbunden") \
+    X(T_NET_FAILED,       "Not connected",               "Не подключилось",               "Nicht verbunden") \
     X(T_BT_FIND_NEW,      "Find new...",                 "Найти новые...",                "Neue suchen...") \
     X(T_BT_SEARCHING,     "Searching...",                "Поиск...",                      "Suche...") \
     X(T_BT_R_CHIME,       "Chime",                       "Бой часов",                     "Stundenschlag") \

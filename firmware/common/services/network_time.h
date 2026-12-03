@@ -24,7 +24,7 @@ void network_time_request(void);
 // Drop stale pending reference data after an explicit RTC edit; hourly sync remains enabled.
 void network_time_manual_adjusted(void);
 void network_time_status(void);
-#ifdef CLOCK_ENABLE_PHONE_WEB
+#if defined(CLOCK_ENABLE_PHONE_WEB) || defined(CLOCK_ENABLE_DIRECT_WIFI)
 void network_time_suspend_home(bool suspended);
 #endif
 // Network callbacks only stage time. RTC updates are returned to the idle main loop.

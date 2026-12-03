@@ -144,7 +144,7 @@ The screen shows the collection (or "Вся музыка") and the mode at the t
 - Digits 28×46: **seven-segment** (DSEG7 Classic Bold, SIL OFL 1.1), **pixel** and **smooth** (Roboto Bold, Apache 2.0, pixel = no anti-aliasing). Licences in `firmware/pico2w_g2/drivers/fonts/`.
 - Separators: a vertical and a horizontal line, brightest in the middle and fading to their ends (user choice over full, inset and dotted lines).
 - Seconds: shown as ":52" in the first free line of the right column; they give way to timers and music. The colon blinks on every layout: on for one second, off for the next (0.5 Hz, on in even RTC seconds; user decision 2026-11-30 after trying a 1 Hz blink in 0.4.7 and smooth fades in 0.4.8/0.4.9) and is centred between the ink of the neighbouring digits (0.4.8). A seven-segment "1" uses the right segments, so "21" shows a wide gap between its digits — as on real seven-segment clocks. The block of time and column is centred with equal margins (0.4.6; the classic layout's time and seconds since 0.4.7).
-- Later: show how the clock is connected (home network or the clock's own access point) once the direct mode exists (user request 2026-11-30).
+- How the clock is connected (user request 2026-11-30, 0.10.0): the Wi-Fi icon for a home network, the Wi-Fi icon with "AP" while the clock runs its own network ("Директ", see [Wi-Fi](#wi-fi-home-networks-and-direct)).
 - The bottom row: Wi-Fi and quiet-mode icons, then the next alarm (bell) or snooze (zz), or a problem in words; the indoor climate at the right, the pressure only when it fits. A missed alarm takes the whole row until acknowledged.
 
 ## SETTINGS menu
@@ -216,6 +216,17 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Звук | 440 Hz, 1 kHz, a sweep 50, 100, 200, 440 Hz, 1, 2, 3, 5, 8, 10, 12 kHz, one second each with the frequency on the screen (0.9.7), the built-in bell; the TIMER encoder or 5 changes the sound, the volume encoder the volume. Rattles, distortion and dead ranges are heard. |
 | SD-карта | File system, size, read speed (up to 128 KB of a chime file or track), corrected CRC errors, folder `PI2CLOCK`, chime sounds found (of 14), collections and tracks; a press measures again. |
 | Часы и датчики | RTC time and whether it was lost (RTC battery), temperature, humidity, pressure, Wi-Fi signal, Bluetooth speaker state (0.9.1), uptime. |
+
+## Wi-Fi: home networks and Direct
+
+**Agreed 2026-12-03 (as G1's phone page), G2 0.10.0.** The user has two home networks and none at work, where the clock runs its own network ("Директ").
+
+- Up to two home networks. At home the clock connects to the first and, when it does not answer, to the other (network_time).
+- SETTINGS → Сеть → Подключение: the saved home networks and "Директ (сеть часов)"; `*` marks the one in use. A home network chosen here is tried first. "Директ" shows the network name and password for 5 s and stays after a restart. New networks are added only from a phone.
+- SETTINGS → Сеть → Состояние: at home as before (state, network name, IP, signal, last time check) plus the mode; in Direct the clock's network `Pi2Clock-XXXX`, its password (8 digits, made once), the page address `192.168.4.1` and the number of phones connected.
+- Automatic Direct: when no home network is saved, or none answers for a minute, the clock opens its own network; it tries the home networks again every 5 minutes while no phone is connected.
+- The page: connect the phone to `Pi2Clock-XXXX` with the password from the screen; the phone usually opens the page by itself (every name points to the clock), otherwise open `http://192.168.4.1`. It lists the saved networks (forget), searches the networks around and adds one with its password. The clock answers, leaves its network after 3 s and tries the new one for up to 45 s: connected — saved in a free place (or over the same name) and used first; not connected — not saved, the clock's network comes back and the page shows the failure when the phone reconnects. With two networks saved, one has to be forgotten first.
+- The page is served only on the clock's own network, so only someone who can read its password on the screen can change the home networks. Network names and passwords are never written to the USB log.
 
 ## Bluetooth speaker
 

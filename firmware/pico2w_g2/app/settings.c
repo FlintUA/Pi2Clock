@@ -131,6 +131,11 @@ bool settings_load(g2_settings_t *s) {
     for (unsigned i = 0; i < 5u; ++i) if (s->quiet_actions[i] > QA_NOTHING) s->quiet_actions[i] = quiet_default_actions[i];
     if (s->quiet_start >= 1440u || s->quiet_end >= 1440u) { s->quiet_start = 22u * 60u; s->quiet_end = 7u * 60u; }
     s->wifi_ssid[sizeof s->wifi_ssid - 1] = 0; s->wifi_password[sizeof s->wifi_password - 1] = 0;
+    s->wifi2_ssid[sizeof s->wifi2_ssid - 1] = 0; s->wifi2_password[sizeof s->wifi2_password - 1] = 0;
+    s->ap_password[sizeof s->ap_password - 1] = 0;
+    if (strlen(s->ap_password) != 8u) s->ap_password[0] = 0;
+    if (s->wifi_first > 1u || !(s->wifi_first ? s->wifi2_ssid : s->wifi_ssid)[0]) s->wifi_first = 0;
+    if (s->wifi_mode > 1u) s->wifi_mode = 0;
     return true;
 }
 

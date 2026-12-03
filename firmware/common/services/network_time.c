@@ -134,7 +134,7 @@ void network_time_manual_adjusted(void) {
     if (ready) cyw43_arch_lwip_end();
     puts("[NTP] Manual RTC edit; old reference discarded, next periodic sync in 1h");
 }
-#ifdef CLOCK_ENABLE_PHONE_WEB
+#if defined(CLOCK_ENABLE_PHONE_WEB) || defined(CLOCK_ENABLE_DIRECT_WIFI)
 void network_time_suspend_home(bool suspended) {
     home_suspended = suspended;
     joining = false;

@@ -539,6 +539,11 @@ static void bottom_icons_and(int *bx, const ui_clock_t *v, uint64_t now) {
     if (v->wifi == UI_WIFI_OK) *bx = icon_wifi(*bx, 53, v->wifi_level, false, false);
     else if (v->wifi == UI_WIFI_CONNECTING) *bx = (blink & 1u) ? icon_wifi(*bx, 53, 3, false, false) : *bx + 16;
     else if (v->wifi == UI_WIFI_OFFLINE) *bx = icon_wifi(*bx, 53, 3, true, true);
+    else if (v->wifi == UI_WIFI_DIRECT) {               // the clock's own network (0.10.0): "AP" beside a full icon
+        *bx = icon_wifi(*bx, 53, 3, false, false) - 2;
+        fb_text_small(*bx, 51, "AP", 12);
+        *bx += text_width_small("AP") + fb_small_w();
+    }
     if (v->bt) *bx = icon_bt(*bx, 53, v->bt == 1);   // speaker chosen: dim while connecting (0.9.1)
     if (v->bt == 2 && v->bt_name && v->bt_name[0]) {   // its name (user wish 0.9.1 test)
         char n[40];

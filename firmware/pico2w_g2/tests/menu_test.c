@@ -132,6 +132,10 @@ int main(void) {
     // information page scrolls within its lines
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_NETWORK);
+    menu_press(&m, &ctx);                                        // 0.10.0: a submenu, the state page second
+    assert(menu_selected(&m) == MI_NET_SELECT && menu_press(&m, &ctx).kind == MENU_R_ACTION);
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_NET_INFO);
     menu_press(&m, &ctx);
     assert(m.mode == MENU_INFO);
     ctx.info_lines = 6;
@@ -140,6 +144,8 @@ int main(void) {
     menu_rotate(&m, -9, &ctx);
     assert(m.scroll == 0);
     menu_back(&m);
-    assert(m.mode == MENU_LIST && menu_leave(&m).kind == MENU_R_EXIT);
+    assert(m.mode == MENU_LIST);
+    menu_back(&m);
+    assert(menu_selected(&m) == MI_NETWORK && menu_leave(&m).kind == MENU_R_EXIT);
     return 0;
 }

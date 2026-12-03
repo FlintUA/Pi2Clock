@@ -56,9 +56,15 @@ typedef struct {
     uint8_t bt_auto;               // 1 = connect the chosen speaker at start ("Отключить" clears it)
     // Added in 0.9.4: up to three more saved speakers, last used first (four in all, as in G1).
     struct { char addr[18]; char name[25]; } bt_saved[3];
+    // Added in 0.10.0: a second home network, which one to use first, direct mode, the access point password.
+    char wifi2_ssid[33];
+    char wifi2_password[65];
+    uint8_t wifi_first;            // 0: wifi_ssid, 1: wifi2_ssid
+    uint8_t wifi_mode;             // 0 home networks, 1 direct (chosen in the menu; kept after a restart)
+    char ap_password[12];          // 8 digits, made once; shown on the clock screen
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, bt_saved) + sizeof(((g2_settings_t *)0)->bt_saved))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, ap_password) + sizeof(((g2_settings_t *)0)->ap_password))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

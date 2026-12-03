@@ -51,6 +51,9 @@ int btstack_main(int argc, const char *argv[]);
 #endif
 #include "lwip/netif.h"
 #include "lwip/ip4_addr.h"
+#include "wifi_direct.h"
+#include "pico/rand.h"
+#include "pico/unique_id.h"
 
 static g2_settings_t settings;
 static bool radio_ok, sd_ok;
@@ -112,7 +115,7 @@ static void refresh_climate(uint64_t now) {
 static quiet_t quiet;
 static quiet_action_t qa(quiet_event_t e);
 static enum { SCREEN_HOME, SCREEN_TIMERS, SCREEN_EDIT, SCREEN_ALARMS, SCREEN_ALARM_EDIT, SCREEN_ALARM_VOLUME,
-              SCREEN_PLAYER, SCREEN_MENU, SCREEN_COLLECTIONS, SCREEN_TEST, SCREEN_BT_LIST } screen = SCREEN_HOME;
+              SCREEN_PLAYER, SCREEN_MENU, SCREEN_COLLECTIONS, SCREEN_TEST, SCREEN_BT_LIST, SCREEN_NET_LIST } screen = SCREEN_HOME;
 static void show_volume(void) { ui_overlay_volume((int)settings.volume, 1500); }
 static quiet_action_t qa(quiet_event_t e) { return quiet_action(&quiet, settings.quiet_actions, e); }
 
@@ -244,7 +247,8 @@ static unsigned bt_state(void);                 // 0 none chosen or switched off
 static void bt_list_open(void);
 static void bt_connect_toggle(void);
 static void bt_forget(void);
-static bool bt_volume_turn(int steps);          // the volume encoder sets the speaker volume when it plays
+static bool bt_volume_turn(int steps);
+static void net_list_open(void);          // the volume encoder sets the speaker volume when it plays
 
 static void alert_update(uint64_t now) {
     int f = finished_index();
@@ -268,10 +272,151 @@ static void alert_update(uint64_t now) {
 // crossed when the network is lost ("Нет сети"); nothing when no network is set. "Время не
 // сверено" when Wi-Fi is set but the clock has not been compared with the Internet for a day.
 static int32_t rssi = -100;                     // also shown in the SETTINGS menu (Network)
+
+// ---- Wi-Fi: two home networks or the clock's own network "Директ" (0.10.0, as G1's phone page) ----
+// Home: network_time tries the first, then the other saved network. When neither answers for a minute
+// (or none is saved) the clock opens its own network with the setup page, and tries the home networks
+// again every 5 minutes while no phone is connected. "Директ" chosen in the menu stays after a restart.
+// A network added on the page is tried for up to 45 s and saved only when it connects.
+#define NET_HOME_WAIT_MS 60000u
+#define NET_RETRY_MS 300000u
+static struct {
+    bool direct, auto_direct, trial_auto;
+    uint64_t home_since_ms, retry_ms, publish_ms;
+    int trial;                                  // 0 none, 1 about to start, 2 connecting
+    uint64_t trial_ms;
+    unsigned trial_slot;
+    wd_net_t cand;
+    wd_result_t result;
+    char result_ssid[33];
+    char ap_ssid[24];
+} net;
+static bool net_saved(unsigned i) { return (i ? settings.wifi2_ssid : settings.wifi_ssid)[0] != 0; }
+static bool net_any(void) { return net_saved(0) || net_saved(1); }
+static void net_profiles(unsigned first) {
+    network_time_configure_profiles_from(settings.wifi_ssid, settings.wifi_password, settings.wifi2_ssid,
+                                         settings.wifi2_password, first);
+}
+static void net_home(unsigned first, uint64_t now) {
+    if (wd_active()) wd_stop();
+    network_time_suspend_home(false);
+    net_profiles(first);
+    net.direct = false; net.home_since_ms = now;
+    printf("[WIFI] home network %u first\n", first + 1u);
+}
+static void net_direct(bool automatic, uint64_t now) {
+    if (!settings.ap_password[0]) {
+        snprintf(settings.ap_password, sizeof settings.ap_password, "%08lu", (unsigned long)(get_rand_32() % 100000000u));
+        settings_save(&settings);
+    }
+    network_time_suspend_home(true);
+    net.direct = wd_start(net.ap_ssid, settings.ap_password);
+    net.auto_direct = automatic;
+    net.retry_ms = now + NET_RETRY_MS;
+    if (!net.direct) { network_time_suspend_home(false); net.home_since_ms = now; }
+    printf("[WIFI] direct mode %s (%s)\n", net.direct ? "on" : "FAILED", automatic ? "no home network answered" : "chosen");
+}
+static void net_boot(uint64_t now) {
+    if (!radio_ok) return;
+    char id[2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1];
+    pico_get_unique_board_id_string(id, sizeof id);
+    snprintf(net.ap_ssid, sizeof net.ap_ssid, "Pi2Clock-%s", id + strlen(id) - 4);
+    wd_init();
+    if (settings.wifi_mode == 1u || !net_any()) net_direct(settings.wifi_mode != 1u, now);
+    else { net_profiles(settings.wifi_first); net.home_since_ms = now; }
+}
+static void net_forget(unsigned slot) {
+    if (slot == 0u) {
+        memcpy(settings.wifi_ssid, settings.wifi2_ssid, sizeof settings.wifi_ssid);
+        memcpy(settings.wifi_password, settings.wifi2_password, sizeof settings.wifi_password);
+    }
+    memset(settings.wifi2_ssid, 0, sizeof settings.wifi2_ssid);
+    memset(settings.wifi2_password, 0, sizeof settings.wifi2_password);
+    settings.wifi_first = 0;
+    settings_save(&settings);
+    net_profiles(0);
+    printf("[WIFI] home network %u forgotten (***)\n", slot + 1u);
+}
+static void net_publish(void) {
+    wd_view_t v;
+    memset(&v, 0, sizeof v);
+    snprintf(v.ap_ssid, sizeof v.ap_ssid, "%s", net.ap_ssid);
+    snprintf(v.saved[0], sizeof v.saved[0], "%s", settings.wifi_ssid);
+    snprintf(v.saved[1], sizeof v.saved[1], "%s", settings.wifi2_ssid);
+    v.current = settings.wifi_first;
+    v.result = net.result;
+    snprintf(v.result_ssid, sizeof v.result_ssid, "%s", net.result_ssid);
+    snprintf(v.version, sizeof v.version, "%s", G2_FIRMWARE_VERSION);
+    wd_publish(&v);
+}
+static void net_service(uint64_t now) {
+    if (!radio_ok) return;
+    wd_service(now);
+    bool ready = network_time_home_status(now).state == NETWORK_HOME_READY;
+    wd_request_t r;
+    if (net.trial == 0 && wd_take_request(&r)) {
+        if (r.kind == WD_REQ_FORGET) net_forget(r.slot);
+        else if (r.kind == WD_REQ_ADD) {
+            unsigned slot = !strcmp(r.net.ssid, settings.wifi_ssid) ? 0u : !strcmp(r.net.ssid, settings.wifi2_ssid) ? 1u :
+                            !net_saved(0) ? 0u : !net_saved(1) ? 1u : 2u;
+            snprintf(net.result_ssid, sizeof net.result_ssid, "%s", r.net.ssid);
+            if (slot > 1u) { net.result = WD_RESULT_FULL; puts("[WIFI] page: two networks saved already"); }
+            else {
+                net.cand = r.net; net.trial_slot = slot; net.trial = 1; net.trial_ms = now + 3000u;
+                net.trial_auto = net.auto_direct;
+                net.result = WD_RESULT_TESTING;
+                printf("[WIFI] page: new home network *** for place %u, trying in 3 s\n", slot + 1u);
+            }
+        }
+        memset(&r, 0, sizeof r);
+        net_publish();
+    }
+    if (net.trial == 1 && now >= net.trial_ms) {        // the page got its answer: leave the clock's network
+        if (wd_active()) wd_stop();
+        network_time_suspend_home(false);
+        network_time_configure_profiles(net.cand.ssid, net.cand.password, "", "");
+        net.direct = false; net.trial = 2; net.trial_ms = now + 45000u;
+        puts("[WIFI] trying the new home network");
+        return;
+    }
+    if (net.trial == 2) {
+        if (ready) {
+            char *ss = net.trial_slot ? settings.wifi2_ssid : settings.wifi_ssid;
+            char *pw = net.trial_slot ? settings.wifi2_password : settings.wifi_password;
+            memcpy(ss, net.cand.ssid, sizeof net.cand.ssid);
+            memcpy(pw, net.cand.password, sizeof net.cand.password);
+            settings.wifi_first = (uint8_t)net.trial_slot; settings.wifi_mode = 0;
+            settings_save(&settings);
+            network_time_adopt_profiles(settings.wifi_ssid, settings.wifi_password, settings.wifi2_ssid, settings.wifi2_password,
+                                        net.trial_slot);
+            net.result = WD_RESULT_OK; net.trial = 0; net.auto_direct = false; net.home_since_ms = now;
+            memset(&net.cand, 0, sizeof net.cand);
+            ui_overlay(T(T_M_NETWORK), T(T_NET_SAVED_OK), 3000);
+            printf("[WIFI] new home network connected and saved as %u\n", net.trial_slot + 1u);
+        } else if (now >= net.trial_ms) {
+            net.result = WD_RESULT_FAILED; net.trial = 0;
+            memset(&net.cand, 0, sizeof net.cand);
+            net_profiles(settings.wifi_first);
+            net_direct(net.trial_auto, now);
+            ui_overlay(T(T_M_NETWORK), T(T_NET_FAILED), 3000);
+            puts("[WIFI] new home network did not connect in 45 s: not saved, back to the clock's network");
+        }
+        return;
+    }
+    if (!net.direct) {
+        if (ready) net.home_since_ms = now;
+        else if (now - net.home_since_ms > NET_HOME_WAIT_MS) net_direct(true, now);
+    } else if (net.auto_direct && net_any() && now >= net.retry_ms) {
+        if (wd_clients() == 0u) { puts("[WIFI] trying the home networks again"); net_home(settings.wifi_first, now); }
+        else net.retry_ms = now + 60000u;              // a phone is on the clock's network: not now
+    }
+    if (now >= net.publish_ms) { net.publish_ms = now + 1000u; net_publish(); }
+}
 static void update_status_view(uint64_t now) {
     static uint64_t next_rssi_ms;
     view.wifi = UI_WIFI_NONE; view.status_text = NULL; view.quiet = quiet_active(&quiet);
     if (!radio_ok) return;
+    if (net.direct) { view.wifi = UI_WIFI_DIRECT; return; }     // the clock's own network (0.10.0)
     network_home_status_t home = network_time_home_status(now);
     network_reference_status_t ref = network_time_reference_status(now);
     if (home.state == NETWORK_HOME_UNCONFIGURED) return;
@@ -1346,7 +1491,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME,
     [MI_BT] = T_M_BT, [MI_BT_SPEAKER] = T_BT_SPEAKER, [MI_BT_CONNECT] = T_BT_CONNECTION, [MI_BT_VOLUME] = T_BT_VOLUME,
     [MI_BT_R_MUSIC] = T_BT_R_MUSIC, [MI_BT_R_CHIME] = T_BT_R_CHIME, [MI_BT_R_ALARM] = T_QE_ALARM, [MI_BT_R_TIMER] = T_QE_TIMER,
-    [MI_BT_FORGET] = T_BT_FORGET};
+    [MI_BT_FORGET] = T_BT_FORGET, [MI_NET_SELECT] = T_NET_SELECT, [MI_NET_INFO] = T_NET_INFO};
 static const ui_text_t face_names[4] = {T_FACE_CLASSIC, T_FACE_SEG, T_FACE_PIXEL, T_FACE_SMOOTH};
 
 static int contrast_level(uint8_t c) { int l = ((int)c + 1) / 16; return l < 1 ? 1 : l > 16 ? 16 : l; }
@@ -1478,6 +1623,7 @@ static void menu_handle(menu_result_t r) {
     case MENU_R_ACTION:
         if (r.item >= MI_T_DISPLAY && r.item <= MI_T_SENSORS) { test_start((test_kind_t)(r.item - MI_T_DISPLAY)); break; }
         if (r.item == MI_BT_SPEAKER) { bt_list_open(); break; }
+        if (r.item == MI_NET_SELECT) { net_list_open(); break; }
         if (r.item == MI_BT_CONNECT) { bt_connect_toggle(); break; }
         if (r.item == MI_BT_FORGET) { bt_forget(); break; }
         {                                          // MI_SYNC: compare the clock with the Internet now
@@ -1521,7 +1667,15 @@ static void menu_start(void) {
 static unsigned menu_info_rows(menu_item_t page, ui_menu_row_t rows[MENU_MAX_ROWS]) {
     static char ip[20], dbm[20], ago[32], tracks[12];
     unsigned n = 0;
-    if (page == MI_NETWORK) {
+    if (page == MI_NET_INFO && net.direct) {             // the clock's own network (0.10.0)
+        static char phones[8];
+        rows[n++] = (ui_menu_row_t){T(T_NET_MODE), T(T_NET_DIRECT_SHORT)};
+        rows[n++] = (ui_menu_row_t){T(T_NET_AP), net.ap_ssid};
+        rows[n++] = (ui_menu_row_t){T(T_NET_PASSWORD), settings.ap_password};
+        rows[n++] = (ui_menu_row_t){T(T_NET_ADDRESS), WD_AP_ADDRESS};
+        snprintf(phones, sizeof phones, "%u", wd_clients());
+        rows[n++] = (ui_menu_row_t){T(T_NET_PHONES), phones};
+    } else if (page == MI_NET_INFO) {
         uint64_t now = to_ms_since_boot(get_absolute_time());
         network_home_status_t home = {NETWORK_HOME_OFFLINE, 0};
         network_reference_status_t ref = {0};
@@ -1530,9 +1684,11 @@ static unsigned menu_info_rows(menu_item_t page, ui_menu_row_t rows[MENU_MAX_ROW
         ui_text_t st = !radio_ok ? T_RADIO_OFF : home.state == NETWORK_HOME_UNCONFIGURED ? T_I_NOT_SET_UP :
                        ready ? T_I_CONNECTED : home.state == NETWORK_HOME_CONNECTING || home.state == NETWORK_HOME_ADDRESS ?
                        T_I_CONNECTING : T_NO_NETWORK;
+        rows[n++] = (ui_menu_row_t){T(T_NET_MODE), T(T_NET_HOME)};
         rows[n++] = (ui_menu_row_t){T(T_I_STATE), T(st)};
         // the network name is shown on the OLED only, never printed (USB log, reports)
-        rows[n++] = (ui_menu_row_t){T(T_I_NAME), settings.wifi_ssid[0] ? settings.wifi_ssid : "-"};
+        const char *name = radio_ok ? network_time_ssid() : "";
+        rows[n++] = (ui_menu_row_t){T(T_I_NAME), name && name[0] ? name : "-"};
         snprintf(ip, sizeof ip, "-");
         if (ready) {
             cyw43_arch_lwip_begin();
@@ -1970,6 +2126,67 @@ static void bt_service(uint64_t now) { (void)now; }
 static bool bt_volume_turn(int steps) { (void)steps; return false; }
 #endif
 
+// ---- Network list (0.10.0): the saved home networks and "Директ". TIMER encoder chooses, its press or
+// 5-SETTINGS takes it, 4-MINUS back to the menu, 3-MODE to the clock. New networks only on the page.
+static unsigned net_cursor;
+static unsigned net_rows(int map[3]) {                  // map: 0/1 home network, 2 direct
+    unsigned n = 0;
+    for (int i = 0; i < 2; ++i) if (net_saved((unsigned)i)) map[n++] = i;
+    map[n++] = 2;
+    return n;
+}
+static void net_list_open(void) {
+    if (!radio_ok) { menu_say(T_RADIO_OFF, true); feedback(false); return; }
+    int map[3];
+    unsigned n = net_rows(map);
+    net_cursor = 0;
+    for (unsigned i = 0; i < n; ++i)
+        if (net.direct ? map[i] == 2 : map[i] == (int)settings.wifi_first) net_cursor = i;
+    screen = SCREEN_NET_LIST;
+}
+static void net_list_input(const input_event_t *e) {
+    int map[3];
+    unsigned n = net_rows(map);
+    if (e->type == INPUT_TURN) {
+        if (e->key == KEY_TIMER_ENC) net_cursor = (unsigned)(((int)net_cursor + e->steps % (int)n + (int)n) % (int)n);
+        return;
+    }
+    if (e->type != INPUT_RELEASE) return;
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    if (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) {
+        int c = map[net_cursor < n ? net_cursor : n - 1u];
+        if (c == 2) {
+            settings.wifi_mode = 1; settings_save(&settings);
+            if (!net.direct || net.auto_direct) net_direct(false, now);
+            screen = SCREEN_MENU;
+            ui_overlay(net.ap_ssid, settings.ap_password, 5000);     // name and password for the phone
+        } else {
+            settings.wifi_mode = 0; settings.wifi_first = (uint8_t)c; settings_save(&settings);
+            net_home((unsigned)c, now);
+            screen = SCREEN_MENU;
+            menu_say(T_I_CONNECTING, true);
+        }
+        feedback(true);
+    } else if (e->key == KEY_MINUS) screen = SCREEN_MENU;
+    else if (e->key == KEY_MODE) menu_exit();
+}
+static void net_list_draw(void) {
+    int map[3];
+    unsigned n = net_rows(map);
+    ui_menu_t m;
+    memset(&m, 0, sizeof m);
+    m.title = T(T_NET_LIST);
+    m.hint = n == 1u ? T(T_NET_NONE) : T(T_HINT_BACK);
+    for (unsigned i = 0; i < n; ++i) {
+        bool cur = map[i] == 2 ? net.direct : !net.direct && map[i] == (int)settings.wifi_first;
+        m.rows[i] = (ui_menu_row_t){map[i] == 2 ? T(T_NET_DIRECT) : map[i] ? settings.wifi2_ssid : settings.wifi_ssid,
+                                    cur ? "*" : ""};
+    }
+    m.count = n;
+    m.selectable = true; m.selected = net_cursor < n ? net_cursor : 0;
+    ui_menu(&m);
+}
+
 static void handle_input(const input_event_t *e) {
     last_input_ms = to_ms_since_boot(get_absolute_time());
     if (e->type == INPUT_TURN) printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
@@ -2026,6 +2243,7 @@ static void handle_input(const input_event_t *e) {
     if (screen == SCREEN_MENU && e->key != KEY_VOLUME_ENC) { menu_input(e); return; }
     if (screen == SCREEN_COLLECTIONS && e->key != KEY_VOLUME_ENC) { collections_input(e); return; }
     if (screen == SCREEN_BT_LIST && e->key != KEY_VOLUME_ENC) { bt_list_input(e); return; }
+    if (screen == SCREEN_NET_LIST && e->key != KEY_VOLUME_ENC) { net_list_input(e); return; }
     if (screen == SCREEN_PLAYER && e->key != KEY_VOLUME_ENC) { player_input(e, hold); return; }
     if (screen >= SCREEN_ALARMS && screen != SCREEN_PLAYER && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
@@ -2109,6 +2327,7 @@ static void draw(uint64_t now) {
     }
     if (screen == SCREEN_COLLECTIONS) { collections_draw(); return; }
     if (screen == SCREEN_BT_LIST) { bt_list_draw(); return; }
+    if (screen == SCREEN_NET_LIST) { net_list_draw(); return; }
     if (screen == SCREEN_ALARM_VOLUME) { ui_alarm_volume(volume_draft, ramp_draft); return; }
     if (screen == SCREEN_PLAYER) {
         const char *coll = mp.coll >= 0 ? lib_coll_name(&lib, (unsigned)mp.coll) : T(T_ALL_MUSIC);
@@ -2304,13 +2523,29 @@ static void handle(char *line) {
         if (pass) *pass++ = 0;
         snprintf(settings.wifi_ssid, sizeof settings.wifi_ssid, "%s", arg);
         snprintf(settings.wifi_password, sizeof settings.wifi_password, "%s", pass ? pass : "");
-        if (radio_ok) network_time_configure_profiles(settings.wifi_ssid, settings.wifi_password, "", "");
+        settings.wifi_mode = 0; settings.wifi_first = 0;
+        if (radio_ok) net_home(0, to_ms_since_boot(get_absolute_time()));
         wifi_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
         settings_save(&settings);
-    } else if (!strcmp(line, "wifi-forget")) {
-        settings.wifi_ssid[0] = settings.wifi_password[0] = 0;
-        if (radio_ok) network_time_configure_profiles("", "", "", "");
+    } else if (!strcmp(line, "wifi-forget")) {               // both home networks
+        memset(settings.wifi_ssid, 0, sizeof settings.wifi_ssid); memset(settings.wifi_password, 0, sizeof settings.wifi_password);
+        memset(settings.wifi2_ssid, 0, sizeof settings.wifi2_ssid); memset(settings.wifi2_password, 0, sizeof settings.wifi2_password);
+        settings.wifi_first = 0;
         settings_save(&settings);
+        if (radio_ok) { net_profiles(0); if (!net.direct) net_direct(true, to_ms_since_boot(get_absolute_time())); }
+    } else if (!strcmp(line, "wifi-direct")) {               // 0.10.0: as the menu choice
+        if (radio_ok) { settings.wifi_mode = 1; settings_save(&settings); net_direct(false, to_ms_since_boot(get_absolute_time())); }
+    } else if (!strcmp(line, "wifi-home")) {                 // wifi-home [1|2]
+        unsigned first = arg && atoi(arg) == 2 && net_saved(1) ? 1u : 0u;
+        if (radio_ok && net_any()) {
+            settings.wifi_mode = 0; settings.wifi_first = (uint8_t)first; settings_save(&settings);
+            net_home(first, to_ms_since_boot(get_absolute_time()));
+        } else puts("[WIFI] no home network saved");
+    } else if (!strcmp(line, "wifi-status")) {
+        printf("[WIFI] mode %s%s, home networks saved %u (first %u), phones %u, page requests %lu\n",
+               net.direct ? "direct" : "home", net.direct && net.auto_direct ? " (automatic)" : "",
+               (unsigned)net_saved(0) + (unsigned)net_saved(1), settings.wifi_first + 1u, wd_clients(),
+               (unsigned long)wd_requests());
     } else if (!strcmp(line, "save")) settings_save(&settings);
     else if (!strcmp(line, "sd")) sd_start();
     else if (!strcmp(line, "timer") && arg) {
@@ -2524,7 +2759,7 @@ int main(void) {
 #ifdef G2_ENABLE_BT
     if (radio_ok) { bt_main_result = btstack_main(0, NULL); printf("[BT] btstack_main=%d\n", bt_main_result); bt_boot(); }   // Bluetooth speakers (0.9.0, as G1)
 #endif
-    if (radio_ok && settings.wifi_ssid[0]) network_time_configure_profiles(settings.wifi_ssid, settings.wifi_password, "", "");
+    net_boot(to_ms_since_boot(get_absolute_time()));    // home networks or the clock's own (0.10.0)
     wifi_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
 
     bme280_init();
@@ -2566,6 +2801,7 @@ int main(void) {
         chime_service(now);
         test_service(now);
         bt_service(now);
+        net_service(now);
         sd_load_service();
         apply_volume(now);
         if (radio_ok && !iso_wifi) {

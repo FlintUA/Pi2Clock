@@ -47,9 +47,22 @@ add_executable(pi2clock_g2
     ${COMMON}/third_party/fatfs/ff.c
     ${COMMON}/third_party/fatfs/ffunicode.c
     ${COMMON}/services/network_time.c
+    ${COMMON}/services/wifi_scan.c
+    app/wifi_direct.c
 )
 # Ten alarms in G2 (user request 2026-11-30); the shared engine defaults to five for G1.
-target_compile_definitions(pi2clock_g2 PRIVATE CLOCK_ALARM_COUNT=10u)
+target_compile_definitions(pi2clock_g2 PRIVATE CLOCK_ALARM_COUNT=10u CLOCK_ENABLE_DIRECT_WIFI=1)
+# pico-examples: the DHCP server of the direct Wi-Fi (0.10.0) and the Bluetooth configuration.
+if(NOT DEFINED PICO_EXAMPLES_PATH)
+    get_filename_component(_pico_home "${PICO_SDK_PATH}/../.." ABSOLUTE)
+    set(PICO_EXAMPLES_PATH "${_pico_home}/pico-examples")
+endif()
+set(_dhcp "${PICO_EXAMPLES_PATH}/pico_w/wifi/access_point/dhcpserver")
+if(NOT EXISTS "${_dhcp}/dhcpserver.c")
+    message(FATAL_ERROR "Set PICO_EXAMPLES_PATH to your pico-examples checkout (DHCP server of the direct Wi-Fi)")
+endif()
+target_sources(pi2clock_g2 PRIVATE "${_dhcp}/dhcpserver.c")
+target_include_directories(pi2clock_g2 PRIVATE "${_dhcp}")
 target_include_directories(pi2clock_g2 PRIVATE
     ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/app ${CMAKE_CURRENT_LIST_DIR}/drivers
     ${COMMON}/app ${COMMON}/drivers ${COMMON}/services ${COMMON}/third_party/fatfs)
@@ -65,15 +78,11 @@ set(BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 add_subdirectory("${G2_HELIX_PATH}" "${CMAKE_CURRENT_BINARY_DIR}/helix_mp3_build")
 
 target_link_libraries(pi2clock_g2 pico_stdlib pico_flash hardware_i2c hardware_spi hardware_pio hardware_dma hardware_flash
-    pico_cyw43_arch_lwip_threadsafe_background helix_mp3 m)
+    pico_cyw43_arch_lwip_threadsafe_background pico_rand helix_mp3 m)
 # Bluetooth speakers (0.9.0): the A2DP source of G1 (firmware/common/bt), built the same way - the BTstack
 # example of the installed SDK patched at configure time (not redistributed).
 option(G2_ENABLE_BT "Bluetooth A2DP speakers" ON)
 if(G2_ENABLE_BT)
-    if(NOT DEFINED PICO_EXAMPLES_PATH)
-        get_filename_component(_pico_home "${PICO_SDK_PATH}/../.." ABSOLUTE)
-        set(PICO_EXAMPLES_PATH "${_pico_home}/pico-examples")
-    endif()
     if(NOT EXISTS "${PICO_EXAMPLES_PATH}/bluetooth/config/btstack_config_common.h")
         message(FATAL_ERROR "Set PICO_EXAMPLES_PATH to your pico-examples checkout (or -DG2_ENABLE_BT=OFF)")
     endif()

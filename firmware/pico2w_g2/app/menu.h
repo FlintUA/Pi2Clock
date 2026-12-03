@@ -28,6 +28,8 @@ typedef enum {
     MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS,
     // "Bluetooth" (0.9.1)
     MI_BT_SPEAKER, MI_BT_CONNECT, MI_BT_VOLUME, MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_FORGET,
+    // "Сеть" (0.10.0): the network list (home networks or the clock's own) and the state page
+    MI_NET_SELECT, MI_NET_INFO,
     MI_COUNT,
     MI_ROOT = MI_COUNT
 } menu_item_t;
