@@ -251,6 +251,8 @@ static bool bt_volume_turn(int steps);
 static void net_list_open(void);
 #ifdef G2_ENABLE_BT
 static void bt_web_service(void);
+static async_context_t *bt_lock(void);
+static void bt_unlock(async_context_t *c);
 #endif          // the volume encoder sets the speaker volume when it plays
 
 static void alert_update(uint64_t now) {
@@ -354,9 +356,33 @@ static void net_publish(void) {
     v.direct = net.direct;
     wd_publish(&v);
 }
+// Wi-Fi power saving (0.12.1, as G1): the driver's default (PM2) lets the radio sleep between beacons,
+// which made the page answer 2-3 s late at home. Off while the page is used (a request in the last
+// minute) or a Bluetooth speaker streams; the default otherwise.
+static void wifi_pm_service(uint64_t now) {
+    static uint32_t seen_requests;
+    static uint64_t page_until_ms;
+    static int applied = -1;
+    static uint32_t applied_itf;
+    uint32_t r = wd_requests();
+    if (r != seen_requests) { seen_requests = r; page_until_ms = now + 60000u; }
+    uint32_t itf = cyw43_state.itf_state;
+    if (!itf) { applied = -1; return; }
+    bool fast = now < page_until_ms;
+#ifdef G2_ENABLE_BT
+    { async_context_t *c = bt_lock(); fast = fast || clock_a2dp_stream_active(); bt_unlock(c); }
+#endif
+    if (applied == (int)fast && itf == applied_itf) return;
+    cyw43_arch_lwip_begin();
+    int rc = cyw43_wifi_pm(&cyw43_state, fast ? CYW43_NONE_PM : CYW43_PERFORMANCE_PM);
+    cyw43_arch_lwip_end();
+    applied = fast; applied_itf = itf;
+    printf("[WIFI-PM] power saving %s (%s), result %d\n", fast ? "off" : "on", fast ? "page or speaker in use" : "idle", rc);
+}
 static void net_service(uint64_t now) {
     if (!radio_ok) return;
     wd_service(now);
+    wifi_pm_service(now);
     bool ready = network_time_home_status(now).state == NETWORK_HOME_READY;
     wd_request_t r;
     if (net.trial == 0 && wd_take_request(&r)) {
@@ -2338,13 +2364,13 @@ static void web_publish(uint64_t now) {
     n += snprintf(json + n, sizeof json - (size_t)n,
                   "],\"music\":{\"on\":%s,\"playing\":%s,\"title\":%s,\"coll\":%s,\"pos\":%u,\"count\":%u,\"out\":\"%s\","
                   "\"sleep\":%u,\"sleep_preset\":%u},\"vol\":%u,\"bt\":{\"st\":%u,\"name\":%s,\"vol\":%u},\"bt_scan\":%s,"
-                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu}",
+                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d}",
                   mp.on ? "true" : "false", playing ? "true" : "false", title, coll, mp.play.pos + 1u, mp.play.count,
                   music_playing_now() ? (player_on_bt() ? "speaker" : "clock") : "",
                   mp.on ? music_sleep_minutes(&mp.sleep, now) : 0u, mp.on ? mp.sleep.preset : 0u,
                   settings.volume, bts, bt, settings.bt_volume, bt_scan ? "true" : "false",
                   net.direct ? "true" : "false", ref.synced ? "true" : "false", (unsigned long)((now - boot_ms) / 1000u),
-                  (unsigned long)web_rev);
+                  (unsigned long)web_rev, screen == SCREEN_TEST ? (int)test.kind + 1 : 0);
     if (n > 0 && (size_t)n < sizeof json) wd_publish_clock(json);
 }
 
@@ -2516,6 +2542,15 @@ static void web_command(void) {
             settings_save(&settings);
             if (mp.on) { music_select(iv); if (!audio_reserved()) music_play_current(); }
         } else ok = false;
+    } else if (sscanf(c, "check %15s", what) == 1) {            // the clock's Check tests from the page (0.12.1)
+        static const char *const kinds[] = {"display", "keys", "leds", "sound", "card", "sensors"};
+        int k = -1;
+        for (unsigned i = 0; i < COUNT_OF(kinds); ++i) if (!strcmp(what, kinds[i])) k = (int)i;
+        if (k >= 0) test_start((test_kind_t)k);
+        else if (!strcmp(what, "next") && screen == SCREEN_TEST)
+            test_input(&(input_event_t){.type = INPUT_RELEASE, .key = KEY_SETTINGS});
+        else if (!strcmp(what, "stop") && screen == SCREEN_TEST) { test_stop(); menu_exit(); }
+        else ok = false;
     } else if (!strcmp(c, "quiet toggle")) quiet_press();
     else if (!strncmp(c, "bt ", 3)) ok = bt_web(c);
     else if (!strcmp(c, "net direct")) {
@@ -2745,8 +2780,11 @@ static void status(void) {
     {                                                   // memory (0.9.0: Bluetooth added about 90 KB)
         extern char __bss_end__, __StackLimit;
         struct mallinfo mi = mallinfo();
-        printf("[STATUS] RAM: static end %p, heap in use %lu bytes, free for the heap %lu bytes\n", (void *)&__bss_end__,
-               (unsigned long)mi.uordblks, (unsigned long)((uintptr_t)&__StackLimit - (uintptr_t)&__bss_end__ - (uintptr_t)mi.arena));
+        // 0.12.1: the heap area (arena) only grows to its high-water mark; what is free inside it is reused.
+        // A leak shows as "in use" growing, not as "never used" shrinking.
+        printf("[STATUS] RAM: static end %p, heap in use %lu bytes, free inside the heap %lu, never used %lu bytes\n",
+               (void *)&__bss_end__, (unsigned long)mi.uordblks, (unsigned long)mi.fordblks,
+               (unsigned long)((uintptr_t)&__StackLimit - (uintptr_t)&__bss_end__ - (uintptr_t)mi.arena));
     }
     network_time_status();
 }
