@@ -29,6 +29,9 @@ static uint64_t decode_us, decode_frames, last_service_us;
 static uint32_t max_gap_us, short_reads;
 // WAV (PCM 16-bit, mono or stereo, 8-48 kHz) from the card, 0.6.0
 static uint32_t wav_left, wav_rate;          // bytes of sample data left
+static uint32_t wav_data_start, wav_data_len;   // the data chunk of the open file (0.9.7: resume)
+static uint32_t mp3_data_start;              // file offset of the first MP3 frame after the ID3 tag
+static player_mark_t start_mark;             // player_start_at(): where the next MP3/WAV start begins
 static unsigned wav_channels;
 // Built-in bell strikes (0.6.0): partials of a church-bell-like tone with exponential decay
 #define BELL_PARTIALS 5
@@ -368,6 +371,7 @@ static bool wav_open(const char *path, bool quiet) {
             if (!fmt_ok) goto bad;
             uint32_t avail = card_size() - (pos + 8);
             wav_left = len < avail ? len : avail;
+            wav_data_start = pos + 8; wav_data_len = wav_left;
             return true;
         }
         pos += 8u + len + (len & 1u);                       // chunks are padded to even sizes
@@ -380,11 +384,17 @@ bad:
 
 // A missing file returns false quietly so the caller can fall back to a built-in sound.
 bool player_wav(const char *path) {
+    player_mark_t at = start_mark;
+    start_mark.valid = false;
     player_stop();
     if (!wav_open(path, true)) return false;
+    if (at.valid && at.offset >= wav_data_start && at.offset < wav_data_start + wav_data_len && card_seek(at.offset)) {
+        wav_left = wav_data_start + wav_data_len - at.offset;
+        printf("[WAV] resume at %lu s\n", (unsigned long)(at.frames / (wav_rate ? wav_rate : 1u)));
+    }
     source = SRC_WAV;
     snprintf(name, sizeof name, "%s", strrchr(path, '/') ? strrchr(path, '/') + 1 : path);
-    decode_frames = 0; short_reads = 0;
+    decode_frames = at.valid && wav_left < wav_data_len ? at.frames : 0; short_reads = 0;
     printf("[WAV] playing %s: %lu Hz, %u ch, %lu ms, volume %u %%\n", path, (unsigned long)wav_rate, wav_channels,
            (unsigned long)((uint64_t)wav_left * 1000u / (wav_rate * wav_channels * 2u)), audio_out_get_volume());
     out_start(wav_rate);
@@ -458,7 +468,22 @@ bool player_bell(unsigned strikes, unsigned interval_ms) {
     return true;
 }
 
+// Resume (0.9.7): seek to the saved offset and let the decoder find the next frame; a frame that cannot
+// be decoded there (a false sync word) moves on a little, at most eight times, else the track starts over.
+static bool mp3_seek_decoder(uint32_t offset) {
+    for (unsigned attempt = 0; attempt < 8u; ++attempt, offset += 256u) {
+        if (offset >= card_size() || !card_seek(offset)) return false;
+        decoder.mp3_buffer_bytes_left = 0;
+        decoder.mp3_read_ptr = decoder.mp3_buffer;
+        decoder.pcm_samples_left = 0;
+        if (helix_mp3_read_pcm_frames_s16(&decoder, pcm, 1)) return true;
+    }
+    return false;
+}
+
 bool player_mp3(const char *path) {
+    player_mark_t at = start_mark;
+    start_mark.valid = false;
     player_stop();
     if (!card_open(path)) { printf("[MP3] cannot open %s\n", path); return false; }
     io.seek = io_seek; io.read = io_read; io.user_data = NULL;
@@ -466,11 +491,22 @@ bool player_mp3(const char *path) {
     int rc = helix_mp3_init(&decoder, &io);
     if (rc) { printf("[MP3] Helix init failed rc=%d\n", rc); card_close(); return false; }
     decoder_open = true;
+    mp3_data_start = card_tell() - (uint32_t)decoder.mp3_buffer_bytes_left;   // roughly: after the first frame
+    if (at.valid && at.offset > mp3_data_start) {
+        if (mp3_seek_decoder(at.offset)) printf("[MP3] resume at %lu s\n", (unsigned long)(at.frames / helix_mp3_get_sample_rate(&decoder)));
+        else {
+            puts("[MP3] resume failed: from the start");
+            helix_mp3_deinit(&decoder); decoder_open = false;
+            if (!card_seek(0) || helix_mp3_init(&decoder, &io)) { card_close(); return false; }
+            decoder_open = true;
+            at.valid = false;
+        }
+    }
     uint32_t rate = helix_mp3_get_sample_rate(&decoder);
     if (rate < 8000 || rate > 48000) { printf("[MP3] unsupported rate %lu\n", (unsigned long)rate); player_stop(); return false; }
     source = SRC_MP3;
     snprintf(name, sizeof name, "%s", path);
-    decode_us = time_us_64() - t0; decode_frames = 0; short_reads = 0;
+    decode_us = time_us_64() - t0; decode_frames = at.valid ? at.frames : 0; short_reads = 0;
     out_start(rate);
     printf("[MP3] playing %s: %lu Hz, %lu bit/s, volume %u %%, init %llu us\n", path, (unsigned long)rate,
            (unsigned long)helix_mp3_get_bitrate(&decoder), audio_out_get_volume(), (unsigned long long)decode_us);
@@ -504,6 +540,26 @@ uint32_t player_position_s(void) {
     uint32_t rate = source == SRC_WAV ? wav_rate : helix_mp3_get_sample_rate(&decoder);
     return rate ? (uint32_t)(decode_frames / rate) : 0;
 }
+
+bool player_mark(player_mark_t *m) {
+    m->valid = false;
+    if (source == SRC_MP3 && decoder_open) {
+        uint32_t rate = helix_mp3_get_sample_rate(&decoder), back = helix_mp3_get_bitrate(&decoder) / 16u;   // ~0.5 s
+        uint32_t pos = card_tell() - (uint32_t)decoder.mp3_buffer_bytes_left;
+        m->offset = pos > mp3_data_start + back ? pos - back : mp3_data_start + 1u;
+        m->frames = decode_frames > rate / 2u ? decode_frames - rate / 2u : 0;
+        m->valid = true;
+    } else if (source == SRC_WAV && wav_rate) {
+        uint32_t fb = wav_channels * 2u, back = wav_rate / 2u * fb;
+        uint32_t used = wav_data_len - wav_left;
+        used = used > back ? used - back : 0;
+        m->offset = wav_data_start + used - used % fb;
+        m->frames = used / fb;
+        m->valid = true;
+    }
+    return m->valid;
+}
+void player_start_at(const player_mark_t *m) { start_mark = *m; }
 
 static uint32_t starts;
 void player_stop(void) {

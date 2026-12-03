@@ -13,6 +13,7 @@ void card_close(void);
 size_t card_read(void *dst, size_t count);
 bool card_seek(uint32_t offset);
 uint32_t card_size(void);
+uint32_t card_tell(void);               // read position in the media file
 bool card_exists(const char *path);     // a file (not a folder)
 const char *card_fs_name(void);         // "FAT32", "exFAT", ... or NULL without a card (0.8.4 check)
 uint32_t card_size_mb(void);            // volume size in MB

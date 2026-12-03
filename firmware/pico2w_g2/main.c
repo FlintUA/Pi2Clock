@@ -434,8 +434,10 @@ static void play_alarm_sound(unsigned choice) {
     player_route_bt(false);
 }
 
+static void music_interrupt(const char *why);
 static void ring_begin(uint64_t now) {
     unsigned i = (unsigned)alarms.ringing;
+    music_interrupt("alarm");                       // 0.9.7: the music goes on where it was afterwards
     const alarm_entry_t *a = &settings.alarms[i];
     if (!alarms.ring_from_snooze) {
         int t = track_of_id(settings.alarm_track_id[i]);
@@ -694,8 +696,10 @@ static void update_alarm_view(void) {
 
 // ---- Music player (0.4, controls approved 2026-11-30, as G1 where possible) --------------------
 // ALARM hold on the clock opens it; MODE returns to the clock while the music keeps playing; MODE,
-// MINUS or ALARM hold stop it. Muting pauses it. An alarm, a finished timer or the birthday melody
-// interrupts it: the music then stays paused and PLAY restarts the track (as G1 decided for timers).
+// MINUS or ALARM hold stop it. Muting pauses it. The hourly chime and an alarm interrupt it and the
+// music goes on afterwards from where it was, on the same output as before (0.9.7, as G1); music
+// paused by hand stays paused and PLAY continues from the same place. A finished timer or the birthday
+// melody still stop it: it stays paused and PLAY restarts the track (as G1 decided for timers).
 static struct {
     bool on, paused, restart;
     int coll;                   // collection played, -1 = all music
@@ -706,6 +710,12 @@ static struct {
     uint32_t id;                // player_id() of our track
     char title[128];
 } mp;
+static struct {
+    bool pending, play;         // a place to continue from; play it when the event ends (false: was paused)
+    unsigned track;             // library index it belongs to
+    player_mark_t mark;
+    char why[8];
+} mr;                           // music resume (0.9.7)
 static unsigned coll_cursor;    // collection list: 0 = all music, 1.. = collections
 static uint64_t coll_until_ms;
 
@@ -716,6 +726,8 @@ static bool music_play_current(void) {
     lib_track_title(&lib, mp.track, mp.title, sizeof mp.title);
     mp.paused = mp.restart = false;
     apply_volume(to_ms_since_boot(get_absolute_time()));
+    if (mr.pending && mr.track == mp.track) player_start_at(&mr.mark);   // continue where it was interrupted
+    mr.pending = mr.play = false;
     route_next(BR_MUSIC);
     bool ok = play_file(path);
     player_route_bt(false);
@@ -731,6 +743,7 @@ static void music_select(int coll) {
     lib_range(&lib, coll, &mp.first, &count);
     if (!count) { coll = -1; lib_range(&lib, -1, &mp.first, &count); }
     mp.coll = coll;
+    mr.pending = mr.play = false;
     lib_play_init(&mp.play, count, (lib_mode_t)settings.music_mode, random32());
 }
 
@@ -748,23 +761,39 @@ static void music_open(void) {
 
 static bool music_playing_now(void) { return mp.on && mp.id && player_id() == mp.id; }
 
+// The chime or an alarm takes the player: remember the place in the track (playing or paused by hand).
+static void music_interrupt(const char *why) {
+    if (!music_playing_now()) return;
+    bool was_paused = player_paused();
+    mr.pending = player_mark(&mr.mark);
+    mr.play = mr.pending && !was_paused;
+    mr.track = mp.track;
+    snprintf(mr.why, sizeof mr.why, "%s", why);
+    player_stop();
+    mp.id = 0; mp.paused = mp.restart = true;
+    printf("[MUSIC-RESUME] interrupt=%s track=%u at %lu s, %s\n", why, mp.track + 1u,
+           (unsigned long)(mr.mark.frames / 44100u)   /* about: 44.1 kHz assumed */, mr.play ? "continues afterwards" : "stays paused");
+}
+
 static void music_close(void) {
     if (!mp.on) return;
     if (music_playing_now()) player_stop();
     mp.on = false;
+    mr.pending = mr.play = false;
     if (screen == SCREEN_PLAYER || screen == SCREEN_COLLECTIONS) screen = SCREEN_HOME;
     puts("[MUSIC] closed");
 }
 
 static void music_toggle_pause(void) {
     if (!mp.on || audio_reserved()) return;
-    if (mp.restart || !music_playing_now()) { music_play_current(); return; }
+    if (mp.restart || !music_playing_now()) { music_play_current(); return; }   // also continues an interrupted track
     if (player_paused()) { player_resume(); mp.paused = false; } else { player_pause(); mp.paused = true; }
     printf("[MUSIC] %s\n", mp.paused ? "paused" : "playing");
 }
 
 static void music_step(int dir) {
     if (!mp.on || audio_reserved()) return;
+    mr.pending = mr.play = false;                  // another track: nothing to continue
     if (dir > 0) lib_play_next(&mp.play, false); else lib_play_previous(&mp.play);
     music_play_current();
 }
@@ -774,6 +803,11 @@ static void music_service(uint64_t now) {
     if (!mp.on) return;
     if (screen == SCREEN_COLLECTIONS && now >= coll_until_ms) screen = SCREEN_PLAYER;
     if (music_sleep_expired(&mp.sleep, now)) { puts("[MUSIC] sleep timer: stop"); music_close(); return; }
+    if (mr.play && !audio_reserved() && !alert_owner && finished_index() < 0 && !chime.on && !player_active()) {
+        printf("[MUSIC-RESUME] after %s: track %u continues\n", mr.why, mp.track + 1u);
+        if (!music_play_current()) puts("[MUSIC-RESUME] track cannot be opened: paused");
+        return;
+    }
     if (mp.paused || mp.restart) return;
     if (music_playing_now()) return;
     if (audio_reserved() || alert_owner || finished_index() >= 0) {   // someone else took the output
@@ -1000,8 +1034,10 @@ static void chime_service(uint64_t now) {
         printf("[CHIME] quiet mode: %s\n", quiet_light(a) ? "light only" : "nothing");
         return;
     }
-    // never over an alarm, a timer signal or music
-    if (audio_reserved() || alert_owner || player_active()) { puts("[CHIME] skipped (audio busy)"); return; }
+    // never over an alarm or a timer signal; music (playing or paused) is interrupted and goes on (0.9.7)
+    if (audio_reserved() || alert_owner) { puts("[CHIME] skipped (audio busy)"); return; }
+    music_interrupt("chime");
+    if (player_active()) { puts("[CHIME] skipped (audio busy)"); return; }
     chime_start(k, t->hour, false);
 }
 
@@ -1049,11 +1085,20 @@ static const char *key_label(input_key_t k) {
     }
 }
 
+// Frequency sweep (0.9.7, user): 50 Hz - 12 kHz, one second each, the frequency on the screen.
+static const unsigned sweep_hz[] = {50u, 100u, 200u, 440u, 1000u, 2000u, 3000u, 5000u, 8000u, 10000u, 12000u};
+static unsigned sweep_i;
+static uint64_t sweep_next_ms;
+static void sweep_play(uint64_t now) {
+    player_tone(sweep_hz[sweep_i], 44100u);
+    printf("[TEST] sweep %u Hz\n", sweep_hz[sweep_i]);
+    sweep_next_ms = now + 1000u;
+}
 static void test_sound_step(void) {
     static const unsigned tones[] = {440u, 1000u};
     audio_out_volume(settings.volume);
     if (test.step < 2) player_tone(tones[test.step], 44100u);
-    else if (test.step == 2) player_tone(100u, 44100u);          // sweep: test_service raises it
+    else if (test.step == 2) { sweep_i = 0; sweep_play(to_ms_since_boot(get_absolute_time())); }   // test_service goes on
     else player_bell(3, 2500);
 }
 
@@ -1150,14 +1195,9 @@ static void test_input(const input_event_t *e) {
 
 static void test_service(uint64_t now) {
     if (screen != SCREEN_TEST) { if (led_test) led_test = false; return; }
-    if (test.kind == TEST_SOUND && test.step == 2) {            // sweep 100 Hz -> 8 kHz in 1/3 octaves, 0.4 s each
-        static uint64_t next;
-        static unsigned hz = 100;
-        if (now >= next) {
-            next = now + 400u;
-            hz = hz >= 8000u ? 100u : hz * 126u / 100u;
-            player_tone(hz, 44100u);
-        }
+    if (test.kind == TEST_SOUND && test.step == 2 && now >= sweep_next_ms) {   // next frequency, then again from 50 Hz
+        sweep_i = (sweep_i + 1u) % (sizeof sweep_hz / sizeof sweep_hz[0]);
+        sweep_play(now);
     }
     if (test.kind == TEST_SOUND && test.step == 3 && !player_active()) player_bell(3, 2500);   // ring again
 }
@@ -1225,9 +1265,10 @@ static void test_draw(uint64_t now) {
     case TEST_SOUND:
         m.title = T(T_T_SOUND);
         if (test.step < 2) snprintf(v[0], sizeof v[0], T(T_S_TONE), test.step ? 1000u : 440u);
-        else snprintf(v[0], sizeof v[0], "%s", T(test.step == 2 ? T_S_SWEEP : T_S_BELL));
+        else if (test.step == 2) snprintf(v[0], sizeof v[0], T(T_S_TONE), sweep_hz[sweep_i]);   // the frequency heard
+        else snprintf(v[0], sizeof v[0], "%s", T(T_S_BELL));
         snprintf(v[1], sizeof v[1], "%u %%", settings.volume);
-        m.rows[0] = (ui_menu_row_t){T(T_T_SOUND), v[0]};
+        m.rows[0] = (ui_menu_row_t){T(test.step == 2 ? T_S_SWEEP : T_T_SOUND), v[0]};
         m.rows[1] = (ui_menu_row_t){T(T_S_VOLUME), v[1]};
         m.rows[2] = (ui_menu_row_t){T(T_HINT_TEST_NEXT), ""};
         m.count = 3;
@@ -1967,6 +2008,8 @@ static void handle_input(const input_event_t *e) {
         bool on = quiet_toggle(&quiet);
         if (on && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; paused_by_quiet = true; }
         else if (!on && paused_by_quiet && music_playing_now() && player_paused()) { player_resume(); mp.paused = false; }
+        else if (!on && paused_by_quiet && mp.on && mr.pending && !player_active() && !audio_reserved())
+            music_play_current();                  // the chime took the paused track meanwhile: continue it
         if (!on) paused_by_quiet = false;
         view.quiet = on;                           // only the status icon shows it (user 2026-12-02: no overlay)
         printf("[QUIET] %s\n", on ? "on" : "off");
@@ -2307,7 +2350,11 @@ static void handle(char *line) {
         int h = arg && !half ? atoi(arg) : t ? t->hour : 12;
         if (h < 0 || h > 23) puts("[CHIME] usage: chime-test [0-23|half]");
         else if (settings.chime_mode == CHIME_OFF && !half) puts("[CHIME] hourly chime is off (SETTINGS -> Signals)");
-        else { music_close(); chime_start(half ? CHIME_HALF : CHIME_HOUR, (uint8_t)h, true); }
+        else {                                   // music goes on afterwards, as with a due chime (0.9.7)
+            music_interrupt("chime");
+            if (player_active()) player_stop();
+            chime_start(half ? CHIME_HALF : CHIME_HOUR, (uint8_t)h, true);
+        }
     } else if (!strcmp(line, "quiet")) {             // quiet [on|off]: quiet mode as the encoder press
         if (arg && (!strcmp(arg, "on") || !strcmp(arg, "off")) && quiet_active(&quiet) != !strcmp(arg, "on")) quiet_toggle(&quiet);
         static const char *const ev[QE_COUNT] = {"alarm", "timer", "chime", "half hour", "birthday"};

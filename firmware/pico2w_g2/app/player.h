@@ -28,6 +28,12 @@ bool player_pause(void);                               // MP3 and WAV; position 
 bool player_resume(void);
 bool player_paused(void);
 uint32_t player_position_s(void);                      // seconds decoded in the current MP3
+// Resuming music (0.9.7): the place in the current MP3 or WAV, about half a second back (what is still
+// queued for the amplifier or the speaker is not lost); the next player_mp3()/player_wav() of the same
+// file starts there (one start only, like the route).
+typedef struct { bool valid; uint32_t offset; uint64_t frames; } player_mark_t;
+bool player_mark(player_mark_t *m);
+void player_start_at(const player_mark_t *m);
 void player_service(void);                             // call often from the main loop
 bool player_active(void);
 // Bluetooth speaker output (0.9.0): when routed and a speaker streams at 44.1 kHz, the next sound started

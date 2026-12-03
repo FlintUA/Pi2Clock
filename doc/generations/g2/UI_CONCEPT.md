@@ -122,7 +122,7 @@ T1
 | 3-MODE, 4-MINUS or 2-ALARM long | Stop and close |
 | Volume encoder / press | Volume / quiet mode on and off (0.8.0, was mute); **switching quiet mode on pauses the music, off resumes it** (0.8.2) |
 
-The screen shows the collection (or "Вся музыка") and the mode at the top, ▶ or ‖ with the file name without extension over up to two lines, the place in the list, the elapsed time in large digits, running timers and the sleep timer. An alarm, a finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
+The screen shows the collection (or "Вся музыка") and the mode at the top, ▶ or ‖ with the file name without extension over up to two lines, the place in the list, the elapsed time in large digits, running timers and the sleep timer. The hourly chime and an alarm interrupt the music and it goes on afterwards from where it was (about half a second back), on the same output as before; music paused by hand stays paused and PLAY continues from the same place (0.9.7, as G1, agreed 2026-12-03). A finished timer, the birthday melody or an alarm preview interrupts the music; it then stays paused and PLAY restarts the track (as decided for G1 timers on 2026-11-26).
 
 **Alarm sound MUSIC (0.7.0):** the alarm editor turns through all tracks of the library and shows their names; the alarm keeps the chosen file (a hash of `collection/file`), so new files do not change it. RANDOM picks from all music.
 
@@ -213,7 +213,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Экран | Full-screen patterns, without text, changed with the TIMER encoder (turn or press) or 5-SETTINGS: white, 16 grey levels, checkerboard and its inverse, frame and cross, dim grey, black. White and dim grey show burnt-in or darker areas (the large digits age first), the checkerboard stuck pixels, black pixels that stay lit. |
 | Клавиши | The last key with its number (`4 Minus: нажата`, `… 120 мс`) and, for both encoders, the turn count and presses: wrong wiring or a swapped key shows at once. |
 | Светодиоды | Red, green, blue, white on all four, then a white dot running 1 → 4 (order and colour); at the current brightness. |
-| Звук | 440 Hz, 1 kHz, a sweep 100 Hz → 8 kHz in third-octave steps, the built-in bell; the TIMER encoder or 5 changes the sound, the volume encoder the volume. Rattles, distortion and dead ranges are heard. |
+| Звук | 440 Hz, 1 kHz, a sweep 50, 100, 200, 440 Hz, 1, 2, 3, 5, 8, 10, 12 kHz, one second each with the frequency on the screen (0.9.7), the built-in bell; the TIMER encoder or 5 changes the sound, the volume encoder the volume. Rattles, distortion and dead ranges are heard. |
 | SD-карта | File system, size, read speed (up to 128 KB of a chime file or track), corrected CRC errors, folder `PI2CLOCK`, chime sounds found (of 14), collections and tracks; a press measures again. |
 | Часы и датчики | RTC time and whether it was lost (RTC battery), temperature, humidity, pressure, Wi-Fi signal, Bluetooth speaker state (0.9.1), uptime. |
 

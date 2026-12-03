@@ -45,6 +45,7 @@ size_t card_read(void *dst, size_t count) {
 
 bool card_seek(uint32_t offset) { return media_open && f_lseek(&media, offset) == FR_OK; }
 uint32_t card_size(void) { return media_open ? (uint32_t)f_size(&media) : 0; }
+uint32_t card_tell(void) { return media_open ? (uint32_t)f_tell(&media) : 0; }
 
 bool card_exists(const char *path) {
     FILINFO fi;
