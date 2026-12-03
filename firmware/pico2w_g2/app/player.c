@@ -32,6 +32,8 @@ static uint32_t wav_left, wav_rate;          // bytes of sample data left
 static uint32_t wav_data_start, wav_data_len;   // the data chunk of the open file (0.9.7: resume)
 static uint32_t mp3_data_start;              // file offset of the first MP3 frame after the ID3 tag
 static player_mark_t start_mark;             // player_start_at(): where the next MP3/WAV start begins
+static player_mark_t lost_mark;              // where a sound stopped because the speaker went away
+static uint32_t lost_id;                     // ... and its player_id()
 static unsigned wav_channels;
 // Built-in bell strikes (0.6.0): partials of a church-bell-like tone with exponential decay
 #define BELL_PARTIALS 5
@@ -560,6 +562,12 @@ bool player_mark(player_mark_t *m) {
     return m->valid;
 }
 void player_start_at(const player_mark_t *m) { start_mark = *m; }
+bool player_lost_mark(uint32_t id, player_mark_t *m) {
+    bool ok = id && id == lost_id && lost_mark.valid;
+    if (ok) *m = lost_mark;
+    lost_id = 0; lost_mark.valid = false;
+    return ok;
+}
 
 static uint32_t starts;
 void player_stop(void) {
@@ -595,10 +603,16 @@ void player_service(void) {
     if (source == SRC_NONE || paused) return;
 #ifdef G2_ENABLE_BT
     if (out_bt) {
-        if (!clock_a2dp_stream_active()) { printf("[BT-OUT] speaker lost: %s stops\n", name); player_stop(); return; }
+        if (!clock_a2dp_stream_active()) {
+            printf("[BT-OUT] speaker lost: %s stops\n", name);
+            lost_id = player_id(); player_mark(&lost_mark);   // music goes on from here (0.9.8)
+            player_stop();
+            return;
+        }
         if (bt_stalled()) {
             printf("[BT-OUT] speaker takes no audio for 2 s: %s stops, the clock plays until it is back\n", name);
             bt_bad = true; bt_bad_us = time_us_64();
+            lost_id = player_id(); player_mark(&lost_mark);
             player_stop();
             return;
         }

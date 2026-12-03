@@ -763,7 +763,12 @@ static bool music_playing_now(void) { return mp.on && mp.id && player_id() == mp
 
 // The chime or an alarm takes the player: remember the place in the track (playing or paused by hand).
 static void music_interrupt(const char *why) {
-    if (!music_playing_now()) return;
+    if (!music_playing_now()) {
+        if (mp.on && !mr.pending)                  // 0.9.8: why nothing is remembered (test of 0.9.7)
+            printf("[MUSIC-RESUME] interrupt=%s: no music track playing (paused %d restart %d id %lu player %lu %s)\n", why,
+                   mp.paused, mp.restart, (unsigned long)mp.id, (unsigned long)player_id(), player_source());
+        return;
+    }
     bool was_paused = player_paused();
     mr.pending = player_mark(&mr.mark);
     mr.play = mr.pending && !was_paused;
@@ -813,6 +818,13 @@ static void music_service(uint64_t now) {
     if (audio_reserved() || alert_owner || finished_index() >= 0) {   // someone else took the output
         mp.paused = mp.restart = true;
         puts("[MUSIC] interrupted: paused, the track restarts on play");
+        return;
+    }
+    player_mark_t lost;
+    if (player_lost_mark(mp.id, &lost)) {              // the speaker went away: same track, from there (0.9.8)
+        mr.pending = true; mr.play = false; mr.track = mp.track; mr.mark = lost;
+        printf("[MUSIC-RESUME] speaker lost: track %u continues on the clock\n", mp.track + 1u);
+        if (!music_play_current()) puts("[MUSIC-RESUME] track cannot be opened: paused");
         return;
     }
     lib_play_next(&mp.play, true);                     // the track ended
@@ -1907,6 +1919,7 @@ static bool bt_volume_turn(int steps) {
 static void bt_boot(void) {
     async_context_t *c = bt_lock();
     clock_a2dp_set_volume(settings.bt_volume);
+    clock_a2dp_set_idle_pause(true);     // 0.9.8: no silence encoded and sent while the clock plays itself
     if (settings.bt_auto && settings.bt_addr[0]) {
         bool ok = clock_a2dp_select_target(settings.bt_addr);
         printf("[BT] saved speaker %s: %s\n", settings.bt_addr, ok ? "will connect" : "rejected");
@@ -1923,6 +1936,12 @@ static void bt_service(uint64_t now) {
     if (s && !streaming) clock_a2dp_set_volume(settings.bt_volume);
     bt_unlock(c);
     if (s != streaming) printf("[BT] speaker %s\n", s ? "connected: stream ready" : "disconnected");
+    // 0.9.8: music routed to the speaker but playing on the clock (speaker was away, or another speaker
+    // was chosen) moves to the speaker as soon as it streams, from the same place.
+    if (s && !streaming && settings.bt_route[BR_MUSIC] && music_playing_now() && !player_paused() && !player_on_bt()) {
+        music_interrupt("speaker");
+        printf("[MUSIC-RESUME] moves to the speaker\n");
+    }
     streaming = s;
     view.bt = (uint8_t)(settings.bt_addr[0] && (s || settings.bt_auto) ? (s ? 2 : 1) : 0);
     view.bt_name = settings.bt_name[0] ? settings.bt_name : settings.bt_addr;

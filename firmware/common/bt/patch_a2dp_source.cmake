@@ -679,6 +679,22 @@ static void clock_bitpool_poll(a2dp_media_sending_context_t *context){
     printf("[A2DP-PACKET] bitpool=%d %s (negotiated %d..%d)\n", bitpool, request == 0 ? "auto" : "manual", low, high);
     clock_payload_apply(context);
 }
+// G2 0.9.8: with nothing of ours to send (no PCM ring, tone or clip for 1 s), skip encoding and sending
+// silence. The SBC encoder and the radio traffic for silence cost enough time that sound played on the
+// clock's own amplifier dropped out while a speaker was connected. Off unless the firmware enables it
+// (G1 unchanged). The speaker keeps the stream; audio resumes with the next sound, without a backlog.
+static bool clock_idle_pause_enabled;
+static uint32_t clock_idle_since;
+void clock_a2dp_set_idle_pause(bool on){ clock_idle_pause_enabled = on; }
+static bool clock_idle_skip(a2dp_media_sending_context_t *context, uint32_t now){
+    if (!clock_idle_pause_enabled || clock_pcm_ring_active() || clock_clip_playing || clock_tone_samples_remaining){
+        clock_idle_since = now;
+        return false;
+    }
+    if (now - clock_idle_since < 1000u) return false;
+    context->samples_ready = 0;
+    return true;
+}
 static void clock_pacing_limit(uint32_t *samples_ready, uint32_t now){
     // Owe the speaker at most 300 ms (125 ms until OTA 28). With 7 frames per packet the link has
     // about 28 % spare packet rate, so a radio stall of this length is caught up within about a
@@ -1131,6 +1147,7 @@ set(_new_backlog [=[
     context->samples_ready += num_samples;
     clock_pacing_limit(&context->samples_ready, now);
     clock_payload_poll(context);
+    if (clock_idle_skip(context, now)) return;
 ]=])
 string(FIND "${_source}" "${_old_backlog}" _backlog_pos)
 if(_backlog_pos EQUAL -1)

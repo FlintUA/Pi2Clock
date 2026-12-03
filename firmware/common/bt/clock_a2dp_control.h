@@ -38,6 +38,8 @@ void clock_a2dp_boot_hold(bool hold);
 // otherwise gain applied to the outgoing SBC PCM. Never changes DFPlayer.
 // Current remote AVRCP level can be queried for smooth first encoder step.
 void clock_a2dp_set_volume(uint8_t level);
+// G2 0.9.8: stop encoding and sending silence 1 s after the last sound for the speaker (default off).
+void clock_a2dp_set_idle_pause(bool on);
 uint8_t clock_a2dp_volume(void);
 bool clock_a2dp_avrcp_available(void);
 uint8_t clock_a2dp_remote_volume(void); // 0..127, 255=not reported

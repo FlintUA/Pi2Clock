@@ -34,6 +34,8 @@ uint32_t player_position_s(void);                      // seconds decoded in the
 typedef struct { bool valid; uint32_t offset; uint64_t frames; } player_mark_t;
 bool player_mark(player_mark_t *m);
 void player_start_at(const player_mark_t *m);
+// 0.9.8: the place where sound "id" stopped because the speaker went away (once; false otherwise).
+bool player_lost_mark(uint32_t id, player_mark_t *m);
 void player_service(void);                             // call often from the main loop
 bool player_active(void);
 // Bluetooth speaker output (0.9.0): when routed and a speaker streams at 44.1 kHz, the next sound started
