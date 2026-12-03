@@ -22,80 +22,8 @@ static uint32_t served;
 static char clock_json[WD_CLOCK_JSON] = "{}";
 static char command[WD_COMMAND];
 
-// ---- the page (Russian; the clock's menu language is not followed yet) ---------------------------
-static const char page[] =
-"<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
-"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Pi2Clock G2</title><style>"
-"body{font:16px system-ui,sans-serif;margin:0;padding:0 16px 24px;max-width:520px;background:#f6f6f4;color:#222}"
-"nav{display:flex;gap:4px;position:sticky;top:0;background:#f6f6f4;padding:12px 0 8px}"
-"nav button{flex:1;background:#e4e4e0;color:#222}nav button.on{background:#1f5fa8;color:#fff}"
-"h1{font-size:13px;color:#666;font-weight:normal;margin:8px 0 0}h2{font-size:16px;margin:20px 0 8px}.m{color:#666;font-size:14px}"
-"#tm{font-size:56px;font-weight:600;letter-spacing:1px;margin:4px 0 0;font-variant-numeric:tabular-nums}"
-"ul{list-style:none;padding:0;margin:0}li,.card{background:#fff;border:1px solid #ddd;border-radius:6px;padding:10px;margin:6px 0}"
-"li{display:flex;justify-content:space-between;align-items:center;gap:8px}li.c{cursor:pointer}"
-".row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.big{font-size:28px;font-variant-numeric:tabular-nums}"
-"input{font:inherit;width:100%;box-sizing:border-box;padding:10px;border:1px solid #bbb;border-radius:6px;margin:4px 0 10px}"
-"input[type=range]{padding:0;border:0}input.n{width:5em;margin:0}"
-"button{font:inherit;padding:10px 14px;border:0;border-radius:6px;background:#1f5fa8;color:#fff}"
-"button.s{background:#ddd;color:#222;padding:8px 12px}button.w{background:#b3261e}#r{padding:10px;border-radius:6px;margin:12px 0;display:none}"
-".ok{background:#dff3df}.bad{background:#f7dede}.wait{background:#fff4d0}.ring{background:#f7dede;border-color:#b3261e}</style></head><body>"
-"<nav><button id=\"t0\" class=\"on\" onclick=\"tab(0)\">Часы</button><button id=\"t1\" onclick=\"tab(1)\">Wi-Fi</button></nav>"
-"<div id=\"p0\"><h1>Pi2Clock G2</h1><div id=\"tm\">--:--</div><div class=\"m\" id=\"dt\"></div>"
-"<div id=\"ring\"></div>"
-"<h2>Таймеры</h2><div id=\"tmr\"></div>"
-"<h2>Музыка</h2><div class=\"card\" id=\"mu\"></div>"
-"<h2>Громкость</h2><div class=\"card\"><div>Часы <b id=\"vv\"></b></div><input type=\"range\" id=\"vol\" min=\"0\" max=\"100\" step=\"2\" onchange=\"cmd('vol '+this.value)\">"
-"<div id=\"bvw\"><div>Колонка <b id=\"bv\"></b></div><input type=\"range\" id=\"bvol\" min=\"0\" max=\"30\" onchange=\"cmd('btvol '+this.value)\"></div></div></div>"
-"<div id=\"p1\" style=\"display:none\"><h1>Pi2Clock G2: домашний Wi-Fi</h1><div class=\"m\" id=\"v\"></div><div id=\"r\"></div>"
-"<h2>Сохранённые сети</h2><ul id=\"saved\"></ul>"
-"<h2>Добавить сеть</h2><button class=\"s\" id=\"sb\" onclick=\"scan()\">Найти сети</button><ul id=\"found\"></ul>"
-"<label>Имя сети<input id=\"ss\" autocomplete=\"off\" autocapitalize=\"none\"></label>"
-"<label>Пароль<input id=\"pw\" type=\"password\" autocomplete=\"off\"></label>"
-"<button onclick=\"add()\">Сохранить и подключить</button>"
-"<p class=\"m\">Часы проверят подключение (до 45 секунд). Если получится — сеть сохранится и часы останутся в ней. "
-"Если нет — часы вернутся туда, где были. Телефон при этом может потерять связь с часами: подключитесь снова и обновите страницу.</p></div>"
-"<script>"
-"var T=0,busy=0;function $(i){return document.getElementById(i)}"
-"function hx(s){return Array.from(new TextEncoder().encode(s)).map(b=>b.toString(16).padStart(2,'0')).join('')}"
-"function el(t,x,c){var e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e}"
-"function btn(x,c,f){var b=el('button',x,c);b.onclick=f;return b}"
-"async function post(u,b){var r=await fetch(u,{method:'POST',body:b});return r.json()}"
-"async function cmd(c){busy=1;try{await post('/api/cmd',c)}catch(e){}busy=0;setTimeout(clk,300)}"
-"function mmss(s){var h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}"
-"function tab(i){T=i;[0,1].forEach(function(k){$('p'+k).style.display=k==i?'':'none';$('t'+k).className=k==i?'on':''});if(i)load();else clk()}"
-"var SN={stopped:'остановлен',running:'идёт',paused:'пауза',finished:'готово!'};"
-"async function clk(){if(T||busy)return;var s;try{s=await (await fetch('/api/clock')).json()}catch(e){return}"
-"$('tm').textContent=s.time||'--:--';$('dt').textContent=[s.date,s.climate].filter(Boolean).join(' · ')+(s.alarm?' · будильник '+s.alarm:'');"
-"var r=$('ring');r.innerHTML='';if(s.ringing){var d=el('div','','card ring');d.append(el('div','Будильник '+s.ringing+' звонит','big'));"
-"var w=el('div','','row');w.append(btn('Стоп','w',function(){cmd('alarm stop')}),btn('Отложить','s',function(){cmd('alarm snooze')}));d.append(w);r.append(d)}"
-"var t=$('tmr');if(!t.contains(document.activeElement)){t.innerHTML='';s.timers.forEach(function(x,i){var d=el('div','','card'+(x.state=='finished'?' ring':''));"
-"d.append(el('div','Т'+(i+1)+': '+mmss(x.left)+' — '+SN[x.state],'big'));var w=el('div','','row');"
-"if(x.state=='finished')w.append(btn('Стоп','w',function(){cmd('timer ack')}));"
-"else{w.append(btn(x.state=='running'?'Пауза':'Старт','',function(){cmd('timer '+(i+1)+' toggle')}),btn('Сброс','s',function(){cmd('timer '+(i+1)+' reset')}));"
-"if(x.state=='stopped'){var n=el('input','');n.type='number';n.min=0;n.max=1439;n.value=Math.round(x.dur/60);n.className='n';"
-"w.append(n,el('span','мин'),btn('Задать','s',function(){cmd('timer '+(i+1)+' set '+Math.max(0,parseInt(n.value||0))*60)}))}}"
-"d.append(w);t.append(d)})}"
-"var m=$('mu'),u=s.music;m.innerHTML='';if(!u.on){m.append(el('div','Плеер закрыт','m'));var w0=el('div','','row');w0.append(btn('Открыть и играть','',function(){cmd('music open')}));m.append(w0)}"
-"else{m.append(el('div',(u.playing?'▶ ':'‖ ')+u.title));m.append(el('div',u.coll+' · '+u.pos+' / '+u.count+(u.out?' · '+u.out:''),'m'));"
-"var w1=el('div','','row');w1.append(btn('⏮','s',function(){cmd('music prev')}),btn(u.playing?'Пауза':'Играть','',function(){cmd('music toggle')}),"
-"btn('⏭','s',function(){cmd('music next')}),btn('Закрыть','s',function(){cmd('music close')}));m.append(w1)}"
-"if(document.activeElement!=$('vol'))$('vol').value=s.vol;$('vv').textContent=s.vol+' %';"
-"$('bvw').style.display=s.bt?'':'none';if(s.bt){if(document.activeElement!=$('bvol'))$('bvol').value=s.btvol;$('bv').textContent=s.bt+', '+s.btvol+' / 30'}}"
-"function show(s){var r=$('r'),m={testing:['wait','Проверяю подключение к «'+s.result_ssid+'»…'],"
-"ok:['ok','Подключено к «'+s.result_ssid+'». Сеть сохранена.'],failed:['bad','Не удалось подключиться к «'+s.result_ssid+'». Проверьте пароль.'],"
-"full:['bad','Уже сохранены две сети: сначала забудьте одну.']}[s.result];r.style.display=m?'block':'none';if(m){r.className=m[0];r.textContent=m[1]}}"
-"async function load(){if(!T)return;var s=await (await fetch('/api/state')).json();$('v').textContent=(s.direct?'Сеть часов '+s.ap:'Часы в домашней сети')+', версия '+s.version;"
-"var u=$('saved');u.innerHTML='';s.saved.forEach(function(n,i){if(!n)return;var li=el('li','');li.append(el('span',n+(i==s.current?' (основная)':'')));"
-"li.append(btn('Забыть','s',async function(){if(confirm('Забыть «'+n+'»?')){await post('/api/forget',''+(i+1));load()}}));u.append(li)});"
-"if(!u.children.length)u.append(el('li','Нет сохранённых сетей'));show(s);"
-"var f=$('found');f.innerHTML='';s.scan.forEach(function(n){var li=el('li','','c');li.append(el('span',n.ssid));"
-"li.append(el('span',n.rssi+' дБм'+(n.open?', открытая':'')));li.onclick=function(){$('ss').value=n.ssid;$('pw').focus()};f.append(li)});"
-"$('sb').textContent=s.scanning?'Поиск…':'Найти сети';if(s.scanning)setTimeout(load,1500)}"
-"async function scan(){await post('/api/scan','');setTimeout(load,1500)}"
-"async function add(){var s=$('ss').value,p=$('pw').value;"
-"if(!s){alert('Введите имя сети');return}if(p&&p.length<8){alert('Пароль Wi-Fi не короче 8 знаков');return}"
-"var r=await post('/api/add',hx(s)+' '+(p?hx(p):'-'));if(r.ok){$('pw').value='';load()}else alert('Не принято: '+r.error)}"
-"clk();setInterval(clk,1000);setInterval(load,5000)</script></body></html>";
+// ---- the page: web/index.html, gzip-compressed at build time into web_page.h (0.12.0) -------------
+#include "web_page.h"                         // web_page_gz[], web_page_gz_len
 
 // ---- small helpers --------------------------------------------------------------------------------
 static int hex_digit(char c) {
@@ -182,32 +110,66 @@ void wd_service(uint64_t now) {
     cyw43_arch_lwip_end();
 }
 
-// ---- HTTP: one request per connection, answered and closed ----------------------------------------
+// ---- HTTP: one request per connection, answered and closed -----------------------------------------
+// Answers longer than the TCP send buffer (the page, the settings, track lists) go out piece by piece
+// from the sent callback. The big JSON buffers are not rewritten while a connection still sends them.
 #define HTTP_CONNS 4
 #define HTTP_BUF 768
-typedef struct { struct tcp_pcb *pcb; uint16_t len; bool used; char buf[HTTP_BUF + 1]; } http_conn_t;
+typedef struct {
+    struct tcp_pcb *pcb; uint16_t len; bool used, closing;
+    const uint8_t *tx; uint32_t tx_left; int *tx_ref;     // body still to send; reference to release
+    char buf[HTTP_BUF + 1];
+} http_conn_t;
 static http_conn_t conns[HTTP_CONNS];
-static char out[2600];                          // JSON answers (the page is sent from flash)
+static char out[2600];                          // small JSON answers (copied into lwIP)
+static char settings_json[WD_SETTINGS_JSON] = "{}";
+static char tracks_json[WD_TRACKS_JSON] = "{}";
+static int settings_refs, tracks_refs;          // connections still sending them
+static int tracks_wanted = -2;                  // collection asked for by the page (-1 = all music)
+static int tracks_have = -3;                    // collection in tracks_json
 
+static void http_release(http_conn_t *c) {
+    if (c->tx_ref) { --*c->tx_ref; c->tx_ref = NULL; }
+    c->tx = NULL; c->tx_left = 0;
+}
 static void http_free(http_conn_t *c) {
+    http_release(c);
     if (c->pcb) {
-        tcp_arg(c->pcb, NULL); tcp_recv(c->pcb, NULL); tcp_err(c->pcb, NULL);
+        tcp_arg(c->pcb, NULL); tcp_recv(c->pcb, NULL); tcp_err(c->pcb, NULL); tcp_sent(c->pcb, NULL);
         if (tcp_close(c->pcb) != ERR_OK) tcp_abort(c->pcb);
     }
-    c->pcb = NULL; c->used = false; c->len = 0;
+    c->pcb = NULL; c->used = false; c->len = 0; c->closing = false;
 }
-static void send_text(http_conn_t *c, const char *status, const char *type, const char *body, size_t len) {
-    char head[200];
-    int h = snprintf(head, sizeof head, "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %u\r\nCache-Control: no-store\r\n"
-                     "Connection: close\r\n\r\n", status, type, (unsigned)len);
-    tcp_write(c->pcb, head, (u16_t)h, TCP_WRITE_FLAG_COPY);
-    size_t off = 0;
-    while (off < len) {                       // the page fits the send buffer (TCP_SND_BUF 8 x MSS)
-        u16_t part = (u16_t)(len - off > 1400u ? 1400u : len - off);
-        if (tcp_write(c->pcb, body + off, part, 0) != ERR_OK) break;   // body is static: no copy
-        off += part;
+static void http_push(http_conn_t *c) {          // as much of the body as the send buffer takes
+    while (c->tx_left) {
+        u16_t room = tcp_sndbuf(c->pcb);
+        if (room > 1400u) room = 1400u;
+        if (!room || tcp_sndqueuelen(c->pcb) >= TCP_SND_QUEUELEN - 1) break;
+        u16_t part = (u16_t)(c->tx_left < room ? c->tx_left : room);
+        if (tcp_write(c->pcb, c->tx, part, 0) != ERR_OK) break;    // no copy: static or reference-held
+        c->tx += part; c->tx_left -= part;
     }
     tcp_output(c->pcb);
+    if (!c->tx_left) http_release(c);
+}
+static err_t http_sent(void *arg, struct tcp_pcb *pcb, u16_t len) {
+    http_conn_t *c = arg;
+    (void)pcb; (void)len;
+    if (!c || !c->pcb) return ERR_OK;
+    if (c->tx_left) http_push(c);
+    if (!c->tx_left && c->closing && tcp_sndqueuelen(c->pcb) == 0) http_free(c);
+    return ERR_OK;
+}
+static void send_body(http_conn_t *c, const char *type, const void *body, uint32_t len, bool gzip, int *ref) {
+    char head[220];
+    int h = snprintf(head, sizeof head, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %lu\r\n%s"
+                     "Cache-Control: no-store\r\nConnection: close\r\n\r\n", type, (unsigned long)len,
+                     gzip ? "Content-Encoding: gzip\r\n" : "");
+    tcp_write(c->pcb, head, (u16_t)h, TCP_WRITE_FLAG_COPY);
+    c->tx = body; c->tx_left = len;
+    c->tx_ref = ref; if (ref) ++*ref;
+    tcp_sent(c->pcb, http_sent);
+    http_push(c);
 }
 static void send_json(http_conn_t *c, const char *json) {
     char head[160];
@@ -224,7 +186,7 @@ static void redirect(http_conn_t *c) {
     tcp_write(c->pcb, r, sizeof r - 1u, 0);
     tcp_output(c->pcb);
 }
-static void handle(http_conn_t *c, const char *method, const char *path, const char *host, const char *body) {
+static void handle(http_conn_t *c, const char *method, const char *path, const char *query, const char *host, const char *body) {
     ++served;
     bool post = !strcmp(method, "POST");
     if (strcmp(path, "/api/clock") && strcmp(path, "/api/state"))      // the page polls these every 1 and 5 s
@@ -252,13 +214,21 @@ static void handle(http_conn_t *c, const char *method, const char *path, const c
         if (slot < 1u || slot > WD_SAVED || pending.kind != WD_REQ_NONE) send_json(c, "{\"ok\":false,\"error\":\"slot\"}");
         else { pending = (wd_request_t){WD_REQ_FORGET, {{0}, {0}}, slot - 1u}; send_json(c, "{\"ok\":true}"); }
     } else if (!strcmp(path, "/api/clock")) send_json(c, clock_json);
+    else if (!strcmp(path, "/api/settings")) send_body(c, "application/json", settings_json, (uint32_t)strlen(settings_json), false, &settings_refs);
+    else if (!strcmp(path, "/api/tracks")) {           // ?c=N (collection index, -1 all music)
+        int coll = query && !strncmp(query, "c=", 2) ? atoi(query + 2) : -1;
+        tracks_wanted = coll;
+        if (tracks_have == coll && tracks_json[0] == '{' && tracks_json[1] != '}')
+            send_body(c, "application/json", tracks_json, (uint32_t)strlen(tracks_json), false, &tracks_refs);
+        else send_json(c, "{\"pending\":true}");
+    }
     else if (post && !strcmp(path, "/api/cmd")) {
         size_t n = strlen(body);
         bool ok = n > 0 && n < sizeof command && !command[0];
         for (size_t i = 0; ok && i < n; ++i) if ((unsigned char)body[i] < 32u || (unsigned char)body[i] > 126u) ok = false;
         if (ok) memcpy(command, body, n + 1);
         send_json(c, ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"busy or not valid\"}");
-    } else send_text(c, "200 OK", "text/html; charset=utf-8", page, sizeof page - 1u);   // any other path: the page
+    } else send_body(c, "text/html; charset=utf-8", web_page_gz, web_page_gz_len, true, NULL);   // any other path: the page
 }
 static void http_try(http_conn_t *c) {
     char *end = strstr(c->buf, "\r\n\r\n");
@@ -274,7 +244,7 @@ static void http_try(http_conn_t *c) {
     char method[8] = {0}, path[48] = {0};
     if (sscanf(c->buf, "%7s %47s", method, path) != 2) { http_free(c); return; }
     char *q = strchr(path, '?');
-    if (q) *q = 0;
+    if (q) *q++ = 0;
     char host[48] = {0};
     char *h = strstr(c->buf, "\r\nHost:");
     if (!h) h = strstr(c->buf, "\r\nhost:");
@@ -284,9 +254,11 @@ static void http_try(http_conn_t *c) {
         unsigned k = 0;
         while (k < sizeof host - 1u && h[k] && h[k] != '\r' && h[k] != ':') { host[k] = h[k]; ++k; }
     }
-    handle(c, method, path, host, body);
+    handle(c, method, path, q, host, body);
     memset(c->buf, 0, sizeof c->buf);              // a password may have been in it
-    http_free(c);
+    c->len = 0;
+    if (c->tx_left) c->closing = true;             // http_sent closes when all is sent
+    else http_free(c);
 }
 static err_t http_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err) {
     http_conn_t *c = arg;
@@ -301,13 +273,13 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err
         tcp_recved(pcb, p->tot_len);
     }
     pbuf_free(p);
-    if (c->pcb) http_try(c);
+    if (c->pcb && !c->closing) http_try(c);
     return ERR_OK;
 }
 static void http_err(void *arg, err_t err) {
     http_conn_t *c = arg;
     (void)err;
-    if (c) { c->pcb = NULL; c->used = false; c->len = 0; }    // the pcb is already gone
+    if (c) { http_release(c); c->pcb = NULL; c->used = false; c->len = 0; c->closing = false; }   // the pcb is gone
 }
 static err_t http_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     (void)arg;
@@ -430,6 +402,26 @@ void wd_publish_clock(const char *json) {
     cyw43_arch_lwip_begin();
     snprintf(clock_json, sizeof clock_json, "%s", json);
     cyw43_arch_lwip_end();
+}
+bool wd_publish_settings(const char *json) {
+    cyw43_arch_lwip_begin();
+    bool ok = settings_refs == 0;
+    if (ok) snprintf(settings_json, sizeof settings_json, "%s", json);
+    cyw43_arch_lwip_end();
+    return ok;
+}
+int wd_tracks_wanted(void) {
+    cyw43_arch_lwip_begin();
+    int w = tracks_wanted == tracks_have ? -2 : tracks_wanted;
+    cyw43_arch_lwip_end();
+    return w;
+}
+bool wd_publish_tracks(int coll, const char *json) {
+    cyw43_arch_lwip_begin();
+    bool ok = tracks_refs == 0;
+    if (ok) { snprintf(tracks_json, sizeof tracks_json, "%s", json); tracks_have = coll; }
+    cyw43_arch_lwip_end();
+    return ok;
 }
 bool wd_take_command(char *out, unsigned size) {
     cyw43_arch_lwip_begin();

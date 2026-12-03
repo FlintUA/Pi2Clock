@@ -248,7 +248,10 @@ static void bt_list_open(void);
 static void bt_connect_toggle(void);
 static void bt_forget(void);
 static bool bt_volume_turn(int steps);
-static void net_list_open(void);          // the volume encoder sets the speaker volume when it plays
+static void net_list_open(void);
+#ifdef G2_ENABLE_BT
+static void bt_web_service(void);
+#endif          // the volume encoder sets the speaker volume when it plays
 
 static void alert_update(uint64_t now) {
     int f = finished_index();
@@ -2121,8 +2124,94 @@ static void bt_service(uint64_t now) {
         bt_volume_save_ms = 0; settings_save(&settings);
         printf("[BT] speaker volume %u/30 saved\n", settings.bt_volume);
     }
+    bt_web_service();
+}
+
+// ---- Bluetooth on the phone page (0.12.0) -----------------------------------------------------------
+static bool bt_web_searched;                    // a search from the page dropped the saved speaker
+static void bt_web_service(void) {              // the search ended: connect the saved speaker again
+    if (!bt_web_searched) return;
+    async_context_t *c = bt_lock();
+    bool active = clock_a2dp_scan_active();
+    if (!active && settings.bt_auto && settings.bt_addr[0] && !clock_a2dp_target()[0]) clock_a2dp_select_target(settings.bt_addr);
+    bt_unlock(c);
+    if (!active) bt_web_searched = false;
+}
+static bool bt_web(const char *c) {             // "bt scan|stop|disconnect|connect ADDR|forget ADDR"
+    if (!radio_ok) return false;
+    char addr[18] = "";
+    if (!strcmp(c, "bt scan")) {
+        async_context_t *k = bt_lock(); bool ok = clock_a2dp_scan_start(); bt_unlock(k);
+        if (ok) bt_web_searched = true;
+        return ok;
+    }
+    if (!strcmp(c, "bt stop")) { async_context_t *k = bt_lock(); clock_a2dp_scan_stop(); bt_unlock(k); return true; }
+    if (!strcmp(c, "bt disconnect")) {
+        if (!settings.bt_addr[0]) return false;
+        async_context_t *k = bt_lock(); clock_a2dp_disconnect(); bt_unlock(k);
+        settings.bt_auto = 0; settings_save(&settings);
+        return true;
+    }
+    if (sscanf(c, "bt connect %17s", addr) == 1) {
+        char name[32] = "";
+        if (!strcmp(addr, settings.bt_addr)) snprintf(name, sizeof name, "%s", settings.bt_name);
+        for (unsigned i = 0; i < 3u; ++i) if (!strcmp(addr, settings.bt_saved[i].addr)) snprintf(name, sizeof name, "%s", settings.bt_saved[i].name);
+        async_context_t *k = bt_lock();
+        clock_bt_device_t d;
+        for (unsigned i = 0, n = clock_a2dp_scan_count(); i < n; ++i)
+            if (clock_a2dp_scan_get(i, &d) && !strcasecmp(d.address, addr) && d.name[0]) snprintf(name, sizeof name, "%s", d.name);
+        bool ok = clock_a2dp_select_target(addr);
+        bt_unlock(k);
+        if (ok) bt_save_choice(addr, name, true);
+        bt_web_searched = false;
+        return ok;
+    }
+    if (sscanf(c, "bt forget %17s", addr) == 1) {
+        if (!strcmp(addr, settings.bt_addr)) { bt_forget(); return true; }
+        for (unsigned i = 0; i < 3u; ++i)
+            if (!strcmp(addr, settings.bt_saved[i].addr)) {
+                async_context_t *k = bt_lock(); clock_a2dp_forget(addr); bt_unlock(k);
+                memmove(&settings.bt_saved[i], &settings.bt_saved[i + 1], (2u - i) * sizeof settings.bt_saved[0]);
+                memset(&settings.bt_saved[2], 0, sizeof settings.bt_saved[2]);
+                settings_save(&settings);
+                return true;
+            }
+        return false;
+    }
+    return false;
+}
+static int bt_web_json(char *out, size_t cap) {  // the speakers for the settings JSON
+    char a[40], n[64];
+    int k = snprintf(out, cap, "{\"avail\":%s,", radio_ok ? "true" : "false");
+    async_context_t *c = bt_lock();
+    bool scan = clock_a2dp_scan_active();
+    k += snprintf(out + k, cap - (size_t)k, "\"scan\":%s,\"auto\":%u,\"cur\":", scan ? "true" : "false", settings.bt_auto);
+    if (settings.bt_addr[0]) {
+        wd_json_str(a, sizeof a, settings.bt_addr); wd_json_str(n, sizeof n, settings.bt_name);
+        k += snprintf(out + k, cap - (size_t)k, "{\"a\":%s,\"n\":%s}", a, n);
+    } else k += snprintf(out + k, cap - (size_t)k, "null");
+    k += snprintf(out + k, cap - (size_t)k, ",\"saved\":[");
+    for (unsigned i = 0, first = 1; i < 3u; ++i) {
+        if (!settings.bt_saved[i].addr[0]) continue;
+        wd_json_str(a, sizeof a, settings.bt_saved[i].addr); wd_json_str(n, sizeof n, settings.bt_saved[i].name);
+        k += snprintf(out + k, cap - (size_t)k, "%s{\"a\":%s,\"n\":%s}", first ? "" : ",", a, n);
+        first = 0;
+    }
+    k += snprintf(out + k, cap - (size_t)k, "],\"found\":[");
+    clock_bt_device_t d;
+    for (unsigned i = 0, m = clock_a2dp_scan_count(); i < m && (size_t)k + 120u < cap; ++i) {
+        if (!clock_a2dp_scan_get(i, &d)) continue;
+        wd_json_str(a, sizeof a, d.address); wd_json_str(n, sizeof n, d.name);
+        k += snprintf(out + k, cap - (size_t)k, "%s{\"a\":%s,\"n\":%s,\"k\":%s}", i ? "," : "", a, n,
+                      clock_a2dp_has_link_key(d.address) ? "true" : "false");
+    }
+    bt_unlock(c);
+    k += snprintf(out + k, cap - (size_t)k, "]}");
+    return k;
 }
 #else
+static bool bt_web(const char *c) { (void)c; return false; }
+static int bt_web_json(char *out, size_t cap) { return snprintf(out, cap, "{\"avail\":false,\"scan\":false,\"auto\":0,\"cur\":null,\"saved\":[],\"found\":[]}"); }
 static void bt_set_volume(uint8_t level) { (void)level; }
 static unsigned bt_state(void) { return 0; }
 static void bt_list_open(void) { menu_say(T_RADIO_OFF, true); feedback(false); }
@@ -2195,71 +2284,225 @@ static void net_list_draw(void) {
     ui_menu(&m);
 }
 
-// ---- The clock on the phone page (0.11.0, part 1 of the G1-like page): overview, timers, a ringing
-// alarm, the player and the volumes. The state goes to the page as JSON every second; the page sends
-// one command at a time ("timer 1 toggle"), carried out here as if from the keys.
+// ---- The clock on the phone page (0.11.0; G1 design and all fitting blocks 0.12.0) -----------------
+// /api/clock: the live state every second. /api/settings: settings, alarms, birthdays, speakers and
+// collections, published again when they change ("rev"). /api/tracks?c=N: the tracks of a collection.
+// The page sends one command at a time; web_command() carries it out as if from the keys or the menu.
+static uint32_t web_rev;                        // changes with the settings or the speaker list
+static uint32_t web_hash(const void *p, size_t n) {
+    const uint8_t *b = p; uint32_t h = 2166136261u;
+    while (n--) { h ^= *b++; h *= 16777619u; }
+    return h;
+}
+static uint64_t boot_ms;                        // uptime on the page: from the start of main()
+static void quiet_press(void);
 static void web_publish(uint64_t now) {
     static uint64_t next_ms;
     static char json[WD_CLOCK_JSON];
     if (!radio_ok || (now && now < next_ms)) return;
     if (!now) now = to_ms_since_boot(get_absolute_time());     // 0: at once (after a command)
     next_ms = now + 1000u;
-    char date[40] = "", clim[48] = "", alarm[24] = "", title[160], coll[100], bt[48];
     const ds1302_datetime_t *t = trusted_local();
-    if (t) snprintf(date, sizeof date, "%s %02u.%02u.%04u", i18n_weekday(t->weekday), t->day, t->month, t->year);
+    char clim[96] = "null", next[64] = "null", snooze[48] = "null", title[160], coll[100], bt[64];
     if (view.climate) {
-        int n = snprintf(clim, sizeof clim, "%.1f °C", (double)view.celsius);
-        if (view.humidity_valid) n += snprintf(clim + n, sizeof clim - (size_t)n, ", %.0f %%", (double)view.humidity);
-        snprintf(clim + n, sizeof clim - (size_t)n, ", %.0f гПа", (double)view.hpa);
+        int k = snprintf(clim, sizeof clim, "{\"t\":%.1f,\"p\":%.0f,\"h\":", (double)view.celsius, (double)view.hpa);
+        if (view.humidity_valid) snprintf(clim + k, sizeof clim - (size_t)k, "%.0f}", (double)view.humidity);
+        else snprintf(clim + k, sizeof clim - (size_t)k, "null}");
     }
-    ds1302_datetime_t next;
-    if (t && alarm_next_occurrence(settings.alarms, t, &next) >= 0)
-        snprintf(alarm, sizeof alarm, "%s %02u:%02u", i18n_weekday(next.weekday), next.hour, next.minute);
+    ds1302_datetime_t nx;
+    int na = t ? alarm_next_occurrence(settings.alarms, t, &nx) : -1;
+    if (na >= 0) snprintf(next, sizeof next, "{\"n\":%d,\"at\":\"%04u-%02u-%02uT%02u:%02u\"}", na + 1, nx.year, nx.month, nx.day, nx.hour, nx.minute);
+    int z = g2_alarms_next_snooze(&alarms);
+    if (z >= 0) snprintf(snooze, sizeof snooze, "{\"n\":%d,\"at\":\"%02u:%02u\"}", z + 1, alarms.snooze[z].hour, alarms.snooze[z].minute);
     bool playing = music_playing_now() && !player_paused();
     wd_json_str(title, sizeof title, mp.on ? mp.title : "");
-    wd_json_str(coll, sizeof coll, mp.on ? (mp.coll >= 0 ? lib_coll_name(&lib, (unsigned)mp.coll) : T(T_ALL_MUSIC)) : "");
+    wd_json_str(coll, sizeof coll, mp.on && mp.coll >= 0 ? lib_coll_name(&lib, (unsigned)mp.coll) : "");
     unsigned bts = bt_state();
-    wd_json_str(bt, sizeof bt, bts == 2 ? (settings.bt_name[0] ? settings.bt_name : settings.bt_addr) : "");
-    char dq[48], cq[64], aq[32];
-    wd_json_str(dq, sizeof dq, date); wd_json_str(cq, sizeof cq, clim); wd_json_str(aq, sizeof aq, alarm);
+    wd_json_str(bt, sizeof bt, bts ? (settings.bt_name[0] ? settings.bt_name : settings.bt_addr) : "");
+    bool bt_scan = false;
+#ifdef G2_ENABLE_BT
+    { async_context_t *c = bt_lock(); bt_scan = clock_a2dp_scan_active(); bt_unlock(c); }
+#endif
+    network_reference_status_t ref = network_time_reference_status(now);
     static const char *const st[] = {"stopped", "running", "paused", "finished"};
-    int n = snprintf(json, sizeof json, "{\"time\":\"%02u:%02u:%02u\",\"date\":%s,\"climate\":%s,\"alarm\":%s,\"ringing\":%d,\"timers\":[",
-                     view.local.hour, view.local.minute, view.local.second, dq, cq, aq, alarms.ringing + 1);
+    int f = finished_index();
+    int n = snprintf(json, sizeof json,
+                     "{\"time\":\"%02u:%02u:%02u\",\"date\":\"%04u-%02u-%02u\",\"wd\":%u,\"rtc\":%s,\"clim\":%s,\"ring\":%d,"
+                     "\"snooze\":%s,\"next\":%s,\"quiet\":%s,\"tfin\":%d,\"timers\":[",
+                     view.local.hour, view.local.minute, view.local.second, view.local.year, view.local.month, view.local.day,
+                     view.local.weekday ? view.local.weekday : 1u, t ? "true" : "false", clim, alarms.ringing + 1, snooze, next,
+                     quiet_active(&quiet) ? "true" : "false", f + 1);
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
         n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"state\":\"%s\",\"left\":%lu,\"dur\":%lu}", i ? "," : "",
                       st[timers[i].state], (unsigned long)g2_timer_remaining_s(&timers[i], now), (unsigned long)timers[i].duration_s);
     n += snprintf(json + n, sizeof json - (size_t)n,
-                  "],\"music\":{\"on\":%s,\"playing\":%s,\"title\":%s,\"coll\":%s,\"pos\":%u,\"count\":%u,\"out\":\"%s\"},"
-                  "\"vol\":%u,\"bt\":%s,\"btvol\":%u}", mp.on ? "true" : "false", playing ? "true" : "false", title, coll,
-                  mp.play.pos + 1u, mp.play.count, music_playing_now() ? (player_on_bt() ? "колонка" : "часы") : "",
-                  settings.volume, bt, settings.bt_volume);
+                  "],\"music\":{\"on\":%s,\"playing\":%s,\"title\":%s,\"coll\":%s,\"pos\":%u,\"count\":%u,\"out\":\"%s\","
+                  "\"sleep\":%u,\"sleep_preset\":%u},\"vol\":%u,\"bt\":{\"st\":%u,\"name\":%s,\"vol\":%u},\"bt_scan\":%s,"
+                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu}",
+                  mp.on ? "true" : "false", playing ? "true" : "false", title, coll, mp.play.pos + 1u, mp.play.count,
+                  music_playing_now() ? (player_on_bt() ? "speaker" : "clock") : "",
+                  mp.on ? music_sleep_minutes(&mp.sleep, now) : 0u, mp.on ? mp.sleep.preset : 0u,
+                  settings.volume, bts, bt, settings.bt_volume, bt_scan ? "true" : "false",
+                  net.direct ? "true" : "false", ref.synced ? "true" : "false", (unsigned long)((now - boot_ms) / 1000u),
+                  (unsigned long)web_rev);
     if (n > 0 && (size_t)n < sizeof json) wd_publish_clock(json);
+}
+
+// Settings values by the names the page uses (menu units where the clock menu has the setting).
+typedef struct { const char *name; menu_item_t item; } web_key_t;
+static const web_key_t web_keys[] = {
+    {"lang", MI_LANGUAGE}, {"face", MI_FACE}, {"font", MI_FONT}, {"bright", MI_BRIGHTNESS}, {"bright_night", MI_BRIGHTNESS_NIGHT},
+    {"flip", MI_FLIP}, {"shift", MI_SHIFT}, {"led", MI_LED_BRIGHTNESS}, {"led_night", MI_LED_NIGHT},
+    {"quiet_on", MI_QUIET_ON}, {"quiet_start", MI_QUIET_START}, {"quiet_end", MI_QUIET_END},
+    {"qa_alarm", MI_QA_ALARM}, {"qa_timer", MI_QA_TIMER}, {"qa_chime", MI_QA_CHIME}, {"qa_half", MI_QA_HALF},
+    {"qa_birthday", MI_QA_BIRTHDAY}, {"chime", MI_CHIME}, {"chime_melody", MI_CHIME_MELODY}, {"half", MI_HALF},
+    {"chime_vol", MI_CHIME_VOLUME}, {"bt_vol", MI_BT_VOLUME}, {"r_music", MI_BT_R_MUSIC}, {"r_chime", MI_BT_R_CHIME},
+    {"r_alarm", MI_BT_R_ALARM}, {"r_timer", MI_BT_R_TIMER},
+};
+static void web_publish_settings(uint64_t now) {
+    static uint64_t next_ms;
+    static uint32_t published = 0xFFFFFFFFu;
+    static char json[WD_SETTINGS_JSON];
+    if (!radio_ok || now < next_ms) return;
+    next_ms = now + 1000u;
+    char bt[1400];
+    int bn = bt_web_json(bt, sizeof bt);
+    uint32_t rev = web_hash(&settings, sizeof settings) ^ web_hash(bt, (size_t)(bn > 0 ? bn : 0)) ^ lib.ntrack * 2654435761u;
+    web_rev = rev;
+    if (rev == published) return;
+    menu_ctx_t c;
+    menu_fill_ctx(&c);
+    int n = snprintf(json, sizeof json, "{\"rev\":%lu,\"model\":\"%s\",\"version\":\"%s\",\"build\":\"%s\",\"card\":%s,\"tracks\":%u,"
+                     "\"sensor\":%s,\"coll\":%d,\"v\":{\"vol\":%u,\"alarm_vol\":%u,\"alarm_ramp\":%u,\"music_mode\":%u",
+                     (unsigned long)rev, CLOCK_DEVICE_MODEL, G2_FIRMWARE_VERSION, __DATE__, sd_ok ? "true" : "false", lib.ntrack,
+                     bme280_present() ? "true" : "false",
+                     settings.music_coll_id ? lib_find_coll_id(&lib, settings.music_coll_id) : -1,
+                     settings.volume, settings.alarm_volume, settings.alarm_ramp, settings.music_mode);
+    for (unsigned i = 0; i < COUNT_OF(web_keys); ++i)
+        n += snprintf(json + n, sizeof json - (size_t)n, ",\"%s\":%d", web_keys[i].name, c.value[web_keys[i].item]);
+    n += snprintf(json + n, sizeof json - (size_t)n, "},\"alarms\":[");
+    for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) {
+        const alarm_entry_t *a = &settings.alarms[i];
+        int t = track_of_id(settings.alarm_track_id[i]);
+        char tn[140] = "\"\"";
+        if (t >= 0) { char title[100]; lib_track_title(&lib, (unsigned)t, title, sizeof title); wd_json_str(tn, sizeof tn, title); }
+        n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"en\":%d,\"h\":%u,\"m\":%u,\"days\":%u,\"sound\":%u,\"track\":%d,"
+                      "\"coll\":%d,\"tname\":%s}", i ? "," : "", a->enabled ? 1 : 0, a->hour, a->minute, a->weekdays, (unsigned)a->sound,
+                      t + 1, t >= 0 ? (int)lib_track_coll(&lib, (unsigned)t) : -1, tn);
+    }
+    n += snprintf(json + n, sizeof json - (size_t)n, "],\"bdays\":[");
+    for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) {
+        const birthday_t *b = &settings.birthdays[i];
+        n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"en\":%d,\"d\":%u,\"mo\":%u,\"y\":%u,\"h\":%u,\"m\":%u}", i ? "," : "",
+                      b->enabled ? 1 : 0, b->day, b->month, b->birth_year, b->hour, b->minute);
+    }
+    n += snprintf(json + n, sizeof json - (size_t)n, "],\"colls\":[");
+    for (unsigned i = 0, first = 1; i < lib.ncoll && (size_t)n + 200u < sizeof json - (size_t)bn; ++i) {
+        if (!lib.coll[i].count) continue;
+        char cn[120];
+        wd_json_str(cn, sizeof cn, lib_coll_name(&lib, i));
+        n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"i\":%u,\"name\":%s,\"n\":%u}", first ? "" : ",", i, cn, lib.coll[i].count);
+        first = 0;
+    }
+    n += snprintf(json + n, sizeof json - (size_t)n, "],\"bt\":%s}", bt);
+    if (n > 0 && (size_t)n < sizeof json && wd_publish_settings(json)) published = rev;
+}
+static void web_publish_tracks(void) {
+    static char json[WD_TRACKS_JSON];
+    int coll = radio_ok ? wd_tracks_wanted() : -2;
+    if (coll < -1 || coll >= (int)lib.ncoll) return;
+    unsigned first, count;
+    lib_range(&lib, coll, &first, &count);
+    int n = snprintf(json, sizeof json, "{\"c\":%d,\"tracks\":[", coll);
+    unsigned i = 0;
+    for (; i < count && (size_t)n + 200u < sizeof json; ++i) {
+        char title[100], tq[140];
+        lib_track_title(&lib, first + i, title, sizeof title);
+        wd_json_str(tq, sizeof tq, title);
+        n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"t\":%u,\"n\":%s}", i ? "," : "", first + i + 1u, tq);
+    }
+    n += snprintf(json + n, sizeof json - (size_t)n, "],\"more\":%u}", count - i);
+    wd_publish_tracks(coll, json);
+}
+
+static bool web_set(const char *name, int v) {
+    if (!strcmp(name, "vol")) { if (v < 0 || v > 100) return false; settings.volume = (uint8_t)v; audio_out_volume(settings.volume); settings_save(&settings); return true; }
+    if (!strcmp(name, "alarm_vol")) { if (v < 0 || v > 100) return false; settings.alarm_volume = (uint8_t)v; settings_save(&settings); return true; }
+    if (!strcmp(name, "alarm_ramp")) { settings.alarm_ramp = v ? 1 : 0; settings_save(&settings); return true; }
+    if (!strcmp(name, "music_mode")) {
+        if (v < 0 || v > 2) return false;
+        settings.music_mode = (uint8_t)v; mp.play.mode = (lib_mode_t)v; settings_save(&settings); return true;
+    }
+    for (unsigned i = 0; i < COUNT_OF(web_keys); ++i) {
+        if (strcmp(name, web_keys[i].name)) continue;
+        const menu_item_info_t *in = menu_info(web_keys[i].item);
+        if (!in || v < in->min || v > in->max) return false;
+        menu_handle((menu_result_t){.kind = MENU_R_COMMIT, .item = web_keys[i].item, .value = v});   // as the menu saves it
+        return true;
+    }
+    return false;
 }
 
 static void web_command(void) {
     char c[WD_COMMAND];
     if (!radio_ok || !wd_take_command(c, sizeof c)) return;
     uint64_t now = to_ms_since_boot(get_absolute_time());
-    unsigned n = 0, v = 0;
-    char what[12] = "";
+    unsigned n = 0, v = 0, a[8];
+    int iv = 0;
+    char what[16] = "";
     bool ok = true;
     printf("[WEB] %s\n", c);
     last_input_ms = now;
-    if (sscanf(c, "timer %u %11s %u", &n, what, &v) >= 2 && n >= 1 && n <= G2_TIMER_COUNT) {
+    if (sscanf(c, "timer %u %15s %u", &n, what, &v) >= 2 && n >= 1 && n <= G2_TIMER_COUNT) {
         g2_timer_t *tm = &timers[n - 1];
         if (!strcmp(what, "toggle")) ok = g2_timer_toggle(tm, now);
         else if (!strcmp(what, "reset")) g2_timer_reset(tm);
-        else if (!strcmp(what, "set")) ok = g2_timer_set_duration(tm, v);
-        else ok = false;
+        else if (!strcmp(what, "set")) {
+            if (tm->state == G2_TIMER_FINISHED) g2_timer_acknowledge(tm);
+            if (tm->state != G2_TIMER_STOPPED) g2_timer_reset(tm);
+            ok = g2_timer_set_duration(tm, v);
+            if (ok) { settings.timer_s[n - 1] = v; settings_save(&settings); }
+        } else ok = false;
         selected = n - 1;
     } else if (!strcmp(c, "timer ack")) {
         int f = finished_index();
         if (f >= 0) { g2_timer_acknowledge(&timers[f]); if (finished_index() < 0 && alert_owner) { player_stop(); alert_owner = false; } }
         else ok = false;
-    } else if (!strcmp(c, "alarm stop") || !strcmp(c, "alarm snooze")) {
-        if (alarms.ringing < 0) ok = false;
-        else if (c[6] == 's' && c[7] == 't') { g2_alarms_stop(&alarms); player_stop(); }
-        else { g2_alarms_snooze(&alarms, now, trusted_local()); player_stop(); }
+    } else if (!strcmp(c, "alarm stop")) {
+        if (alarms.ringing < 0) ok = false; else { g2_alarms_stop(&alarms); player_stop(); }
+    } else if (!strcmp(c, "alarm snooze")) {
+        if (alarms.ringing < 0) ok = false; else { g2_alarms_snooze(&alarms, now, trusted_local()); player_stop(); }
+    } else if (sscanf(c, "alarm %u %u %u %u %u %u %u", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5], &a[6]) == 7) {
+        // alarm N EN HH MM DAYS SOUND TRACK (TRACK: library position 1.., 0 none)
+        unsigned i = a[0] - 1u;
+        if (a[0] < 1 || a[0] > CLOCK_ALARM_COUNT || a[2] > 23 || a[3] > 59 || !a[4] || a[4] > 127 || a[5] > 2 || a[6] > lib.ntrack ||
+            (a[5] == ALARM_SOUND_MUSIC && !a[6])) ok = false;
+        else {
+            alarm_entry_t e = settings.alarms[i];
+            e.enabled = a[1] != 0; e.hour = (uint8_t)a[2]; e.minute = (uint8_t)a[3]; e.weekdays = (uint8_t)a[4];
+            e.sound = (alarm_sound_t)a[5];
+            if (a[6]) { e.track = (uint8_t)((a[6] - 1u) % 255u + 1u); settings.alarm_track_id[i] = lib_track_id(&lib, a[6] - 1u); }
+            save_alarm(i, &e);
+        }
+    } else if (sscanf(c, "bday %u %u %u %u %u %u %u", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5], &a[6]) == 7) {
+        // bday N EN DD MM YYYY HH MM (YYYY 0: no year)
+        if (a[0] < 1 || a[0] > CLOCK_BIRTHDAY_COUNT || a[5] > 23 || a[6] > 59) ok = false;
+        else {
+            birthday_t b = {.enabled = a[1] != 0, .month = (uint8_t)a[3], .day = (uint8_t)a[2], .hour = (uint8_t)a[5],
+                            .minute = (uint8_t)a[6], .last_year = 0, .birth_year = (uint16_t)a[4]};
+            const birthday_t *old = &settings.birthdays[a[0] - 1];
+            if (old->month == b.month && old->day == b.day) b.last_year = old->last_year;   // already played this year
+            ok = birthday_valid(&b);
+            if (ok) { settings.birthdays[a[0] - 1] = b; settings_save(&settings); }
+        }
+    } else if (sscanf(c, "time %u %u %u %u %u %u", &a[0], &a[1], &a[2], &a[3], &a[4], &a[5]) == 6) {
+        ds1302_datetime_t t = {(uint16_t)a[0], (uint8_t)a[1], (uint8_t)a[2], 0, (uint8_t)a[3], (uint8_t)a[4], (uint8_t)a[5]};
+        ok = a[0] >= 2000 && a[0] <= 2099 && a[1] >= 1 && a[1] <= 12 && a[2] >= 1 && a[2] <= 31 && a[3] < 24 && a[4] < 60 && a[5] < 60 &&
+             clock_berlin_local_valid(&t) && rtc_write_local(&t);
+        if (ok) { network_time_manual_adjusted(); printf("[RTC] set from the page to %04u-%02u-%02u %02u:%02u:%02u\n", a[0], a[1], a[2], a[3], a[4], a[5]); }
+    } else if (!strcmp(c, "ntp")) {
+        ok = network_time_home_status(now).state == NETWORK_HOME_READY;
+        if (ok) network_time_request();
     } else if (!strncmp(c, "music ", 6)) {
         const char *m = c + 6;
         if (!strcmp(m, "open")) music_open();
@@ -2267,19 +2510,40 @@ static void web_command(void) {
         else if (!strcmp(m, "next")) music_step(1);
         else if (!strcmp(m, "prev")) music_step(-1);
         else if (!strcmp(m, "close")) music_close();
-        else ok = false;
-    } else if (sscanf(c, "vol %u", &v) == 1 && v <= 100) {
-        settings.volume = (uint8_t)v;
-        audio_out_volume(settings.volume);
-    } else if (sscanf(c, "btvol %u", &v) == 1 && v <= 30) {
-        settings.bt_volume = (uint8_t)v;
-        bt_set_volume(settings.bt_volume);
-        settings_save(&settings);
-    } else ok = false;
+        else if (sscanf(m, "sleep %u", &v) == 1) ok = mp.on && music_sleep_set(&mp.sleep, v, now);
+        else if (sscanf(m, "coll %d", &iv) == 1 && iv >= -1 && iv < (int)lib.ncoll) {
+            settings.music_coll_id = iv >= 0 ? lib_coll_id(&lib, (unsigned)iv) : 0;
+            settings_save(&settings);
+            if (mp.on) { music_select(iv); if (!audio_reserved()) music_play_current(); }
+        } else ok = false;
+    } else if (!strcmp(c, "quiet toggle")) quiet_press();
+    else if (!strncmp(c, "bt ", 3)) ok = bt_web(c);
+    else if (!strcmp(c, "net direct")) {
+        settings.wifi_mode = 1; settings_save(&settings);
+        if (!net.direct || net.auto_direct) net_direct(false, now);
+    } else if (!strncmp(c, "net home", 8)) {
+        unsigned first = atoi(c + 8) == 2 && net_saved(1) ? 1u : atoi(c + 8) == 1 ? 0u : settings.wifi_first;
+        ok = net_any();
+        if (ok) { settings.wifi_mode = 0; settings.wifi_first = (uint8_t)first; settings_save(&settings); net_home(first, now); }
+    } else if (sscanf(c, "set %15s %d", what, &iv) == 2) ok = web_set(what, iv);
+    else ok = false;
     if (!ok) printf("[WEB] refused: %s\n", c);
     web_publish(0);                                  // the page sees the result at once
 }
 
+
+// Quiet mode on/off: the volume knob press, and the page's Sound button (0.12.0).
+static void quiet_press(void) {
+    static bool paused_by_quiet;                   // music paused by this press resumes with the next (0.8.2)
+    bool on = quiet_toggle(&quiet);
+    if (on && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; paused_by_quiet = true; }
+    else if (!on && paused_by_quiet && music_playing_now() && player_paused()) { player_resume(); mp.paused = false; }
+    else if (!on && paused_by_quiet && mp.on && mr.pending && !player_active() && !audio_reserved())
+        music_play_current();                      // the chime took the paused track meanwhile: continue it
+    if (!on) paused_by_quiet = false;
+    view.quiet = on;                               // only the status icon shows it (user 2026-12-02: no overlay)
+    printf("[QUIET] %s\n", on ? "on" : "off");
+}
 
 static void handle_input(const input_event_t *e) {
     last_input_ms = to_ms_since_boot(get_absolute_time());
@@ -2341,18 +2605,7 @@ static void handle_input(const input_event_t *e) {
     if (screen == SCREEN_PLAYER && e->key != KEY_VOLUME_ENC) { player_input(e, hold); return; }
     if (screen >= SCREEN_ALARMS && screen != SCREEN_PLAYER && e->key != KEY_VOLUME_ENC && alarm_screen_input(e)) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
-    if (e->key == KEY_VOLUME_ENC && !hold) {       // quiet mode on/off (0.8.0; was "mute")
-        static bool paused_by_quiet;               // music paused by this press resumes with the next (0.8.2)
-        bool on = quiet_toggle(&quiet);
-        if (on && music_playing_now() && !player_paused()) { player_pause(); mp.paused = true; paused_by_quiet = true; }
-        else if (!on && paused_by_quiet && music_playing_now() && player_paused()) { player_resume(); mp.paused = false; }
-        else if (!on && paused_by_quiet && mp.on && mr.pending && !player_active() && !audio_reserved())
-            music_play_current();                  // the chime took the paused track meanwhile: continue it
-        if (!on) paused_by_quiet = false;
-        view.quiet = on;                           // only the status icon shows it (user 2026-12-02: no overlay)
-        printf("[QUIET] %s\n", on ? "on" : "off");
-        return;
-    }
+    if (e->key == KEY_VOLUME_ENC && !hold) { quiet_press(); return; }   // quiet mode on/off (0.8.0; was "mute")
     if (e->key == KEY_MINUS && screen == SCREEN_TIMERS) { screen = SCREEN_HOME; return; }   // back to the clock
     if (e->key == KEY_MINUS && hold) { show_next_alarm(); return; }
     if (e->key == KEY_ALARM && !hold) {            // alarm list; with snoozes pending: cancel them (as G1)
@@ -2827,6 +3080,7 @@ static void poll_serial(void) {
 
 int main(void) {
     stdio_init_all();
+    boot_ms = 0;                                   // time since boot is the uptime already
     gpio_init(G2_PIN_SD_CS); gpio_set_dir(G2_PIN_SD_CS, GPIO_OUT); gpio_put(G2_PIN_SD_CS, 1);
     ssd1322_pins_idle();
     i2c_init(i2c0, 400000);
@@ -2898,6 +3152,8 @@ int main(void) {
         net_service(now);
         web_command();
         web_publish(now);
+        web_publish_settings(now);
+        web_publish_tracks();
         sd_load_service();
         apply_volume(now);
         if (radio_ok && !iso_wifi) {

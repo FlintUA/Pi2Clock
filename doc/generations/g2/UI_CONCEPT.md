@@ -230,12 +230,15 @@ Values are applied **live** while they are changed — the clock face is shown f
 
 ## Phone page
 
-**Agreed 2026-12-03: the G1-like phone page, in parts.** The same page as the Wi-Fi setup (home address or 192.168.4.1), with tabs.
+**Agreed 2026-12-03: the G1 phone page, with every block that fits G2 (user).** The page is `firmware/pico2w_g2/web/index.html`: the G1 design (styles, light/dark/automatic theme, English/Russian/German page text with the G1 translations, icons, views with Back, the quick-action footer, timer wheels, alarm and birthday forms, speaker rows), with the data of G2. It opens at the clock's home address and at 192.168.4.1 in Direct. 0.11.0 was a first simple page; 0.12.0 is this one.
 
-1. **0.11.0 — Часы:** time, date, indoor climate, next alarm; a ringing alarm with Stop and Snooze; both timers with Start/Pause, Reset and the minutes for a stopped timer, Stop for a finished one; the player (title, collection, place, output; previous, play/pause, next, close; open and play when closed); the clock volume and, with a connected speaker, the speaker volume. The state is refreshed every second; commands act as the keys do.
-2. Next: alarms (list, edit time, days, sound, on/off).
-3. Then: settings (sound routes, quiet mode, signals, display, LEDs).
-4. Then: birthdays and the Bluetooth speaker list.
+- Main: the clock window (time, date, next alarm or snooze, sound or quiet mode, climate); an urgent card for a ringing alarm (Stop, Snooze) or a finished timer (Stop); Timer 1, Timer 2 and Alarms as tabs (start, pause, resume, reset; the G1 wheels and presets to set a duration; ten alarms with a switch each); Music (title, collection and place, output, previous, play/pause, next, stop, the volume of the output in use, collection, order, sleep timer).
+- Alarm form: on, time, days (presets or chosen days), sound: signal, a track (collection, then track) or random music.
+- Settings: Volume and outputs (music and alarm volume, fade-in, speaker volume, where each sound plays); Hourly chime and quiet mode (chime, melody, half-hour signal, chime volume, quiet hours, what each event does in quiet mode); Display and lights (face, font, day and night brightness, rotation, pixel shift, LED brightness day and night, the clock's language); Birthdays (fifteen, G1 form); Date and time (from the phone, NTP now); Bluetooth speakers (saved and found, connect, disconnect, forget, search); Wi-Fi and Direct (mode, saved networks, search, add); About and status; the page's theme and language (this browser only).
+- Footer: quiet mode on/off, the speaker (connect a saved one), settings.
+- Not taken from G1: browser pairing (the page has no sign-in, see below), spoken announcements and "speak" (no voice yet), firmware update over the air, the timer finish options (G2 timers beep).
+
+Interface: `/api/clock` (live state, every second), `/api/settings` (settings, alarms, birthdays, speakers, collections; fetched again when its revision changes), `/api/tracks?c=N`, `/api/state` (Wi-Fi), `/api/cmd` (one command at a time: `timer`, `alarm`, `bday`, `time`, `ntp`, `music`, `quiet toggle`, `bt`, `net`, `set NAME VALUE` with the menu's values; logged as `[WEB]`).
 
 The page has no sign-in: on the clock's own network its password is the protection, the home network is treated as trusted (as in G1).
 

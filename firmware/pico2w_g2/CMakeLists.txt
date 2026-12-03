@@ -62,6 +62,17 @@ if(NOT EXISTS "${_dhcp}/dhcpserver.c")
     message(FATAL_ERROR "Set PICO_EXAMPLES_PATH to your pico-examples checkout (DHCP server of the direct Wi-Fi)")
 endif()
 target_sources(pi2clock_g2 PRIVATE "${_dhcp}/dhcpserver.c")
+# The phone page (0.12.0): web/index.html, gzip-compressed into a C array at build time.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(_web_out "${CMAKE_CURRENT_BINARY_DIR}/generated")
+add_custom_command(OUTPUT "${_web_out}/web_page.h"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${_web_out}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/web/embed.py" "${CMAKE_CURRENT_LIST_DIR}/web/index.html" "${_web_out}/web_page.h"
+    DEPENDS "${CMAKE_CURRENT_LIST_DIR}/web/index.html" "${CMAKE_CURRENT_LIST_DIR}/web/embed.py"
+    VERBATIM)
+add_custom_target(g2_web_page DEPENDS "${_web_out}/web_page.h")
+add_dependencies(pi2clock_g2 g2_web_page)
+target_include_directories(pi2clock_g2 PRIVATE "${_web_out}")
 target_include_directories(pi2clock_g2 PRIVATE "${_dhcp}")
 target_include_directories(pi2clock_g2 PRIVATE
     ${CMAKE_CURRENT_LIST_DIR} ${CMAKE_CURRENT_LIST_DIR}/app ${CMAKE_CURRENT_LIST_DIR}/drivers

@@ -45,4 +45,11 @@ uint32_t wd_requests(void);                               // diagnostics: HTTP r
 #define WD_COMMAND 64u
 void wd_publish_clock(const char *json);
 bool wd_take_command(char *out, unsigned size);
-int wd_json_str(char *out, size_t cap, const char *s);      // quoted JSON string; -1 when it does not fit
+int wd_json_str(char *out, size_t cap, const char *s);
+// 0.12.0: the settings (alarms, birthdays, speakers, collections...) and the tracks of one collection,
+// published by the main loop; refused (false) while a connection still sends the previous text.
+#define WD_SETTINGS_JSON 6144u
+#define WD_TRACKS_JSON 12288u
+bool wd_publish_settings(const char *json);
+int wd_tracks_wanted(void);                               // collection the page asked for, -2 none (-1 all music)
+bool wd_publish_tracks(int coll, const char *json);      // quoted JSON string; -1 when it does not fit
