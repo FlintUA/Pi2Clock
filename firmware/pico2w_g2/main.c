@@ -727,6 +727,10 @@ static bool music_play_current(void) {
     mp.paused = mp.restart = false;
     apply_volume(to_ms_since_boot(get_absolute_time()));
     if (mr.pending && mr.track == mp.track) player_start_at(&mr.mark);   // continue where it was interrupted
+    if (mr.pending || mr.play)                   // 0.9.9 diagnosis: 0.9.8 resumed from the start on the speaker
+        printf("[MUSIC-RESUME] start track %u: mark %s (pending %d, saved track %u, offset %lu, %lu s)\n", mp.track + 1u,
+               mr.pending && mr.track == mp.track ? "used" : "NOT used", mr.pending, mr.track + 1u,
+               (unsigned long)mr.mark.offset, (unsigned long)(mr.mark.frames / 44100u));
     mr.pending = mr.play = false;
     route_next(BR_MUSIC);
     bool ok = play_file(path);
@@ -1688,6 +1692,9 @@ static bool bt_command(const char *line, const char *arg) {
         puts(ok ? "[BT] test tone" : "[BT] no stream for the test tone");
     } else if (!strcmp(line, "bt-stop")) {
         c = bt_lock(); clock_a2dp_stop_tone(); bt_unlock(c);
+    } else if (!strcmp(line, "bt-idle")) {        // bt-idle on|off: stop sending silence to an idle speaker (0.9.8, test)
+        if (arg) clock_a2dp_set_idle_pause(!strcmp(arg, "on"));
+        printf("[BT] idle pause %s\n", arg ? arg : "(on|off)");
     } else if (!strcmp(line, "bt-route")) {    // bt-route on|off: every sound to the speaker (test; the menu routes per event)
         if (arg) player_force_bt(!strcmp(arg, "on"));
         printf("[BT] every sound to the speaker: %s (speaker %s)\n", player_forced_bt() ? "on" : "off",

@@ -219,7 +219,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 
 ## Bluetooth speaker
 
-**Agreed 2026-12-02 ("as in G1: per event"), G2 0.9.1:** SETTINGS → Bluetooth.
+**Agreed 2026-12-02 ("as in G1: per event"), G2 0.9.1:** SETTINGS → Bluetooth; renamed "Звук" in 0.9.9 (user), rows in the order Музыка, Бой часов, Будильник, Таймер, Колонка, Подключение, Громкость колонки, Забыть колонку.
 
 | Item | What it does |
 | --- | --- |

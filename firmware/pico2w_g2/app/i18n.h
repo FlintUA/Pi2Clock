@@ -171,7 +171,7 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_M_MELODY,         "Melody before chime",         "Мелодия перед боем",            "Melodie vor dem Schlag") \
     X(T_M_HALF,           "Half-hour signal",            "Сигнал в полчаса",              "Halbstundensignal") \
     X(T_M_CHIME_VOLUME,   "Signal volume",               "Громкость сигналов",            "Signallautstärke") \
-    X(T_M_BT,             "Bluetooth",                   "Bluetooth",                     "Bluetooth") \
+    X(T_M_BT,             "Sound",                       "Звук",                          "Ton") \
     X(T_BT_SPEAKER,       "Speaker",                     "Колонка",                       "Lautsprecher") \
     X(T_BT_CONNECTION,    "Connection",                  "Подключение",                   "Verbindung") \
     X(T_BT_CONNECTED,     "Connected",                   "Подключена",                    "Verbunden") \

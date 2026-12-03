@@ -46,8 +46,9 @@ static const menu_item_info_t items[MI_COUNT] = {
 
 static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_BT, MI_NETWORK, MI_ABOUT,
                                         MI_TEST};
-static const menu_item_t bt_rows[] = {MI_BT_SPEAKER, MI_BT_CONNECT, MI_BT_VOLUME, MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM,
-                                      MI_BT_R_TIMER, MI_BT_FORGET};
+// "Звук" (0.9.9, was "Bluetooth"): where each sound goes first, then the speaker itself.
+static const menu_item_t bt_rows[] = {MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_SPEAKER, MI_BT_CONNECT,
+                                      MI_BT_VOLUME, MI_BT_FORGET};
 static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS};
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
                                          MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};

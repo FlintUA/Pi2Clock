@@ -478,7 +478,10 @@ static bool mp3_seek_decoder(uint32_t offset) {
         decoder.mp3_buffer_bytes_left = 0;
         decoder.mp3_read_ptr = decoder.mp3_buffer;
         decoder.pcm_samples_left = 0;
-        if (helix_mp3_read_pcm_frames_s16(&decoder, pcm, 1)) return true;
+        if (helix_mp3_read_pcm_frames_s16(&decoder, pcm, 1)) {
+            if (attempt) printf("[MP3] resume: frame found after %u tries\n", attempt + 1u);
+            return true;
+        }
     }
     return false;
 }
@@ -494,6 +497,8 @@ bool player_mp3(const char *path) {
     if (rc) { printf("[MP3] Helix init failed rc=%d\n", rc); card_close(); return false; }
     decoder_open = true;
     mp3_data_start = card_tell() - (uint32_t)decoder.mp3_buffer_bytes_left;   // roughly: after the first frame
+    if (at.valid) printf("[MP3] resume asked at offset %lu (first frame %lu, file %lu)\n", (unsigned long)at.offset,
+                         (unsigned long)mp3_data_start, (unsigned long)card_size());
     if (at.valid && at.offset > mp3_data_start) {
         if (mp3_seek_decoder(at.offset)) printf("[MP3] resume at %lu s\n", (unsigned long)(at.frames / helix_mp3_get_sample_rate(&decoder)));
         else {
