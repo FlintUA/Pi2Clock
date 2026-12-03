@@ -7,6 +7,7 @@
 // screen gets in.
 // Never print a network name or password: the log shows "***".
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define WD_SAVED 2u                     // home networks (network_time tries both in turn)
@@ -37,3 +38,11 @@ void wd_publish(const wd_view_t *view);
 bool wd_take_request(wd_request_t *request);              // from the page, for the main loop
 void wd_service(uint64_t now_ms);                         // scan timeout
 uint32_t wd_requests(void);                               // diagnostics: HTTP requests served
+
+// 0.11.0, the clock on the page (part 1: overview, timers, alarm, player, volume). The main loop
+// publishes the state as JSON every second and carries out the commands ("timer 1 toggle", ...).
+#define WD_CLOCK_JSON 1400u
+#define WD_COMMAND 64u
+void wd_publish_clock(const char *json);
+bool wd_take_command(char *out, unsigned size);
+int wd_json_str(char *out, size_t cap, const char *s);      // quoted JSON string; -1 when it does not fit

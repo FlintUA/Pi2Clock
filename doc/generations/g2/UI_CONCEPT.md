@@ -228,6 +228,17 @@ Values are applied **live** while they are changed — the clock face is shown f
 - The page: connect the phone to `Pi2Clock-XXXX` with the password from the screen; the phone usually opens the page by itself (every name points to the clock), otherwise open `http://192.168.4.1`. It lists the saved networks (forget), searches the networks around and adds one with its password. The clock answers, leaves its network after 3 s and tries the new one for up to 45 s: connected — saved in a free place (or over the same name) and used first; not connected — not saved, the clock's network comes back and the page shows the failure when the phone reconnects. With two networks saved, one has to be forgotten first.
 - The page is served on the clock's own network (only someone who can read its password on the screen gets in) and, since 0.10.1, also on the home network at the clock's address (State page), which is treated as trusted, as in G1. A network tried from home falls back to home when it does not connect. Network names and passwords are never written to the USB log.
 
+## Phone page
+
+**Agreed 2026-12-03: the G1-like phone page, in parts.** The same page as the Wi-Fi setup (home address or 192.168.4.1), with tabs.
+
+1. **0.11.0 — Часы:** time, date, indoor climate, next alarm; a ringing alarm with Stop and Snooze; both timers with Start/Pause, Reset and the minutes for a stopped timer, Stop for a finished one; the player (title, collection, place, output; previous, play/pause, next, close; open and play when closed); the clock volume and, with a connected speaker, the speaker volume. The state is refreshed every second; commands act as the keys do.
+2. Next: alarms (list, edit time, days, sound, on/off).
+3. Then: settings (sound routes, quiet mode, signals, display, LEDs).
+4. Then: birthdays and the Bluetooth speaker list.
+
+The page has no sign-in: on the clock's own network its password is the protection, the home network is treated as trusted (as in G1).
+
 ## Bluetooth speaker
 
 **Agreed 2026-12-02 ("as in G1: per event"), G2 0.9.1:** SETTINGS → Bluetooth; renamed "Звук" in 0.9.9 (user), rows in the order Музыка, Бой часов, Будильник, Таймер, Колонка, Подключение, Громкость колонки, Забыть колонку.

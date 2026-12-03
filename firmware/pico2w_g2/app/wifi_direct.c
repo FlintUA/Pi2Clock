@@ -19,46 +19,83 @@ static wifi_scan_t scan;
 static bool scan_owned;
 static uint64_t scan_deadline_ms;
 static uint32_t served;
+static char clock_json[WD_CLOCK_JSON] = "{}";
+static char command[WD_COMMAND];
 
 // ---- the page (Russian; the clock's menu language is not followed yet) ---------------------------
 static const char page[] =
 "<!DOCTYPE html><html lang=\"ru\"><head><meta charset=\"utf-8\">"
-"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Pi2Clock G2 Wi-Fi</title><style>"
-"body{font:16px system-ui,sans-serif;margin:0;padding:16px;max-width:480px;background:#f6f6f4;color:#222}"
-"h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 8px}.m{color:#666;font-size:14px}"
-"ul{list-style:none;padding:0;margin:0}li{background:#fff;border:1px solid #ddd;border-radius:6px;padding:10px;margin:6px 0;"
-"display:flex;justify-content:space-between;align-items:center;gap:8px}li.c{cursor:pointer}"
+"<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Pi2Clock G2</title><style>"
+"body{font:16px system-ui,sans-serif;margin:0;padding:0 16px 24px;max-width:520px;background:#f6f6f4;color:#222}"
+"nav{display:flex;gap:4px;position:sticky;top:0;background:#f6f6f4;padding:12px 0 8px}"
+"nav button{flex:1;background:#e4e4e0;color:#222}nav button.on{background:#1f5fa8;color:#fff}"
+"h1{font-size:13px;color:#666;font-weight:normal;margin:8px 0 0}h2{font-size:16px;margin:20px 0 8px}.m{color:#666;font-size:14px}"
+"#tm{font-size:56px;font-weight:600;letter-spacing:1px;margin:4px 0 0;font-variant-numeric:tabular-nums}"
+"ul{list-style:none;padding:0;margin:0}li,.card{background:#fff;border:1px solid #ddd;border-radius:6px;padding:10px;margin:6px 0}"
+"li{display:flex;justify-content:space-between;align-items:center;gap:8px}li.c{cursor:pointer}"
+".row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}.big{font-size:28px;font-variant-numeric:tabular-nums}"
 "input{font:inherit;width:100%;box-sizing:border-box;padding:10px;border:1px solid #bbb;border-radius:6px;margin:4px 0 10px}"
+"input[type=range]{padding:0;border:0}input.n{width:5em;margin:0}"
 "button{font:inherit;padding:10px 14px;border:0;border-radius:6px;background:#1f5fa8;color:#fff}"
-"button.s{background:#ddd;color:#222;padding:6px 10px}#r{padding:10px;border-radius:6px;margin:12px 0;display:none}"
-".ok{background:#dff3df}.bad{background:#f7dede}.wait{background:#fff4d0}</style></head><body>"
-"<h1>Pi2Clock G2: домашний Wi-Fi</h1><div class=\"m\" id=\"v\"></div><div id=\"r\"></div>"
+"button.s{background:#ddd;color:#222;padding:8px 12px}button.w{background:#b3261e}#r{padding:10px;border-radius:6px;margin:12px 0;display:none}"
+".ok{background:#dff3df}.bad{background:#f7dede}.wait{background:#fff4d0}.ring{background:#f7dede;border-color:#b3261e}</style></head><body>"
+"<nav><button id=\"t0\" class=\"on\" onclick=\"tab(0)\">Часы</button><button id=\"t1\" onclick=\"tab(1)\">Wi-Fi</button></nav>"
+"<div id=\"p0\"><h1>Pi2Clock G2</h1><div id=\"tm\">--:--</div><div class=\"m\" id=\"dt\"></div>"
+"<div id=\"ring\"></div>"
+"<h2>Таймеры</h2><div id=\"tmr\"></div>"
+"<h2>Музыка</h2><div class=\"card\" id=\"mu\"></div>"
+"<h2>Громкость</h2><div class=\"card\"><div>Часы <b id=\"vv\"></b></div><input type=\"range\" id=\"vol\" min=\"0\" max=\"100\" step=\"2\" onchange=\"cmd('vol '+this.value)\">"
+"<div id=\"bvw\"><div>Колонка <b id=\"bv\"></b></div><input type=\"range\" id=\"bvol\" min=\"0\" max=\"30\" onchange=\"cmd('btvol '+this.value)\"></div></div></div>"
+"<div id=\"p1\" style=\"display:none\"><h1>Pi2Clock G2: домашний Wi-Fi</h1><div class=\"m\" id=\"v\"></div><div id=\"r\"></div>"
 "<h2>Сохранённые сети</h2><ul id=\"saved\"></ul>"
 "<h2>Добавить сеть</h2><button class=\"s\" id=\"sb\" onclick=\"scan()\">Найти сети</button><ul id=\"found\"></ul>"
 "<label>Имя сети<input id=\"ss\" autocomplete=\"off\" autocapitalize=\"none\"></label>"
 "<label>Пароль<input id=\"pw\" type=\"password\" autocomplete=\"off\"></label>"
 "<button onclick=\"add()\">Сохранить и подключить</button>"
 "<p class=\"m\">Часы проверят подключение (до 45 секунд). Если получится — сеть сохранится и часы останутся в ней. "
-"Если нет — часы вернутся туда, где были. Телефон при этом может потерять связь с часами: подключитесь снова и обновите страницу.</p>"
+"Если нет — часы вернутся туда, где были. Телефон при этом может потерять связь с часами: подключитесь снова и обновите страницу.</p></div>"
 "<script>"
+"var T=0,busy=0;function $(i){return document.getElementById(i)}"
 "function hx(s){return Array.from(new TextEncoder().encode(s)).map(b=>b.toString(16).padStart(2,'0')).join('')}"
-"function el(t,x){var e=document.createElement(t);e.textContent=x;return e}"
+"function el(t,x,c){var e=document.createElement(t);e.textContent=x;if(c)e.className=c;return e}"
+"function btn(x,c,f){var b=el('button',x,c);b.onclick=f;return b}"
 "async function post(u,b){var r=await fetch(u,{method:'POST',body:b});return r.json()}"
-"function show(s){var r=document.getElementById('r'),m={testing:['wait','Проверяю подключение к «'+s.result_ssid+'»…'],"
+"async function cmd(c){busy=1;try{await post('/api/cmd',c)}catch(e){}busy=0;setTimeout(clk,300)}"
+"function mmss(s){var h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}"
+"function tab(i){T=i;[0,1].forEach(function(k){$('p'+k).style.display=k==i?'':'none';$('t'+k).className=k==i?'on':''});if(i)load();else clk()}"
+"var SN={stopped:'остановлен',running:'идёт',paused:'пауза',finished:'готово!'};"
+"async function clk(){if(T||busy)return;var s;try{s=await (await fetch('/api/clock')).json()}catch(e){return}"
+"$('tm').textContent=s.time||'--:--';$('dt').textContent=[s.date,s.climate].filter(Boolean).join(' · ')+(s.alarm?' · будильник '+s.alarm:'');"
+"var r=$('ring');r.innerHTML='';if(s.ringing){var d=el('div','','card ring');d.append(el('div','Будильник '+s.ringing+' звонит','big'));"
+"var w=el('div','','row');w.append(btn('Стоп','w',function(){cmd('alarm stop')}),btn('Отложить','s',function(){cmd('alarm snooze')}));d.append(w);r.append(d)}"
+"var t=$('tmr');if(!t.contains(document.activeElement)){t.innerHTML='';s.timers.forEach(function(x,i){var d=el('div','','card'+(x.state=='finished'?' ring':''));"
+"d.append(el('div','Т'+(i+1)+': '+mmss(x.left)+' — '+SN[x.state],'big'));var w=el('div','','row');"
+"if(x.state=='finished')w.append(btn('Стоп','w',function(){cmd('timer ack')}));"
+"else{w.append(btn(x.state=='running'?'Пауза':'Старт','',function(){cmd('timer '+(i+1)+' toggle')}),btn('Сброс','s',function(){cmd('timer '+(i+1)+' reset')}));"
+"if(x.state=='stopped'){var n=el('input','');n.type='number';n.min=0;n.max=1439;n.value=Math.round(x.dur/60);n.className='n';"
+"w.append(n,el('span','мин'),btn('Задать','s',function(){cmd('timer '+(i+1)+' set '+Math.max(0,parseInt(n.value||0))*60)}))}}"
+"d.append(w);t.append(d)})}"
+"var m=$('mu'),u=s.music;m.innerHTML='';if(!u.on){m.append(el('div','Плеер закрыт','m'));var w0=el('div','','row');w0.append(btn('Открыть и играть','',function(){cmd('music open')}));m.append(w0)}"
+"else{m.append(el('div',(u.playing?'▶ ':'‖ ')+u.title));m.append(el('div',u.coll+' · '+u.pos+' / '+u.count+(u.out?' · '+u.out:''),'m'));"
+"var w1=el('div','','row');w1.append(btn('⏮','s',function(){cmd('music prev')}),btn(u.playing?'Пауза':'Играть','',function(){cmd('music toggle')}),"
+"btn('⏭','s',function(){cmd('music next')}),btn('Закрыть','s',function(){cmd('music close')}));m.append(w1)}"
+"if(document.activeElement!=$('vol'))$('vol').value=s.vol;$('vv').textContent=s.vol+' %';"
+"$('bvw').style.display=s.bt?'':'none';if(s.bt){if(document.activeElement!=$('bvol'))$('bvol').value=s.btvol;$('bv').textContent=s.bt+', '+s.btvol+' / 30'}}"
+"function show(s){var r=$('r'),m={testing:['wait','Проверяю подключение к «'+s.result_ssid+'»…'],"
 "ok:['ok','Подключено к «'+s.result_ssid+'». Сеть сохранена.'],failed:['bad','Не удалось подключиться к «'+s.result_ssid+'». Проверьте пароль.'],"
 "full:['bad','Уже сохранены две сети: сначала забудьте одну.']}[s.result];r.style.display=m?'block':'none';if(m){r.className=m[0];r.textContent=m[1]}}"
-"async function load(){var s=await (await fetch('/api/state')).json();document.getElementById('v').textContent=(s.direct?'Сеть часов '+s.ap:'Часы в домашней сети')+', версия '+s.version;"
-"var u=document.getElementById('saved');u.innerHTML='';s.saved.forEach(function(n,i){if(!n)return;var li=el('li','');li.append(el('span',n+(i==s.current?' (основная)':'')));"
-"var b=el('button','Забыть');b.className='s';b.onclick=async function(){if(confirm('Забыть «'+n+'»?')){await post('/api/forget',''+(i+1));load()}};li.append(b);u.append(li)});"
+"async function load(){if(!T)return;var s=await (await fetch('/api/state')).json();$('v').textContent=(s.direct?'Сеть часов '+s.ap:'Часы в домашней сети')+', версия '+s.version;"
+"var u=$('saved');u.innerHTML='';s.saved.forEach(function(n,i){if(!n)return;var li=el('li','');li.append(el('span',n+(i==s.current?' (основная)':'')));"
+"li.append(btn('Забыть','s',async function(){if(confirm('Забыть «'+n+'»?')){await post('/api/forget',''+(i+1));load()}}));u.append(li)});"
 "if(!u.children.length)u.append(el('li','Нет сохранённых сетей'));show(s);"
-"var f=document.getElementById('found');f.innerHTML='';s.scan.forEach(function(n){var li=el('li','');li.className='c';li.append(el('span',n.ssid));"
-"li.append(el('span',n.rssi+' дБм'+(n.open?', открытая':'')));li.onclick=function(){document.getElementById('ss').value=n.ssid;document.getElementById('pw').focus()};f.append(li)});"
-"document.getElementById('sb').textContent=s.scanning?'Поиск…':'Найти сети';if(s.scanning)setTimeout(load,1500)}"
+"var f=$('found');f.innerHTML='';s.scan.forEach(function(n){var li=el('li','','c');li.append(el('span',n.ssid));"
+"li.append(el('span',n.rssi+' дБм'+(n.open?', открытая':'')));li.onclick=function(){$('ss').value=n.ssid;$('pw').focus()};f.append(li)});"
+"$('sb').textContent=s.scanning?'Поиск…':'Найти сети';if(s.scanning)setTimeout(load,1500)}"
 "async function scan(){await post('/api/scan','');setTimeout(load,1500)}"
-"async function add(){var s=document.getElementById('ss').value,p=document.getElementById('pw').value;"
+"async function add(){var s=$('ss').value,p=$('pw').value;"
 "if(!s){alert('Введите имя сети');return}if(p&&p.length<8){alert('Пароль Wi-Fi не короче 8 знаков');return}"
-"var r=await post('/api/add',hx(s)+' '+(p?hx(p):'-'));if(r.ok){document.getElementById('pw').value='';load()}else alert('Не принято: '+r.error)}"
-"load();setInterval(load,5000)</script></body></html>";
+"var r=await post('/api/add',hx(s)+' '+(p?hx(p):'-'));if(r.ok){$('pw').value='';load()}else alert('Не принято: '+r.error)}"
+"clk();setInterval(clk,1000);setInterval(load,5000)</script></body></html>";
 
 // ---- small helpers --------------------------------------------------------------------------------
 static int hex_digit(char c) {
@@ -87,7 +124,7 @@ static bool decode_net(const char *body, wd_net_t *n) {
     return len >= 16u && decode_hex(key, len, n->password, 64);
 }
 // JSON string: quotes, backslash and control bytes escaped; other bytes (UTF-8) as they are.
-static int json_str(char *out, size_t cap, const char *s) {
+int wd_json_str(char *out, size_t cap, const char *s) {
     size_t o = 0;
     if (cap < 3) return -1;
     out[o++] = '"';
@@ -104,14 +141,14 @@ static int json_str(char *out, size_t cap, const char *s) {
 static int state_json(char *out, size_t cap) {
     static const char *const results[] = {"none", "testing", "ok", "failed", "full"};
     char a[80], r[80], s0[80], s1[80];
-    if (json_str(a, sizeof a, view.ap_ssid) < 0 || json_str(r, sizeof r, view.result_ssid) < 0 ||
-        json_str(s0, sizeof s0, view.saved[0]) < 0 || json_str(s1, sizeof s1, view.saved[1]) < 0) return -1;
+    if (wd_json_str(a, sizeof a, view.ap_ssid) < 0 || wd_json_str(r, sizeof r, view.result_ssid) < 0 ||
+        wd_json_str(s0, sizeof s0, view.saved[0]) < 0 || wd_json_str(s1, sizeof s1, view.saved[1]) < 0) return -1;
     int n = snprintf(out, cap, "{\"direct\":%s,\"ap\":%s,\"version\":\"%s\",\"saved\":[%s,%s],\"current\":%u,\"result\":\"%s\",\"result_ssid\":%s,"
                      "\"scanning\":%s,\"scan\":[", view.direct ? "true" : "false", a, view.version, s0, s1, view.current,
                      results[view.result <= WD_RESULT_FULL ? view.result : 0], r, scan.active ? "true" : "false");
     for (unsigned i = 0; i < scan.count && n > 0 && (size_t)n < cap; ++i) {
         char e[80];
-        if (json_str(e, sizeof e, scan.entries[i].ssid) < 0) continue;
+        if (wd_json_str(e, sizeof e, scan.entries[i].ssid) < 0) continue;
         n += snprintf(out + n, cap - (size_t)n, "%s{\"ssid\":%s,\"rssi\":%d,\"open\":%s}", i ? "," : "", e,
                       scan.entries[i].rssi, scan.entries[i].auth == 0 ? "true" : "false");
     }
@@ -190,7 +227,8 @@ static void redirect(http_conn_t *c) {
 static void handle(http_conn_t *c, const char *method, const char *path, const char *host, const char *body) {
     ++served;
     bool post = !strcmp(method, "POST");
-    printf("[WIFI-DIRECT] %s %s%s\n", method, path, host[0] && strcmp(host, WD_AP_ADDRESS) ? " (other host)" : "");
+    if (strcmp(path, "/api/clock") && strcmp(path, "/api/state"))      // the page polls these every 1 and 5 s
+        printf("[WIFI-DIRECT] %s %s%s\n", method, path, host[0] && strcmp(host, WD_AP_ADDRESS) ? " (other host)" : "");
     // On the clock's network a phone checking for Internet asks for another host: sending it to the
     // clock's address makes the phone show the page as a sign-in page (0.10.1).
     if (active && host[0] && strcmp(host, WD_AP_ADDRESS)) { redirect(c); return; }
@@ -213,6 +251,13 @@ static void handle(http_conn_t *c, const char *method, const char *path, const c
         unsigned slot = (unsigned)atoi(body);
         if (slot < 1u || slot > WD_SAVED || pending.kind != WD_REQ_NONE) send_json(c, "{\"ok\":false,\"error\":\"slot\"}");
         else { pending = (wd_request_t){WD_REQ_FORGET, {{0}, {0}}, slot - 1u}; send_json(c, "{\"ok\":true}"); }
+    } else if (!strcmp(path, "/api/clock")) send_json(c, clock_json);
+    else if (post && !strcmp(path, "/api/cmd")) {
+        size_t n = strlen(body);
+        bool ok = n > 0 && n < sizeof command && !command[0];
+        for (size_t i = 0; ok && i < n; ++i) if ((unsigned char)body[i] < 32u || (unsigned char)body[i] > 126u) ok = false;
+        if (ok) memcpy(command, body, n + 1);
+        send_json(c, ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"busy or not valid\"}");
     } else send_text(c, "200 OK", "text/html; charset=utf-8", page, sizeof page - 1u);   // any other path: the page
 }
 static void http_try(http_conn_t *c) {
@@ -380,3 +425,16 @@ bool wd_take_request(wd_request_t *r) {
 }
 
 uint32_t wd_requests(void) { return served; }
+
+void wd_publish_clock(const char *json) {
+    cyw43_arch_lwip_begin();
+    snprintf(clock_json, sizeof clock_json, "%s", json);
+    cyw43_arch_lwip_end();
+}
+bool wd_take_command(char *out, unsigned size) {
+    cyw43_arch_lwip_begin();
+    bool got = command[0] != 0;
+    if (got) { snprintf(out, size, "%s", command); command[0] = 0; }
+    cyw43_arch_lwip_end();
+    return got;
+}

@@ -2195,6 +2195,92 @@ static void net_list_draw(void) {
     ui_menu(&m);
 }
 
+// ---- The clock on the phone page (0.11.0, part 1 of the G1-like page): overview, timers, a ringing
+// alarm, the player and the volumes. The state goes to the page as JSON every second; the page sends
+// one command at a time ("timer 1 toggle"), carried out here as if from the keys.
+static void web_publish(uint64_t now) {
+    static uint64_t next_ms;
+    static char json[WD_CLOCK_JSON];
+    if (!radio_ok || (now && now < next_ms)) return;
+    if (!now) now = to_ms_since_boot(get_absolute_time());     // 0: at once (after a command)
+    next_ms = now + 1000u;
+    char date[40] = "", clim[48] = "", alarm[24] = "", title[160], coll[100], bt[48];
+    const ds1302_datetime_t *t = trusted_local();
+    if (t) snprintf(date, sizeof date, "%s %02u.%02u.%04u", i18n_weekday(t->weekday), t->day, t->month, t->year);
+    if (view.climate) {
+        int n = snprintf(clim, sizeof clim, "%.1f °C", (double)view.celsius);
+        if (view.humidity_valid) n += snprintf(clim + n, sizeof clim - (size_t)n, ", %.0f %%", (double)view.humidity);
+        snprintf(clim + n, sizeof clim - (size_t)n, ", %.0f гПа", (double)view.hpa);
+    }
+    ds1302_datetime_t next;
+    if (t && alarm_next_occurrence(settings.alarms, t, &next) >= 0)
+        snprintf(alarm, sizeof alarm, "%s %02u:%02u", i18n_weekday(next.weekday), next.hour, next.minute);
+    bool playing = music_playing_now() && !player_paused();
+    wd_json_str(title, sizeof title, mp.on ? mp.title : "");
+    wd_json_str(coll, sizeof coll, mp.on ? (mp.coll >= 0 ? lib_coll_name(&lib, (unsigned)mp.coll) : T(T_ALL_MUSIC)) : "");
+    unsigned bts = bt_state();
+    wd_json_str(bt, sizeof bt, bts == 2 ? (settings.bt_name[0] ? settings.bt_name : settings.bt_addr) : "");
+    char dq[48], cq[64], aq[32];
+    wd_json_str(dq, sizeof dq, date); wd_json_str(cq, sizeof cq, clim); wd_json_str(aq, sizeof aq, alarm);
+    static const char *const st[] = {"stopped", "running", "paused", "finished"};
+    int n = snprintf(json, sizeof json, "{\"time\":\"%02u:%02u:%02u\",\"date\":%s,\"climate\":%s,\"alarm\":%s,\"ringing\":%d,\"timers\":[",
+                     view.local.hour, view.local.minute, view.local.second, dq, cq, aq, alarms.ringing + 1);
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
+        n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"state\":\"%s\",\"left\":%lu,\"dur\":%lu}", i ? "," : "",
+                      st[timers[i].state], (unsigned long)g2_timer_remaining_s(&timers[i], now), (unsigned long)timers[i].duration_s);
+    n += snprintf(json + n, sizeof json - (size_t)n,
+                  "],\"music\":{\"on\":%s,\"playing\":%s,\"title\":%s,\"coll\":%s,\"pos\":%u,\"count\":%u,\"out\":\"%s\"},"
+                  "\"vol\":%u,\"bt\":%s,\"btvol\":%u}", mp.on ? "true" : "false", playing ? "true" : "false", title, coll,
+                  mp.play.pos + 1u, mp.play.count, music_playing_now() ? (player_on_bt() ? "колонка" : "часы") : "",
+                  settings.volume, bt, settings.bt_volume);
+    if (n > 0 && (size_t)n < sizeof json) wd_publish_clock(json);
+}
+
+static void web_command(void) {
+    char c[WD_COMMAND];
+    if (!radio_ok || !wd_take_command(c, sizeof c)) return;
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    unsigned n = 0, v = 0;
+    char what[12] = "";
+    bool ok = true;
+    printf("[WEB] %s\n", c);
+    last_input_ms = now;
+    if (sscanf(c, "timer %u %11s %u", &n, what, &v) >= 2 && n >= 1 && n <= G2_TIMER_COUNT) {
+        g2_timer_t *tm = &timers[n - 1];
+        if (!strcmp(what, "toggle")) ok = g2_timer_toggle(tm, now);
+        else if (!strcmp(what, "reset")) g2_timer_reset(tm);
+        else if (!strcmp(what, "set")) ok = g2_timer_set_duration(tm, v);
+        else ok = false;
+        selected = n - 1;
+    } else if (!strcmp(c, "timer ack")) {
+        int f = finished_index();
+        if (f >= 0) { g2_timer_acknowledge(&timers[f]); if (finished_index() < 0 && alert_owner) { player_stop(); alert_owner = false; } }
+        else ok = false;
+    } else if (!strcmp(c, "alarm stop") || !strcmp(c, "alarm snooze")) {
+        if (alarms.ringing < 0) ok = false;
+        else if (c[6] == 's' && c[7] == 't') { g2_alarms_stop(&alarms); player_stop(); }
+        else { g2_alarms_snooze(&alarms, now, trusted_local()); player_stop(); }
+    } else if (!strncmp(c, "music ", 6)) {
+        const char *m = c + 6;
+        if (!strcmp(m, "open")) music_open();
+        else if (!strcmp(m, "toggle")) { if (mp.on) music_toggle_pause(); else music_open(); }
+        else if (!strcmp(m, "next")) music_step(1);
+        else if (!strcmp(m, "prev")) music_step(-1);
+        else if (!strcmp(m, "close")) music_close();
+        else ok = false;
+    } else if (sscanf(c, "vol %u", &v) == 1 && v <= 100) {
+        settings.volume = (uint8_t)v;
+        audio_out_volume(settings.volume);
+    } else if (sscanf(c, "btvol %u", &v) == 1 && v <= 30) {
+        settings.bt_volume = (uint8_t)v;
+        bt_set_volume(settings.bt_volume);
+        settings_save(&settings);
+    } else ok = false;
+    if (!ok) printf("[WEB] refused: %s\n", c);
+    web_publish(0);                                  // the page sees the result at once
+}
+
+
 static void handle_input(const input_event_t *e) {
     last_input_ms = to_ms_since_boot(get_absolute_time());
     if (e->type == INPUT_TURN) printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
@@ -2810,6 +2896,8 @@ int main(void) {
         test_service(now);
         bt_service(now);
         net_service(now);
+        web_command();
+        web_publish(now);
         sd_load_service();
         apply_volume(now);
         if (radio_ok && !iso_wifi) {
