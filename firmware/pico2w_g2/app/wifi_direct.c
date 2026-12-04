@@ -113,10 +113,11 @@ void wd_service(uint64_t now) {
 // ---- HTTP: one request per connection, answered and closed -----------------------------------------
 // Answers longer than the TCP send buffer (the page, the settings, track lists) go out piece by piece
 // from the sent callback. The big JSON buffers are not rewritten while a connection still sends them.
-#define HTTP_CONNS 4
+#define HTTP_CONNS 6                            // 0.12.2: 4; browsers also open spare connections
 #define HTTP_BUF 768
 typedef struct {
     struct tcp_pcb *pcb; uint16_t len; bool used, closing;
+    uint8_t age;                                // poll ticks (1 s) since accepted or since the last data
     const uint8_t *tx; uint32_t tx_left; int *tx_ref;     // body still to send; reference to release
     char buf[HTTP_BUF + 1];
 } http_conn_t;
@@ -135,7 +136,7 @@ static void http_release(http_conn_t *c) {
 static void http_free(http_conn_t *c) {
     http_release(c);
     if (c->pcb) {
-        tcp_arg(c->pcb, NULL); tcp_recv(c->pcb, NULL); tcp_err(c->pcb, NULL); tcp_sent(c->pcb, NULL);
+        tcp_arg(c->pcb, NULL); tcp_recv(c->pcb, NULL); tcp_err(c->pcb, NULL); tcp_sent(c->pcb, NULL); tcp_poll(c->pcb, NULL, 0);
         if (tcp_close(c->pcb) != ERR_OK) tcp_abort(c->pcb);
     }
     c->pcb = NULL; c->used = false; c->len = 0; c->closing = false;
@@ -156,6 +157,7 @@ static err_t http_sent(void *arg, struct tcp_pcb *pcb, u16_t len) {
     http_conn_t *c = arg;
     (void)pcb; (void)len;
     if (!c || !c->pcb) return ERR_OK;
+    c->age = 0;
     if (c->tx_left) http_push(c);
     if (!c->tx_left && c->closing && tcp_sndqueuelen(c->pcb) == 0) http_free(c);
     return ERR_OK;
@@ -269,6 +271,7 @@ static err_t http_recv(void *arg, struct tcp_pcb *pcb, struct pbuf *p, err_t err
         uint16_t n = p->tot_len < room ? p->tot_len : room;
         pbuf_copy_partial(p, c->buf + c->len, n, 0);
         c->len = (uint16_t)(c->len + n);
+        c->age = 0;
         c->buf[c->len] = 0;
         tcp_recved(pcb, p->tot_len);
     }
@@ -281,6 +284,22 @@ static void http_err(void *arg, err_t err) {
     (void)err;
     if (c) { http_release(c); c->pcb = NULL; c->used = false; c->len = 0; c->closing = false; }   // the pcb is gone
 }
+// 0.12.2: a connection that brings no complete request within 3 s (browsers open spare connections and
+// keep them idle) or does not take its answer within 15 s is closed, so it cannot hold a place: with all
+// places held, new requests were refused and the page showed "Reconnecting".
+static err_t http_poll(void *arg, struct tcp_pcb *pcb) {
+    http_conn_t *c = arg;
+    if (!c) { tcp_abort(pcb); return ERR_ABRT; }
+    ++c->age;
+    if (c->age > (c->closing ? 15u : 3u)) {
+        http_release(c);
+        tcp_arg(pcb, NULL); tcp_recv(pcb, NULL); tcp_err(pcb, NULL); tcp_sent(pcb, NULL); tcp_poll(pcb, NULL, 0);
+        c->pcb = NULL; c->used = false; c->len = 0; c->closing = false;
+        tcp_abort(pcb);
+        return ERR_ABRT;
+    }
+    return ERR_OK;
+}
 static err_t http_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     (void)arg;
     if (err != ERR_OK || !pcb) return ERR_VAL;
@@ -289,7 +308,7 @@ static err_t http_accept(void *arg, struct tcp_pcb *pcb, err_t err) {
     if (!c) { tcp_abort(pcb); return ERR_ABRT; }
     memset(c, 0, sizeof *c);
     c->used = true; c->pcb = pcb;
-    tcp_arg(pcb, c); tcp_recv(pcb, http_recv); tcp_err(pcb, http_err);
+    tcp_arg(pcb, c); tcp_recv(pcb, http_recv); tcp_err(pcb, http_err); tcp_poll(pcb, http_poll, 2);
     return ERR_OK;
 }
 

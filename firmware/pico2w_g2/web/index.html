@@ -5,7 +5,8 @@
 <meta name="color-scheme" content="light dark">
 <title>Pi2Clock G2</title>
 <script id="theme">try{const t=localStorage.getItem("pi2clock.g2.theme");document.documentElement.dataset.theme=t==="dark"||t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}catch{}</script>
-<style>
+<style>#block-timer .seg button{white-space:nowrap;padding-inline:4px;font-size:14px}
+
 /* Pi2Clock G2 phone page (0.12.0), the design of the G1 phone interface. One column at every width: clock window, timer/alarms block,
    music block and a shared quick-action footer. Settings open as separate views. */
 :root{--font:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Helvetica Neue",Arial,sans-serif;
@@ -900,15 +901,18 @@ function cmd(text,quiet){
   return queue;
 }
 let pollTimer=0;
+let misses=0;
 async function poll(){
   clearTimeout(pollTimer);
   try{
-    L=await getJson("/api/clock");online=true;
+    L=await getJson("/api/clock");
+    if(!online && feedback.textContent===T("The clock does not answer."))feedback.classList.remove("show");
+    online=true;misses=0;
     if(!S || S.rev!==L.rev || (view==="s-bluetooth" && L.bt_scan))await loadSettings();
     if(view==="s-network" && (!wifi || Date.now()-wifi.at>3000))await loadWifi();
-  }catch{online=false;}
+  }catch{if(++misses>=2)online=false;}   // one lost answer is not shown (0.12.2)
   render();
-  pollTimer=setTimeout(poll,document.hidden?15000:1000);
+  pollTimer=setTimeout(poll,document.hidden?15000:misses?400:1000);
 }
 async function loadSettings(){try{S=await getJson("/api/settings");}catch{}}
 async function loadWifi(){try{wifi=await getJson("/api/state");wifi.at=Date.now();}catch{}}

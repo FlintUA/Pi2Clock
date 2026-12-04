@@ -8,7 +8,7 @@
 #define MEM_SIZE                    16000
 #define MEMP_NUM_TCP_SEG            32
 #define MEMP_NUM_UDP_PCB            8       // NTP, DNS, DHCP client; 0.10.0: DHCP and DNS servers of the access point
-#define MEMP_NUM_TCP_PCB            8       // 0.10.0: the setup page (4 connections)
+#define MEMP_NUM_TCP_PCB            12      // the phone page: 6 connections and those closing (0.12.2)
 #define MEMP_NUM_ARP_QUEUE          10
 #define PBUF_POOL_SIZE              24
 #define LWIP_ARP                    1
