@@ -27,6 +27,8 @@ typedef struct {
     char result_ssid[33];
     char version[16];
     bool direct;                        // the clock runs its own network (else: at home)
+    int connected;                      // saved network the clock is connected to now (0/1), -1 none (0.13.1)
+    int joining;                        // saved network being tried now (0/1), -1 none
 } wd_view_t;
 
 void wd_init(void);                                       // once, after cyw43_arch_init(); the web server

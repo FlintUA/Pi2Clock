@@ -135,7 +135,7 @@ bool settings_load(g2_settings_t *s) {
     s->ap_password[sizeof s->ap_password - 1] = 0;
     if (strlen(s->ap_password) != 8u) s->ap_password[0] = 0;
     if (s->wifi_first > 1u || !(s->wifi_first ? s->wifi2_ssid : s->wifi_ssid)[0]) s->wifi_first = 0;
-    if (s->wifi_mode > 1u) s->wifi_mode = 0;
+    if (s->wifi_mode > 2u) s->wifi_mode = 0;
     for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) s->alarm_name[i][31] = 0;
     for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) s->birthday_name[i][31] = 0;
     return true;

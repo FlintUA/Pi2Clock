@@ -72,8 +72,8 @@ static int state_json(char *out, size_t cap) {
     char a[80], r[80], s0[80], s1[80];
     if (wd_json_str(a, sizeof a, view.ap_ssid) < 0 || wd_json_str(r, sizeof r, view.result_ssid) < 0 ||
         wd_json_str(s0, sizeof s0, view.saved[0]) < 0 || wd_json_str(s1, sizeof s1, view.saved[1]) < 0) return -1;
-    int n = snprintf(out, cap, "{\"direct\":%s,\"ap\":%s,\"version\":\"%s\",\"saved\":[%s,%s],\"current\":%u,\"result\":\"%s\",\"result_ssid\":%s,"
-                     "\"scanning\":%s,\"scan\":[", view.direct ? "true" : "false", a, view.version, s0, s1, view.current,
+    int n = snprintf(out, cap, "{\"direct\":%s,\"ap\":%s,\"version\":\"%s\",\"saved\":[%s,%s],\"current\":%u,\"connected\":%d,\"joining\":%d,\"result\":\"%s\",\"result_ssid\":%s,"
+                     "\"scanning\":%s,\"scan\":[", view.direct ? "true" : "false", a, view.version, s0, s1, view.current, view.connected, view.joining,
                      results[view.result <= WD_RESULT_FULL ? view.result : 0], r, scan.active ? "true" : "false");
     for (unsigned i = 0; i < scan.count && n > 0 && (size_t)n < cap; ++i) {
         char e[80];

@@ -189,6 +189,7 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_NET_INFO,         "State",                       "Состояние",                     "Status") \
     X(T_NET_LIST,         "NETWORKS",                    "СЕТИ",                          "NETZE") \
     X(T_NET_DIRECT,       "Direct (clock network)",      "Директ (сеть часов)",           "Direkt (Uhr-Netz)") \
+    X(T_NET_OFF,          "Wi-Fi off",                   "Wi-Fi выключен",                "WLAN aus") \
     X(T_NET_NONE,         "No home networks yet",        "Домашних сетей нет",            "Keine Heimnetze") \
     X(T_NET_MODE,         "Mode",                        "Режим",                         "Modus") \
     X(T_NET_HOME,         "Home network",                "Домашняя сеть",                 "Heimnetz") \

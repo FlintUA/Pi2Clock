@@ -60,7 +60,7 @@ typedef struct {
     char wifi2_ssid[33];
     char wifi2_password[65];
     uint8_t wifi_first;            // 0: wifi_ssid, 1: wifi2_ssid
-    uint8_t wifi_mode;             // 0 home networks, 1 direct (chosen in the menu; kept after a restart)
+    uint8_t wifi_mode;             // 0 home networks, 1 direct, 2 Wi-Fi off (0.13.1; chosen in the menu or on the page; kept)
     char ap_password[12];          // 8 digits, made once; shown on the clock screen
     // Added in 0.12.3: names for alarms and birthdays (UTF-8, set on the phone page; empty = none).
     char alarm_name[CLOCK_ALARM_COUNT][32];

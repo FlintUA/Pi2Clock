@@ -98,7 +98,8 @@ input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:v
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:#fff;border:1px solid var(--line-strong);box-shadow:0 1px 3px rgba(0,0,0,.3)}
 input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:1px solid var(--line-strong)}
 .slider-title{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-weight:550}
-.slider-title output{font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.slider-title>span:first-child{flex:1;min-width:0}
+.slider-title output{flex:none;white-space:nowrap;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
 details.more{border-top:1px solid var(--line);margin-top:14px;padding-top:4px}
 details summary{cursor:pointer;min-height:48px;display:flex;align-items:center;gap:8px;font-weight:650;list-style:none}
 details summary::-webkit-details-marker{display:none}
@@ -185,6 +186,8 @@ progress{width:100%;height:8px;accent-color:var(--accent-fill)}
 .wifi-profile{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0}
 .wifi-profile+.wifi-profile{border-top:1px solid var(--line)}
 .wifi-profile-name{flex:1 1 10rem;display:grid}
+.wifi-profile-name span.net-on{color:var(--ok)}
+.btn.wifi-off{color:var(--danger);border-color:var(--danger);background:transparent}
 .wifi-profile-name span{font-size:var(--t-xs);color:var(--muted);font-weight:650}
 .wifi-profile-name small{font-size:var(--t-s);color:var(--muted)}
 .wifi-scan-list{display:grid;gap:6px}
@@ -527,7 +530,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
     <div class="list"><div class="col">
       <p id="network-mode" class="label" role="status"></p>
       <p id="network-details" class="hint"></p>
-      <div class="row"><button type="button" class="btn" data-cmd="net direct" data-t>Connect directly</button><button type="button" class="btn" data-cmd="net home" data-t>Use home network</button></div>
+      <div class="row"><button type="button" class="btn" id="net-go-direct" data-cmd="net direct" data-t>Connect directly</button><button type="button" class="btn" id="net-go-home" data-cmd="net home" data-t>Use home network</button></div>
       <p class="hint" data-t>Switching ends the current connection of this phone. In Direct the clock runs its own network; its name and password are on the clock (Settings → Network → State).</p>
     </div></div>
     <h2 class="gtitle" data-t>Home networks</h2>
@@ -539,7 +542,8 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <label class="field-l"><span data-t>Wi-Fi name</span><input id="wifi-ssid" type="text" maxlength="32" autocomplete="off" autocapitalize="none"></label>
       <label class="field-l"><span data-t>Wi-Fi password</span><input id="wifi-password" type="password" maxlength="64" autocomplete="new-password"></label>
       <button id="wifi-add" type="button" class="btn primary" data-t>Connect and save</button>
-      <p class="hint" data-t>Two home networks are kept; the clock tries the first, then the other. A new network is tried for up to 45 seconds and saved only when it connects; this phone may lose the clock meanwhile.</p>
+      <button id="wifi-off" type="button" class="btn wifi-off" data-t>Turn Wi-Fi off</button>
+      <p class="hint" data-t>Two home networks are kept; the clock tries the one it used last first, then the other. A new network is tried for up to 45 seconds and saved only when it connects; this phone may lose the clock meanwhile.</p>
     </div></div>
   </section>
 
@@ -721,6 +725,12 @@ const UI_TEXT=[
   ["Light only","Только свет","Nur Licht"],
   ["Loading…","Загрузка…","Laden…"],
   ["Main","Основная","Haupt"],
+  ["Connected","Подключено","Verbunden"],
+  ["Connecting…","Подключение…","Verbinde…"],
+  ["Saved","Сохранена","Gespeichert"],
+  ["Turn Wi-Fi off","Выключить Wi-Fi","WLAN ausschalten"],
+  ["Leave {name}? The clock opens its own network {ap}: join it on the phone and open 192.168.4.1.","Отключиться от {name}? Часы откроют свою сеть {ap}: подключите к ней телефон и откройте 192.168.4.1.","{name} verlassen? Die Uhr öffnet ihr eigenes Netz {ap}: Telefon damit verbinden und 192.168.4.1 öffnen."],
+  ["Turn Wi-Fi off? This page and time sync stop working. Turn it on again on the clock: Settings, Network.","Выключить Wi-Fi? Страница и синхронизация времени перестанут работать. Включить снова — на часах: Настройки → Сеть.","WLAN ausschalten? Diese Seite und die Zeitsynchronisation funktionieren dann nicht mehr. Wieder einschalten an der Uhr: Einstellungen, Netzwerk."],
   ["Melody before the strikes","Мелодия перед ударами","Melodie vor den Schlägen"],
   ["Melody time","Время мелодии","Uhrzeit der Melodie"],
   ["Menus and messages on the clock","Меню и сообщения на часах","Menüs und Meldungen der Uhr"],
@@ -864,7 +874,7 @@ const UI_TEXT=[
   ["Trying {n}…","Пробую «{n}»…","Probiere „{n}“…"],
   ["Tue","Вт","Di"],
   ["Tuesday","вторник","Dienstag"],
-  ["Two home networks are kept; the clock tries the first, then the other. A new network is tried for up to 45 seconds and saved only when it connects; this phone may lose the clock meanwhile.","Хранятся две домашние сети; часы пробуют первую, потом вторую. Новую сеть часы пробуют до 45 секунд и сохраняют, только если подключились; телефон может на это время потерять часы.","Zwei Heimnetze werden gespeichert; die Uhr probiert erst das eine, dann das andere. Ein neues Netz wird bis zu 45 Sekunden probiert und nur bei Erfolg gespeichert; dieses Telefon kann die Uhr währenddessen verlieren."],
+  ["Two home networks are kept; the clock tries the one it used last first, then the other. A new network is tried for up to 45 seconds and saved only when it connects; this phone may lose the clock meanwhile.","Хранятся две домашние сети; часы сначала пробуют ту, к которой подключались последней, потом другую. Новую сеть часы пробуют до 45 секунд и сохраняют, только если подключились; телефон может на это время потерять часы.","Zwei Heimnetze werden gespeichert; die Uhr probiert zuerst das zuletzt benutzte, dann das andere. Ein neues Netz wird bis zu 45 Sekunden probiert und nur bei Erfolg gespeichert; dieses Telefon kann die Uhr währenddessen verlieren."],
   ["Two networks are saved: forget one first.","Уже сохранены две сети: сначала забудьте одну.","Zwei Netze sind gespeichert: zuerst eines vergessen."],
   ["T{n}","Т{n}","T{n}"],
   ["Until","До","Bis"],
@@ -1382,13 +1392,18 @@ function renderNetwork(){
   if(view!=="s-network")return;
   setText("network-mode",L?(L.direct?T("Direct connection"):T("Home network")):"");
   setText("network-details",wifi?(wifi.direct?T("Clock network {ap} · 192.168.4.1",{ap:wifi.ap}):T("Connected through your router")):"");
+  show("net-go-direct",Boolean(L && !L.direct));show("net-go-home",Boolean(L && L.direct && wifi && wifi.saved.some(Boolean)));
   if(!wifi)return;
-  if(changed("wifi-saved",[language,wifi.saved,wifi.current])){
+  if(changed("wifi-saved",[language,wifi.saved,wifi.connected,wifi.joining,wifi.ap])){
     const box=$("#wifi-saved");box.replaceChildren();
     wifi.saved.forEach((name,index)=>{if(!name)return;
       const row=make("div","wifi-profile"), label=make("div","wifi-profile-name");
-      label.append(make("span","",index===wifi.current?T("Main"):T("Backup")),make("strong","",name));
-      const use=make("button","btn small",T("Connect"));use.type="button";use.addEventListener("click",()=>cmd("net home "+(index+1)));
+      const on=wifi.connected===index, trying=wifi.joining===index;
+      label.append(make("span",on?"net-on":"",on?T("Connected"):trying?T("Connecting…"):T("Saved")),make("strong","",name));
+      const use=make("button","btn small",on?T("Disconnect"):T("Connect"));use.type="button";
+      use.addEventListener("click",()=>{
+        if(on){if(confirm(T("Leave {name}? The clock opens its own network {ap}: join it on the phone and open 192.168.4.1.",{name,ap:wifi.ap})))cmd("net direct");}
+        else cmd("net home "+(index+1));});
       const forget=make("button","btn small ghost",T("Forget"));forget.type="button";
       forget.addEventListener("click",async()=>{if(confirm(T("Forget {name}?",{name}))){await post("/api/forget",String(index+1));setTimeout(()=>loadWifi().then(render),400);}});
       row.append(label,use,forget);box.appendChild(row);});
@@ -1406,6 +1421,8 @@ function renderNetwork(){
   if(wifi.scanning)setTimeout(()=>loadWifi().then(render),1500);
 }
 const hex=s=>Array.from(new TextEncoder().encode(s)).map(b=>b.toString(16).padStart(2,"0")).join("");
+$("#wifi-off").addEventListener("click",()=>{
+  if(confirm(T("Turn Wi-Fi off? This page and time sync stop working. Turn it on again on the clock: Settings, Network.")))cmd("net off");});
 $("#wifi-scan").addEventListener("click",async()=>{try{await post("/api/scan","");}catch{}setTimeout(()=>loadWifi().then(render),1500);});
 $("#wifi-add").addEventListener("click",async()=>{
   const ssid=$("#wifi-ssid").value, password=$("#wifi-password").value;
