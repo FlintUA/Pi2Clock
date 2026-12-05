@@ -109,6 +109,12 @@ details summary .sub{font-weight:400}
 .help summary{font-weight:600;color:var(--accent);min-height:44px}
 .help p+p{margin-top:6px}
 /* timer */
+.t-head{display:flex;align-items:flex-end;gap:10px}
+.t-time{flex:1;min-width:0;cursor:pointer}
+#t-time[aria-disabled=true]{cursor:default}
+form button.t-edit{flex:none;width:48px;min-height:48px;padding:0;border-radius:50%;margin-bottom:2px}
+form button.t-edit[aria-expanded=true]{background:var(--surface-2)}
+.t-ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
 @media (min-width:500px){.presets{grid-template-columns:repeat(6,minmax(0,1fr))}}
 form .presets button{min-height:44px;padding:0;font-size:var(--t-s)}
@@ -221,6 +227,8 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14M5 5.5v13L15 12z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15L19.5 12z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.5 19.5l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3l-10 10z"/><path d="M13.5 7l3 3"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
 </svg>
 <div class="page">
@@ -262,20 +270,23 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       </div>
       <div id="pane-timer" role="tabpanel" class="mt">
         <form id="controls" onsubmit="return false">
-          <div class="cap" id="t-cap"></div><div class="big" id="t-big">--:--:--</div><div class="cap" id="t-state"></div>
+          <div class="t-head">
+            <div class="t-time" id="t-time"><div class="cap" id="t-cap"></div><div class="big" id="t-big">--:--:--</div></div>
+            <button type="button" class="t-edit" id="t-edit" aria-expanded="false" aria-controls="t-editor"><svg class="t-ic" aria-hidden="true"><use href="#i-edit"/></svg></button>
+          </div>
+          <div class="cap" id="t-state"></div>
           <div class="row2 mt" id="t-actions">
             <button type="button" class="primary" id="t-toggle"></button>
             <button type="button" id="t-reset" data-t>Reset</button>
-            <button type="button" id="t-edit" aria-expanded="false" aria-controls="t-editor"></button>
           </div>
           <div id="t-editor" class="mt" hidden>
+            <button type="button" id="t-set" style="width:100%;margin-bottom:12px"></button>
             <div class="presets" role="group" aria-label="Quick durations" data-ta id="t-presets"></div>
             <div class="timer-picker" role="group" aria-label="Timer duration" data-ta>
               <div class="timer-column"><span id="hours-label" data-t>Hours</span><div id="wheel-hours" class="timer-wheel" role="spinbutton" tabindex="0" aria-labelledby="hours-label" aria-valuemin="0" aria-valuemax="23"></div></div>
               <div class="timer-column"><span id="minutes-label" data-t>Minutes</span><div id="wheel-minutes" class="timer-wheel" role="spinbutton" tabindex="0" aria-labelledby="minutes-label" aria-valuemin="0" aria-valuemax="59"></div></div>
               <div class="timer-column"><span id="seconds-label" data-t>Seconds</span><div id="wheel-seconds" class="timer-wheel" role="spinbutton" tabindex="0" aria-labelledby="seconds-label" aria-valuemin="0" aria-valuemax="59"></div></div>
             </div>
-            <button type="button" id="t-set" style="width:100%"></button>
             <p class="hint mt" data-t>From 00:00:01 to 23:59:59. A running timer is reset first.</p>
           </div>
         </form>
@@ -1079,7 +1090,10 @@ function renderTimer(){
   setText("t-toggle",running?T("Pause"):t.state==="paused"?T("Resume"):T("Start"));
   show("t-toggle",t.state!=="finished");
   if(running)timerEditing=false;
-  show("t-edit",!running);setText("t-edit",timerEditing?T("Close"):T("Change"));$("#t-edit").setAttribute("aria-expanded",String(timerEditing));
+  show("t-edit",!running);const edit=$("#t-edit");edit.setAttribute("aria-expanded",String(timerEditing));
+  edit.setAttribute("aria-label",timerEditing?T("Close"):T("Change"));edit.title=edit.getAttribute("aria-label");
+  edit.firstElementChild.firstElementChild.setAttribute("href",timerEditing?"#i-close":"#i-edit");
+  $("#t-time").setAttribute("aria-disabled",String(running));
   show("t-editor",timerEditing);
   setText("t-set",T("Set {t}",{t:duration(wheelSeconds())}));
   for(const button of $$("#t-presets button"))button.setAttribute("aria-pressed",String(Number(button.dataset.seconds)===wheelSeconds()));
@@ -1388,8 +1402,10 @@ document.addEventListener("click",event=>{const button=event.target.closest("[da
 for(const button of $$("[data-tab]"))button.addEventListener("click",()=>{tab=button.dataset.tab;timerEditing=false;render();});
 $("#t-toggle").addEventListener("click",()=>cmd("timer "+(tab==="t2"?2:1)+" toggle"));
 $("#t-reset").addEventListener("click",()=>cmd("timer "+(tab==="t2"?2:1)+" reset"));
-$("#t-edit").addEventListener("click",()=>{timerEditing=!timerEditing;if(timerEditing && L)loadWheels(L.timers[tab==="t2"?1:0].dur);render();
-  if(timerEditing)requestAnimationFrame(()=>{for(const wheel of wheels)wheel.sync();});});
+function timerEditToggle(){timerEditing=!timerEditing;if(timerEditing && L)loadWheels(L.timers[tab==="t2"?1:0].dur);render();
+  if(timerEditing)requestAnimationFrame(()=>{for(const wheel of wheels)wheel.sync();});}
+$("#t-edit").addEventListener("click",timerEditToggle);
+$("#t-time").addEventListener("click",()=>{if(L && L.timers[tab==="t2"?1:0].state!=="running" && !timerEditing)timerEditToggle();});
 $("#t-set").addEventListener("click",()=>{const s=wheelSeconds();if(!s){say(T("Choose a duration"));return;}timerEditing=false;cmd("timer "+(tab==="t2"?2:1)+" set "+s);});
 $("#t-presets").replaceChildren(...[60,180,300,600,900,1800].map(value=>{
   const button=make("button","",String(value/60));button.type="button";button.dataset.seconds=value;
