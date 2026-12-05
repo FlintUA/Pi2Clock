@@ -435,6 +435,11 @@ static void net_service(uint64_t now) {
         }
         return;
     }
+    static bool ready_logged;
+    if (ready && !ready_logged) {
+        ready_logged = true;
+        printf("[WIFI] home network ready %.1f s after start\n", now / 1000.0);
+    }
     if (!net.direct) {
         if (ready) net.home_since_ms = now;
         else if (now > net.home_since_ms + NET_HOME_WAIT_MS) {
@@ -1845,9 +1850,30 @@ static async_context_t *bt_lock(void) {
 }
 static void bt_unlock(async_context_t *c) { if (c) async_context_release_lock(c); }
 
+// Start-up (0.12.6): the radio is shared, and calling the saved speaker (paging) while the clock joins
+// the home network made the first join attempts fail (Wi-Fi on the 3rd attempt). The speaker waits until
+// the home network is ready, the clock opens its own network, BT_HOLD_MAX_MS pass, or the user acts on
+// Bluetooth. Uses the common clock_a2dp_boot_hold (G1 holds it only while its settings load).
+#define BT_HOLD_MAX_MS 40000u
+static bool bt_held;
+static void bt_hold_end(const char *why) {
+    if (!bt_held) return;
+    bt_held = false;
+    async_context_t *c = bt_lock(); clock_a2dp_boot_hold(false); bt_unlock(c);
+    printf("[BT] start hold released after %.1f s (%s)%s\n", to_ms_since_boot(get_absolute_time()) / 1000.0, why,
+           settings.bt_auto && settings.bt_addr[0] ? ": calling the saved speaker" : "");
+}
+static void bt_hold_service(uint64_t now) {
+    if (!bt_held) return;
+    if (net.direct) bt_hold_end("clock's own network");
+    else if (network_time_home_status(now).state == NETWORK_HOME_READY) bt_hold_end("home network ready");
+    else if (now >= BT_HOLD_MAX_MS) bt_hold_end("no home network yet");
+}
+
 static bool bt_command(const char *line, const char *arg) {
     if (strncmp(line, "bt-", 3)) return false;
     if (!radio_ok) { puts("[BT] radio not ready"); return true; }
+    bt_hold_end("USB command");
     async_context_t *c;
     if (!strcmp(line, "bt-scan")) {
         c = bt_lock(); bool ok = clock_a2dp_scan_start(); bt_unlock(c);
@@ -2024,6 +2050,7 @@ static void bt_list_input(const input_event_t *e) {
     if (e->type != INPUT_RELEASE) return;
     if (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS) {
         if (bt_cursor >= n) return;
+        bt_hold_end("menu");
         if (rows[bt_cursor].kind == 3) {                          // "Найти новые..."
             c = bt_lock(); bool ok = clock_a2dp_scan_start(); bt_unlock(c);
             if (ok) bt_searched = true;
@@ -2072,6 +2099,7 @@ static void bt_list_draw(void) {
 static void bt_connect_toggle(void) {
     if (!settings.bt_addr[0]) { menu_say(T_BT_CHOOSE_FIRST, true); feedback(false); return; }
     if (!radio_ok) { menu_say(T_RADIO_OFF, true); feedback(false); return; }
+    bt_hold_end("menu");
     async_context_t *c = bt_lock();
     bool on = clock_a2dp_target()[0] != 0;
     bool ok = true;
@@ -2131,6 +2159,7 @@ static void bt_service(uint64_t now) {
     static uint64_t next_ms;
     if (!radio_ok || now < next_ms) return;
     next_ms = now + 500u;
+    bt_hold_service(now);
     async_context_t *c = bt_lock();
     bool s = clock_a2dp_stream_active();
     if (s && !streaming) clock_a2dp_set_volume(settings.bt_volume);
@@ -2165,6 +2194,7 @@ static void bt_web_service(void) {              // the search ended: connect the
 }
 static bool bt_web(const char *c) {             // "bt scan|stop|disconnect|connect ADDR|forget ADDR"
     if (!radio_ok) return false;
+    bt_hold_end("phone page");
     char addr[18] = "";
     if (!strcmp(c, "bt scan")) {
         async_context_t *k = bt_lock(); bool ok = clock_a2dp_scan_start(); bt_unlock(k);
@@ -3157,7 +3187,7 @@ int main(void) {
     radio_ok = cyw43_arch_init() == PICO_OK;
     network_time_init(radio_ok);
 #ifdef G2_ENABLE_BT
-    if (radio_ok) { bt_main_result = btstack_main(0, NULL); printf("[BT] btstack_main=%d\n", bt_main_result); bt_boot(); }   // Bluetooth speakers (0.9.0, as G1)
+    if (radio_ok) { bt_held = true; clock_a2dp_boot_hold(true); bt_main_result = btstack_main(0, NULL); printf("[BT] btstack_main=%d\n", bt_main_result); bt_boot(); }   // Bluetooth speakers (0.9.0, as G1)
 #endif
     net_boot(to_ms_since_boot(get_absolute_time()));    // home networks or the clock's own (0.10.0)
     wifi_watch_until_ms = to_ms_since_boot(get_absolute_time()) + 60000u;
