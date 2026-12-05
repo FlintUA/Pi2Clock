@@ -85,7 +85,9 @@ T1
 | --- | --- | --- |
 | Clock | ALARM short | Alarm list (ten alarms and an *Alarm volume* row; four rows visible). With snoozes pending: cancel all snoozes (as G1) |
 | Clock | ALARM long | Music (placeholder until the player screen exists) |
-| Clock | MINUS long | Show the next alarm or snooze |
+| Clock | MINUS long | Show and speak the next alarm or snooze (speech since 0.13.0) |
+| Clock | MINUS short | Speak the date; while a timer runs or is paused: its time left (0.13.0, as G1) |
+| Clock | MODE long | Speak the time (0.13.0, as G1) |
 | List | TIMER encoder rotate / press | Choose a row / open the editor (on the volume row: the volume screen) |
 | List | SETTINGS **long** | Switch the selected alarm on/off (on the volume row: fade-in on/off). Long press only since G2 0.4.3: short touches switched alarms on by accident during the tests; a short touch shows the hint |
 | List | MINUS, ALARM, 10 s without input | Back to the clock |
@@ -238,9 +240,10 @@ Values are applied **live** while they are changed — the clock face is shown f
 - Footer: quiet mode on/off, the speaker (connect a saved one), settings. Saving and errors appear in the status line under the footer (0.12.1).
 - Check (0.12.1): starts the clock's tests from the page, with Next step and End check; the test itself runs on the clock.
 - 0.12.3: names for alarms and birthdays (shown on the clock while ringing and with the melody); running timers in the clock window on every tab; the network pill switches home/Direct; "Pi2Clock" reloads the page.
-- Not taken from G1: browser pairing (the page has no sign-in, see below), spoken announcements and "speak" (no voice yet), firmware update over the air, the timer finish options (G2 timers beep).
+- 0.13.0: "Сказать" in the footer, as in G1: current time, today's date, next alarm, time left on the timers (disabled without a running timer or without valid time); the hint tells when the card has no voice.
+- Not taken from G1: browser pairing (the page has no sign-in, see below), hourly spoken announcements (not yet), firmware update over the air, the timer finish options (G2 timers beep).
 
-Interface: `/api/clock` (live state, every second), `/api/settings` (settings, alarms, birthdays, speakers, collections; fetched again when its revision changes), `/api/tracks?c=N`, `/api/state` (Wi-Fi), `/api/cmd` (one command at a time: `timer`, `alarm`, `bday`, `time`, `ntp`, `music`, `quiet toggle`, `bt`, `net`, `set NAME VALUE` with the menu's values; logged as `[WEB]`).
+Interface: `/api/clock` (live state, every second), `/api/settings` (settings, alarms, birthdays, speakers, collections; fetched again when its revision changes), `/api/tracks?c=N`, `/api/state` (Wi-Fi), `/api/cmd` (one command at a time: `timer`, `alarm`, `bday`, `time`, `ntp`, `music`, `quiet toggle`, `bt`, `net`, `say time|date|alarm|timer` (0.13.0), `set NAME VALUE` with the menu's values; logged as `[WEB]`).
 
 The page has no sign-in: on the clock's own network its password is the protection, the home network is treated as trusted (as in G1).
 

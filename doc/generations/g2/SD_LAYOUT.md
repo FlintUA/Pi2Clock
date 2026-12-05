@@ -93,6 +93,7 @@ If a file is deleted or renamed, its `track_id` becomes unavailable: the player 
 
 ## 4. Voice packs
 
+- **Firmware 0.13.0 reads** `voices/ru-RU/<voice>/` with the token paths of [recording/ru-RU.csv](recording/ru-RU.csv): the first of male_01, female_01, male_02, female_02, male_03, female_03, test_01 that has `tokens/num/000.wav`. `test_01` is the synthesised test voice of `tools/g2/make_test_voice.py`.
 - One pack = one language + one voice: `voices/ru-RU/female_01/`, `voices/de-DE/male_02/`, `voices/uk-UA/male_01/`, … A new language is a new folder with its packs; `voice.json` names the grammar rule set ([VOICE.md](VOICE.md#language-packs)).
 - `voice.json`: ID, language, display name, licence, audio parameters, grammar rule set, `installed=false` until audio exists and has been validated, list of supported phrases.
 - `phrases/` for **complete fixed** phrases (`system.ready.wav`, `wifi.connected.wav`); `tokens/` for numbers, dates, units, ordinals; `templates/` for grammar rules that assemble messages. A variable such as `[TIME]` is never stored as a whole WAV.

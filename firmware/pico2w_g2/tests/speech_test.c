@@ -1,0 +1,97 @@
+// Host test of the Russian speech plans (0.13.0): the token paths of ru-RU.csv in the right order.
+#include <stdio.h>
+#include <string.h>
+
+#include "speech.h"
+
+static int failures;
+
+// Short names: "num/014 units/hour_5" for "tokens/num/014.wav tokens/units/hour_5.wav".
+static void expect(const speech_plan_t *p, const char *want, const char *what) {
+    char got[1024] = "";
+    for (unsigned i = 0; i < p->n; ++i) {
+        const char *s = p->part[i];
+        if (!strncmp(s, "tokens/", 7)) s += 7;
+        size_t len = strlen(s);
+        if (i) strcat(got, " ");
+        strncat(got, s, len >= 4 && !strcmp(s + len - 4, ".wav") ? len - 4 : len);
+    }
+    if (strcmp(got, want)) { printf("FAIL %s\n  want: %s\n  got:  %s\n", what, want, got); ++failures; }
+}
+
+static void time_case(unsigned h, unsigned m, const char *want) {
+    speech_plan_t p; speech_clear(&p); speech_time(&p, h, m);
+    char what[32]; snprintf(what, sizeof what, "time %02u:%02u", h, m);
+    expect(&p, want, what);
+}
+
+static void timer_case(unsigned i, speech_timer_state_t st, unsigned s, const char *want) {
+    speech_plan_t p; speech_clear(&p); speech_timer(&p, i, st, s);
+    char what[48]; snprintf(what, sizeof what, "timer %u state %d left %u", i + 1, st, s);
+    expect(&p, want, what);
+}
+
+int main(void) {
+    // plural forms (VOICE.md: test 1, 2, 5, 11, 12, 14, 21, 22, 25, 101)
+    static const unsigned n[] = {1, 2, 5, 11, 12, 14, 21, 22, 25, 101, 0, 111, 104};
+    static const unsigned f[] = {1, 2, 5, 5, 5, 5, 1, 2, 5, 1, 5, 5, 2};
+    for (unsigned i = 0; i < sizeof n / sizeof n[0]; ++i)
+        if (speech_ru_form(n[i]) != f[i]) { printf("FAIL form %u: %u\n", n[i], speech_ru_form(n[i])); ++failures; }
+
+    time_case(0, 0, "phrases/clock.midnight");
+    time_case(1, 0, "num/001 units/hour_1 words/exactly");
+    time_case(2, 1, "num/002 units/hour_2 num_f/001 units/minute_1");
+    time_case(5, 2, "num/005 units/hour_5 num_f/002 units/minute_2");
+    time_case(14, 25, "num/014 units/hour_5 num/025 units/minute_5");
+    time_case(21, 11, "num/021 units/hour_1 num/011 units/minute_5");
+    time_case(22, 12, "num/022 units/hour_2 num/012 units/minute_5");
+    time_case(23, 59, "num/023 units/hour_2 num/059 units/minute_5");
+    time_case(0, 15, "num/000 units/hour_5 num/015 units/minute_5");
+    time_case(12, 52, "num/012 units/hour_5 num_f/052 units/minute_2");
+
+    speech_plan_t p;
+    speech_clear(&p); speech_date(&p, 6, 5, 12, 2026);
+    expect(&p, "weekday/6 ord_n/005 month_g/12 words/two_thousand num/020 ord_g/006 units/year_2", "date 2026-12-05");
+    speech_clear(&p); speech_date(&p, 7, 1, 11, 2026);
+    expect(&p, "weekday/7 ord_n/001 month_g/11 words/two_thousand num/020 ord_g/006 units/year_2", "date 2026-11-01");
+    speech_clear(&p); speech_date(&p, 3, 31, 1, 2030);
+    expect(&p, "weekday/3 ord_n/031 month_g/01 words/two_thousand ord_g/030 units/year_2", "date 2030");
+    speech_clear(&p); speech_date(&p, 1, 21, 3, 2027);
+    expect(&p, "weekday/1 ord_n/021 month_g/03 words/two_thousand num/020 ord_g/007 units/year_2", "date 2027");
+    speech_clear(&p); speech_date(&p, 2, 2, 2, 2099);
+    expect(&p, "weekday/2 ord_n/002 month_g/02 words/two_thousand num/090 ord_g/009 units/year_2", "date 2099");
+    speech_clear(&p); speech_date(&p, 6, 1, 1, 2000);
+    expect(&p, "weekday/6 ord_n/001 month_g/01 words/year_2000 units/year_2", "date 2000");
+    speech_clear(&p); speech_date(&p, 6, 1, 1, 2015);
+    expect(&p, "weekday/6 ord_n/001 month_g/01 words/two_thousand ord_g/015 units/year_2", "date 2015");
+
+    speech_clear(&p); speech_next_alarm(&p, false, SPEECH_DAY_TODAY, 0, 0, 0);
+    expect(&p, "phrases/alarm.none", "no alarm");
+    speech_clear(&p); speech_next_alarm(&p, true, SPEECH_DAY_TOMORROW, 0, 7, 30);
+    expect(&p, "words/next_alarm words/tomorrow_at num/007 units/hour_5 num/030 units/minute_5", "alarm tomorrow");
+    speech_clear(&p); speech_next_alarm(&p, true, SPEECH_DAY_TODAY, 0, 15, 0);
+    expect(&p, "words/next_alarm words/today_at num/015 units/hour_5 words/exactly", "alarm today");
+    speech_clear(&p); speech_next_alarm(&p, true, SPEECH_DAY_WEEKDAY, 3, 0, 0);
+    expect(&p, "words/next_alarm words/on_weekday_3 num/000 units/hour_5 words/exactly", "alarm wednesday midnight");
+
+    timer_case(0, SPEECH_TIMER_RUNNING, 14 * 60 + 5, "words/timer_1 words/left_n num/014 units/minute_5 num/005 units/second_5");
+    timer_case(1, SPEECH_TIMER_RUNNING, 60, "words/timer_2 words/left_f num_f/001 units/minute_1");
+    timer_case(0, SPEECH_TIMER_RUNNING, 3600 + 120 + 3, "words/timer_1 words/left_m num/001 units/hour_1 num_f/002 units/minute_2 num/003 units/second_2");
+    timer_case(0, SPEECH_TIMER_RUNNING, 2 * 3600, "words/timer_1 words/left_n num/002 units/hour_2");
+    timer_case(1, SPEECH_TIMER_RUNNING, 21, "words/timer_2 words/left_f num_f/021 units/second_1");
+    timer_case(1, SPEECH_TIMER_RUNNING, 0, "words/timer_2 words/left_n num/000 units/second_5");
+    timer_case(0, SPEECH_TIMER_PAUSED, 22 * 60, "words/timer_1 words/paused_m words/left_n num_f/022 units/minute_2");
+    timer_case(1, SPEECH_TIMER_IDLE, 0, "words/timer_2 words/not_running");
+    timer_case(0, SPEECH_TIMER_RUNNING, 23 * 3600 + 59 * 60 + 59,
+               "words/timer_1 words/left_n num/023 units/hour_2 num/059 units/minute_5 num/059 units/second_5");
+
+    // two timers in one plan stay within the limit
+    speech_clear(&p);
+    speech_timer(&p, 0, SPEECH_TIMER_PAUSED, 23 * 3600 + 59 * 60 + 59);
+    speech_timer(&p, 1, SPEECH_TIMER_PAUSED, 23 * 3600 + 59 * 60 + 59);
+    if (p.n != 18) { printf("FAIL two timers: %u parts\n", p.n); ++failures; }
+
+    if (failures) { printf("%d failure(s)\n", failures); return 1; }
+    puts("speech: all cases passed");
+    return 0;
+}

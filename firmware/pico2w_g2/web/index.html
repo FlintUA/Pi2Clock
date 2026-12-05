@@ -155,7 +155,7 @@ form .timer-wheel button{display:flex;width:100%;height:40px;min-height:0;paddin
 .urgent .row2 button:only-of-type{grid-column:1/-1}
 /* footer */
 .foot{position:fixed;z-index:30;left:0;right:0;bottom:0;padding-bottom:env(safe-area-inset-bottom);background:var(--surface);border-top:1px solid var(--line)}
-.foot nav{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));height:var(--foot-h)}
+.foot nav{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));height:var(--foot-h)}
 .foot button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:var(--muted);font-size:.75rem;font-weight:650;cursor:pointer;line-height:1.15;padding:0 4px}
 @media (max-width:340px){.foot button{font-size:.68rem}}
 .foot button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -200,6 +200,7 @@ progress{width:100%;height:8px;accent-color:var(--accent-fill)}
 dialog{border:1px solid var(--line-strong);border-radius:18px;background:var(--surface);color:var(--ink);padding:0;width:min(94vw,30rem);max-height:86vh}
 dialog::backdrop{background:rgba(10,14,16,.5)}
 dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560px);max-width:100vw;padding-bottom:env(safe-area-inset-bottom)}
+.say-list .btn{justify-content:flex-start;gap:10px;text-align:left}
 .dh{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--line)}
 .dh h2{font-size:var(--t-l)}
 .db{padding:12px 16px 16px;display:grid;gap:8px;overflow:auto}
@@ -582,6 +583,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
   <nav aria-label="Quick actions" data-ta>
     <button type="button" id="f-sound"><svg class="i"><use id="f-sound-icon" href="#i-speaker"/></svg><span id="f-sound-text"></span></button>
     <button type="button" id="f-speaker"><svg class="i"><use href="#i-bt"/></svg><span id="f-speaker-text"></span></button>
+    <button type="button" id="f-say"><svg class="i"><use href="#i-say"/></svg><span data-t>Speak</span></button>
     <button type="button" id="f-settings"><svg class="i"><use href="#i-knob"/></svg><span data-t>Settings</span></button>
   </nav>
   <p id="feedback" role="status"></p>
@@ -589,6 +591,16 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
 <dialog class="sheet" id="sheet-speaker">
   <div class="dh"><h2 data-t>Speaker</h2><button type="button" class="btn ghost" data-close data-t>Close</button></div>
   <div class="db"><div id="speaker-rows"></div><p class="hint" id="speaker-hint"></p><a class="btn ghost" href="#/settings/bluetooth" data-close data-t>Add or remove speakers</a></div>
+</dialog>
+<dialog class="sheet" id="sheet-say">
+  <div class="dh"><h2 data-t>Speak on the clock</h2><button type="button" class="btn ghost" data-close data-t>Close</button></div>
+  <div class="db say-list">
+    <button type="button" class="btn" data-say="time"><svg class="i s"><use href="#i-say"/></svg><span data-t>Current time</span></button>
+    <button type="button" class="btn" data-say="date"><svg class="i s"><use href="#i-say"/></svg><span data-t>Today's date</span></button>
+    <button type="button" class="btn" data-say="alarm"><svg class="i s"><use href="#i-bell"/></svg><span data-t>Next alarm</span></button>
+    <button type="button" class="btn" data-say="timer"><svg class="i s"><use href="#i-say"/></svg><span data-t>Time left on the timers</span></button>
+    <p class="hint" id="say-hint"></p>
+  </div>
 </dialog>
 
 <script>
@@ -805,6 +817,15 @@ const UI_TEXT=[
   ["Sound and light","Звук и свет","Ton und Licht"],
   ["Sound on","Звук вкл","Ton an"],
   ["Speaker","Колонка","Lautsprecher"],
+  ["Speak","Сказать","Ansagen"],
+  ["Next alarm","Ближайший будильник","Nächster Wecker"],
+  ["Speak on the clock","Сказать на часах","Auf der Uhr ansagen"],
+  ["Current time","Текущее время","Aktuelle Uhrzeit"],
+  ["Today's date","Сегодняшнюю дату","Heutiges Datum"],
+  ["Time left on the timers","Сколько осталось на таймерах","Restzeit der Timer"],
+  ["Speech plays where the music plays. The voice is Russian for now.","Речь звучит там же, где музыка. Голос пока только русский.","Die Ansage klingt dort, wo die Musik spielt. Die Stimme ist vorerst nur russisch."],
+  ["No voice on the card: copy a voice pack to PI2CLOCK/voices/ru-RU/.","На карте нет голоса: скопируйте пакет голоса в PI2CLOCK/voices/ru-RU/.","Keine Stimme auf der Karte: Sprachpaket nach PI2CLOCK/voices/ru-RU/ kopieren."],
+  ["The clock speaks","Часы говорят","Die Uhr spricht"],
   ["Speaker off","Колонка выкл","Lautsprecher aus"],
   ["Speaker {a} %, Bluetooth {b}","Динамик {a} %, Bluetooth {b}","Lautsprecher {a} %, Bluetooth {b}"],
   ["Start","Старт","Starten"],
@@ -1155,9 +1176,17 @@ function renderFooter(){
   const connected=L && L.bt.st===2;
   $("#f-speaker").classList.toggle("on",Boolean(connected));
   setText("f-speaker-text",connected?L.bt.name:T("Speaker off"));
+  $("#f-say").classList.toggle("on",Boolean(L && L.say));
+  if($("#sheet-say").open)renderSay();
   if(view!=="main" && view!=="alarm")$("#f-settings").setAttribute("aria-current","page");else $("#f-settings").removeAttribute("aria-current");
 }
 
+function renderSay(){
+  const rtc=Boolean(L && L.rtc), timers=Boolean(L && L.timers.some(t=>t.state==="running" || t.state==="paused"));
+  for(const b of $$("[data-say]"))b.disabled=!L || (b.dataset.say==="timer"?!timers:!rtc);
+  setText("say-hint",L && L.voice===false?T("No voice on the card: copy a voice pack to PI2CLOCK/voices/ru-RU/."):
+    T("Speech plays where the music plays. The voice is Russian for now."));
+}
 /* settings: every field is named after its clock setting and saved on change ("set NAME VALUE") */
 const settingsForm=$("#settings-form");
 function outputText(input){
@@ -1422,6 +1451,9 @@ $("#net-pill").addEventListener("click",()=>{   // switch home / Direct (0.12.3)
   if(L.direct){if(confirm(T("Use the home network? This phone loses the clock until it is on the home network too.")))cmd("net home");}
   else if(confirm(T("Connect directly? The clock leaves the home network; connect this phone to the clock's network (name and password on the clock).")))cmd("net direct");
 });
+$("#f-say").addEventListener("click",()=>{renderSay();$("#sheet-say").showModal();});
+for(const b of $$("[data-say]"))b.addEventListener("click",()=>{if(b.disabled)return;cmd("say "+b.dataset.say,true);say(T("The clock speaks"));
+  setTimeout(()=>$("#sheet-say").close(),150);});
 $("#f-speaker").addEventListener("click",()=>{rendered.delete("speakers");renderSpeakers();$("#sheet-speaker").showModal();});
 $("#f-settings").addEventListener("click",()=>{location.hash=view==="settings"?"#/":"#/settings";});
 for(const dialog of $$("dialog"))dialog.addEventListener("click",event=>{if(event.target===dialog || event.target.closest("[data-close]"))dialog.close();});

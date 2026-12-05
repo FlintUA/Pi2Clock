@@ -121,7 +121,7 @@ static size_t wav_read_frames(int16_t *dst, size_t frames) {
     size_t done = 0;
     while (done < frames) {
         if (!wav_left) {
-            char next[48];
+            char next[96];               // voice tokens: PI2CLOCK/voices/ru-RU/female_01/tokens/...  (0.13.0)
             uint32_t rate = wav_rate;
             unsigned ch = wav_channels;
             bool ok = false;

@@ -41,7 +41,7 @@ uint32_t wd_requests(void);                               // diagnostics: HTTP r
 
 // 0.11.0, the clock on the page (part 1: overview, timers, alarm, player, volume). The main loop
 // publishes the state as JSON every second and carries out the commands ("timer 1 toggle", ...).
-#define WD_CLOCK_JSON 1400u
+#define WD_CLOCK_JSON 1536u
 #define WD_COMMAND 96u                  // 0.12.3: names in hex (64 before)
 void wd_publish_clock(const char *json);
 bool wd_take_command(char *out, unsigned size);

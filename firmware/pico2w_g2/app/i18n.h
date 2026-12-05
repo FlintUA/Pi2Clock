@@ -83,6 +83,10 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_SNOOZED_LINE,     "Snoozed %d: %02u:%02u",       "Отложен %d: %02u:%02u",         "Verschoben %d: %02u:%02u") \
     X(T_NEXT_LINE,        "%s %02u.%02u. %02u:%02u  (alarm %d)", "%s %02u.%02u. %02u:%02u  (буд. %d)", "%s %02u.%02u. %02u:%02u  (Nr. %d)") \
     X(T_NONE_ENABLED,     "None enabled",                "Все выключены",                 "Keiner aktiv") \
+    X(T_SAY_TIME,         "Time",                        "Время",                         "Uhrzeit") \
+    X(T_SAY_NO_VOICE,     "No voice on the card",        "Нет голоса на карте",           "Keine Stimme auf Karte") \
+    X(T_SAY_NO_FILE,      "Voice file missing",          "Нет файла голоса",              "Sprachdatei fehlt") \
+    X(T_SAY_BUSY,         "Sound busy",                  "Звук занят",                    "Ton belegt") \
     X(T_MISSED_LINE,      "Missed alarm %d %02u:%02u", "Пропущен будильник %d %02u:%02u", "Verpasst: Wecker %d %02u:%02u") \
     X(T_SNOOZE_CANCELLED, "Snooze cancelled",            "Повтор отменён",                "Schlummern beendet") \
     X(T_ALL_ALARMS,       "All alarms",                  "Все будильники",                "Alle Wecker") \

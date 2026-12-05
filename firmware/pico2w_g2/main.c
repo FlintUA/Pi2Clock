@@ -42,6 +42,7 @@
 #include "signals.h"
 #include "menu.h"
 #include "chimes.h"
+#include "speech.h"
 #include "quiet.h"
 #ifdef G2_ENABLE_BT
 #include "clock_a2dp_control.h"
@@ -995,11 +996,12 @@ static void music_step(int dir) {
 }
 
 // Called every loop: next track at the end, interruption by alarms/timers/birthday, sleep timer.
+static bool say_active(void);                 // speech plays (0.13.0)
 static void music_service(uint64_t now) {
     if (!mp.on) return;
     if (screen == SCREEN_COLLECTIONS && now >= coll_until_ms) screen = SCREEN_PLAYER;
     if (music_sleep_expired(&mp.sleep, now)) { puts("[MUSIC] sleep timer: stop"); music_close(); return; }
-    if (mr.play && !audio_reserved() && !alert_owner && finished_index() < 0 && !chime.on && !player_active()) {
+    if (mr.play && !audio_reserved() && !alert_owner && finished_index() < 0 && !chime.on && !say_active() && !player_active()) {
         printf("[MUSIC-RESUME] after %s: track %u continues\n", mr.why, mp.track + 1u);
         if (!music_play_current()) puts("[MUSIC-RESUME] track cannot be opened: paused");
         return;
@@ -1260,6 +1262,154 @@ static void chime_preview(menu_item_t it, int v) {
     if (audio_reserved() || alert_owner) return;
     if (music_playing_now() || mp.on) return;         // never stop the music for a preview
     chime_play(&st, 1, true);
+}
+
+// ---- Spoken information (0.13.0, "Сказать" as in G1) ------------------------------------------
+// The time, the date, the next alarm and the timers, assembled by app/speech.c from the tokens of a
+// Russian voice pack and played as one gapless WAV chain (like the chime strikes). The first pack found
+// is used: recorded voices first, then the synthesised test voice test_01. Every file is checked before
+// the start; a missing one gives a notice on the screen and a log line, never another sound. Speech
+// goes where the music goes, interrupts the music, which then continues (as after the chime), and never
+// sounds over an alarm, a timer signal or the birthday melody.
+#define VOICE_ROOT "PI2CLOCK/voices/ru-RU/"
+static const char *const voice_ids[] = {"male_01", "female_01", "male_02", "female_02", "male_03", "female_03", "test_01"};
+static struct {
+    bool on;
+    unsigned i;
+    uint32_t id;                   // player_id() of the speech (the chain keeps it)
+    char base[48];
+    speech_plan_t plan;
+} say;
+
+static bool say_find_voice(void) {
+    char path[96];
+    for (unsigned k = 0; k < COUNT_OF(voice_ids); ++k) {
+        snprintf(path, sizeof path, VOICE_ROOT "%s/tokens/num/000.wav", voice_ids[k]);
+        if (card_exists(path)) { snprintf(say.base, sizeof say.base, VOICE_ROOT "%s/", voice_ids[k]); return true; }
+    }
+    say.base[0] = 0;
+    return false;
+}
+
+static bool say_chain(char *path, unsigned size) {
+    if (!say.on || say.i >= say.plan.n) return false;
+    snprintf(path, size, "%s%s", say.base, say.plan.part[say.i++]);
+    return true;
+}
+
+static bool say_active(void) { return say.on; }
+static bool say_busy(void) { return audio_reserved() || alert_owner || finished_index() >= 0; }
+
+// Plays the plan; false (with a notice) when it cannot.
+static bool say_play(const speech_plan_t *plan, const char *what) {
+    if (say_busy()) { ui_overlay(T(T_SAY_BUSY), "", 1500); printf("[SPEECH] %s: audio busy\n", what); return false; }
+    if (!sd_ok || !say_find_voice()) {
+        ui_overlay(T(T_SAY_NO_VOICE), VOICE_ROOT, 3000);
+        printf("[SPEECH] %s: no voice pack in " VOICE_ROOT "\n", what);
+        return false;
+    }
+    char path[96];
+    for (unsigned k = 0; k < plan->n; ++k) {
+        snprintf(path, sizeof path, "%s%s", say.base, plan->part[k]);
+        if (!card_exists(path)) {
+            ui_overlay(T(T_SAY_NO_FILE), plan->part[k], 3000);
+            printf("[SPEECH] %s: missing %s\n", what, path);
+            return false;
+        }
+    }
+    if (chime.on) chime_stop();
+    if (say.on && player_id() == say.id) player_stop();
+    say.on = false;
+    music_interrupt("speech");
+    if (player_active()) player_stop();          // a test tone or a click: the request wins
+    say.plan = *plan;
+    say.i = 1;
+    snprintf(path, sizeof path, "%s%s", say.base, plan->part[0]);
+    audio_out_volume(settings.volume);           // applied as the samples are queued: set before the start
+    route_next(BR_MUSIC);
+    bool ok = player_wav(path);
+    player_route_bt(false);
+    if (!ok) { printf("[SPEECH] %s: cannot open %s\n", what, path); return false; }
+    say.on = true;
+    say.id = player_id();
+    player_set_chain(say_chain);
+    printf("[SPEECH] %s: %u files from %s%s\n", what, plan->n, say.base, player_on_bt() ? " (speaker)" : "");
+    return true;
+}
+
+static void say_service(void) {
+    if (!say.on) return;
+    if (!player_active() || player_id() != say.id) { say.on = false; puts("[SPEECH] done"); }
+}
+
+static bool say_time(void) {
+    const ds1302_datetime_t *t = trusted_local();
+    if (!t) { ui_overlay(T(T_TIME_NOT_SET), "", 2000); puts("[SPEECH] time: not set"); return false; }
+    char hm[8];
+    snprintf(hm, sizeof hm, "%02u:%02u", t->hour, t->minute);
+    ui_overlay(T(T_SAY_TIME), hm, 2500);
+    speech_plan_t p; speech_clear(&p); speech_time(&p, t->hour, t->minute);
+    return say_play(&p, "time");
+}
+
+static bool say_date(void) {
+    const ds1302_datetime_t *t = trusted_local();
+    if (!t) { ui_overlay(T(T_TIME_NOT_SET), "", 2000); puts("[SPEECH] date: not set"); return false; }
+    char d[16];
+    snprintf(d, sizeof d, "%02u.%02u.%04u", t->day, t->month, t->year);
+    ui_overlay(i18n_weekday_full(t->weekday), d, 2500);
+    speech_plan_t p; speech_clear(&p); speech_date(&p, t->weekday, t->day, t->month, t->year);
+    return say_play(&p, "date");
+}
+
+// Whole days from the local date to the date of `when` (0 today, 1 tomorrow, ...).
+static unsigned days_until(const ds1302_datetime_t *local, const ds1302_datetime_t *when) {
+    ds1302_datetime_t a = *local, b = *when;
+    a.hour = a.minute = a.second = b.hour = b.minute = b.second = 0;
+    uint64_t ua, ub;
+    if (!clock_datetime_to_utc(&a, &ua) || !clock_datetime_to_utc(&b, &ub) || ub < ua) return 0;
+    return (unsigned)((ub - ua) / 86400u);
+}
+
+static bool say_next_alarm(void) {
+    show_next_alarm();                           // the same answer on the screen
+    const ds1302_datetime_t *local = trusted_local();
+    if (!local) return false;
+    speech_plan_t p; speech_clear(&p);
+    int z = g2_alarms_next_snooze(&alarms);
+    ds1302_datetime_t next;
+    if (z >= 0) {
+        unsigned h = alarms.snooze[z].hour, m = alarms.snooze[z].minute;
+        bool tomorrow = h * 60u + m < local->hour * 60u + local->minute;
+        speech_next_alarm(&p, true, tomorrow ? SPEECH_DAY_TOMORROW : SPEECH_DAY_TODAY, 0, h, m);
+    } else if (alarm_next_occurrence(settings.alarms, local, &next) >= 0) {
+        unsigned d = days_until(local, &next);
+        speech_next_alarm(&p, true, d == 0 ? SPEECH_DAY_TODAY : d == 1 ? SPEECH_DAY_TOMORROW : SPEECH_DAY_WEEKDAY,
+                          next.weekday, next.hour, next.minute);
+    } else speech_next_alarm(&p, false, SPEECH_DAY_TODAY, 0, 0, 0);
+    return say_play(&p, "next alarm");
+}
+
+static bool any_timer_active(void) {
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
+        if (timers[i].state == G2_TIMER_RUNNING || timers[i].state == G2_TIMER_PAUSED) return true;
+    return false;
+}
+
+// The running and paused timers; with none, both say "не запущен".
+static bool say_timers(void) {
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    bool any = any_timer_active();
+    speech_plan_t p; speech_clear(&p);
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) {
+        g2_timer_state_t st = timers[i].state;
+        bool active = st == G2_TIMER_RUNNING || st == G2_TIMER_PAUSED;
+        if (any && !active) continue;
+        speech_timer(&p, i, !active ? SPEECH_TIMER_IDLE : st == G2_TIMER_PAUSED ? SPEECH_TIMER_PAUSED : SPEECH_TIMER_RUNNING,
+                     active ? g2_timer_remaining_s(&timers[i], now) : 0);
+    }
+    show_timers(NULL);
+    return say_play(&p, "timers");
 }
 
 // ---- Check (0.8.4): hardware tests for assembly and service, SETTINGS → Проверка ------------------
@@ -2352,6 +2502,14 @@ static uint32_t web_hash(const void *p, size_t n) {
 }
 static uint64_t boot_ms;                        // uptime on the page: from the start of main()
 static void quiet_press(void);
+// A voice pack on the card, for the page's hint (checked once a minute, not while speaking).
+static bool web_voice(uint64_t now) {
+    static uint64_t at;
+    static bool ok;
+    if (!say.on && (!at || now - at >= 60000u)) { at = now; ok = sd_ok && say_find_voice(); }
+    return ok;
+}
+
 static void web_publish(uint64_t now) {
     static uint64_t next_ms;
     static char json[WD_CLOCK_JSON];
@@ -2394,14 +2552,14 @@ static void web_publish(uint64_t now) {
     n += snprintf(json + n, sizeof json - (size_t)n,
                   "],\"music\":{\"on\":%s,\"playing\":%s,\"title\":%s,\"coll\":%s,\"pos\":%u,\"count\":%u,\"out\":\"%s\","
                   "\"sleep\":%u,\"sleep_preset\":%u},\"vol\":%u,\"bt\":{\"st\":%u,\"name\":%s,\"vol\":%u},\"bt_scan\":%s,"
-                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d,\"fw\":\"%s %s %s\"}",
+                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d,\"say\":%s,\"voice\":%s,\"fw\":\"%s %s %s\"}",
                   mp.on ? "true" : "false", playing ? "true" : "false", title, coll, mp.play.pos + 1u, mp.play.count,
                   music_playing_now() ? (player_on_bt() ? "speaker" : "clock") : "",
                   mp.on ? music_sleep_minutes(&mp.sleep, now) : 0u,
                   mp.on && mp.sleep.preset < 5u ? (const unsigned[]){0u, 15u, 30u, 60u, 90u}[mp.sleep.preset] : 0u,   // minutes (0.12.2)
                   settings.volume, bts, bt, settings.bt_volume, bt_scan ? "true" : "false",
                   net.direct ? "true" : "false", ref.synced ? "true" : "false", (unsigned long)((now - boot_ms) / 1000u),
-                  (unsigned long)web_rev, screen == SCREEN_TEST ? (int)test.kind + 1 : 0,
+                  (unsigned long)web_rev, screen == SCREEN_TEST ? (int)test.kind + 1 : 0, say.on ? "true" : "false", web_voice(now) ? "true" : "false",
                   G2_FIRMWARE_VERSION, __DATE__, __TIME__);   // the page reloads itself when this changes (0.12.5)
     if (n > 0 && (size_t)n < sizeof json) wd_publish_clock(json);
 }
@@ -2526,7 +2684,11 @@ static void web_command(void) {
             if (ok) { settings.timer_s[n - 1] = v; settings_save(&settings); }
         } else ok = false;
         selected = n - 1;
-    } else if (!strcmp(c, "timer ack")) {
+    } else if (!strcmp(c, "say time")) ok = say_time();          // "Сказать" (0.13.0)
+    else if (!strcmp(c, "say date")) ok = say_date();
+    else if (!strcmp(c, "say alarm")) ok = say_next_alarm();
+    else if (!strcmp(c, "say timer")) ok = say_timers();
+    else if (!strcmp(c, "timer ack")) {
         int f = finished_index();
         if (f >= 0) { g2_timer_acknowledge(&timers[f]); if (finished_index() < 0 && alert_owner) { player_stop(); alert_owner = false; } }
         else ok = false;
@@ -2686,7 +2848,11 @@ static void handle_input(const input_event_t *e) {
     if (e->key == KEY_TIMER_ENC || e->key == KEY_TIMER_MODE || screen == SCREEN_EDIT) { handle_timer_input(e, hold); return; }
     if (e->key == KEY_VOLUME_ENC && !hold) { quiet_press(); return; }   // quiet mode on/off (0.8.0; was "mute")
     if (e->key == KEY_MINUS && screen == SCREEN_TIMERS) { screen = SCREEN_HOME; return; }   // back to the clock
-    if (e->key == KEY_MINUS && hold) { show_next_alarm(); return; }
+    // Spoken information as in G1 (0.13.0): MINUS short = date (a timer runs: its time left),
+    // MINUS hold = next alarm, MODE hold = time.
+    if (e->key == KEY_MINUS && hold) { say_next_alarm(); return; }
+    if (e->key == KEY_MINUS) { if (any_timer_active()) say_timers(); else say_date(); return; }
+    if (e->key == KEY_MODE && hold) { say_time(); return; }
     if (e->key == KEY_ALARM && !hold) {            // alarm list; with snoozes pending: cancel them (as G1)
         unsigned n = g2_alarms_cancel_snoozes(&alarms);
         if (n) { ui_overlay(T(T_SNOOZE_CANCELLED), n > 1 ? T(T_ALL_ALARMS) : "", 1500); printf("[ALARM] %u snooze(s) cancelled\n", n); }
@@ -2803,7 +2969,8 @@ static void help(void) {
     puts("          play N|path | stop | vol 0-100 | sd | timer 1|2 start|pause|reset|set SECONDS");
     puts("          (timer set works on a stopped timer; reset a paused one first)");
     puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
-    puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm");
+    puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm\n"
+         "          say [HH MM] | say-date | say-alarm | say-timer   (speech, 0.13.0)");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
     puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card) | quiet [on|off]");
     puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
@@ -3005,6 +3172,16 @@ static void handle(char *line) {
         settings_save(&settings);
     } else if (!strcmp(line, "alarm-ramp") && arg) { settings.alarm_ramp = !strcmp(arg, "on"); settings_save(&settings); }
     else if (!strcmp(line, "next-alarm")) show_next_alarm();
+    else if (!strcmp(line, "say") || !strcmp(line, "say-time")) say_time();
+    else if (!strcmp(line, "say-date")) say_date();
+    else if (!strcmp(line, "say-alarm")) say_next_alarm();
+    else if (!strcmp(line, "say-timer")) say_timers();
+    else if (!strncmp(line, "say ", 4)) {          // say HH MM: any time, for listening to the voice
+        unsigned h, m;
+        speech_plan_t p; speech_clear(&p);
+        if (sscanf(line + 4, "%u %u", &h, &m) == 2 && h < 24u && m < 60u) { speech_time(&p, h, m); say_play(&p, "time (test)"); }
+        else puts("[SPEECH] say HH MM");
+    }
     else if (!strcmp(line, "clockface") && arg) {
         static const char *const faces[] = {"classic", "seg", "pixel", "smooth"};
         int f = -1;
@@ -3229,6 +3406,7 @@ int main(void) {
         timers_service(now);
         music_service(now);
         chime_service(now);
+        say_service();
         test_service(now);
         bt_service(now);
         net_service(now);

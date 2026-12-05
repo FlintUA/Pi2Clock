@@ -1,6 +1,6 @@
 # G2 speech: events, phrases and voice packs
 
-> **Status (2026-11-23): editorial script; no speech files exist yet.** The texts are phrases to be recorded or synthesised, not transcripts of the G1 DFPlayer files. Translated and structured from the user's `Pi2Clock_G2_VOICE_PHRASES_RU_DE.md` ([original](sources/docs/Pi2Clock_G2_VOICE_PHRASES_RU_DE.md)). The complete event catalogue is the machine-readable [voice_phrases_ru_de.csv](voice_phrases_ru_de.csv); review notes are marked **Review**.
+> **Status (2026-12-05): firmware 0.13.0 speaks the time, the date, the next alarm and the timers** from a Russian pack (`app/speech.c`, Russian rules built in; templates and rule sets from the pack are still to come). No recorded voice exists yet; `tools/g2/make_test_voice.py` synthesises the test voice `ru-RU/test_01` with espeak-ng (robotic, for tests only; the firmware prefers any recorded pack: male_01, female_01, male_02, female_02, male_03, female_03, then test_01). Earlier status (2026-11-23): editorial script. The texts are phrases to be recorded or synthesised, not transcripts of the G1 DFPlayer files. Translated and structured from the user's `Pi2Clock_G2_VOICE_PHRASES_RU_DE.md` ([original](sources/docs/Pi2Clock_G2_VOICE_PHRASES_RU_DE.md)). The complete event catalogue is the machine-readable [voice_phrases_ru_de.csv](voice_phrases_ru_de.csv); review notes are marked **Review**.
 
 ## Conventions
 

@@ -1,0 +1,36 @@
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+// Spoken information (0.13.0, "Сказать" as in G1): the current time, the date, the next alarm and the
+// time left on the timers, assembled from the tokens of a Russian voice pack
+// (doc/generations/g2/recording/ru-RU.csv; paths relative to the pack folder, for example
+// "tokens/num/014.wav"). Pure logic for the host tests; main.c checks the files and plays them as one
+// gapless chain. First step: the Russian rule set is built in; templates from the pack come later
+// (VOICE.md, "Language packs").
+#define SPEECH_MAX_PARTS 24
+#define SPEECH_PART_LEN 32
+
+typedef struct {
+    unsigned n;
+    char part[SPEECH_MAX_PARTS][SPEECH_PART_LEN];
+} speech_plan_t;
+
+typedef enum { SPEECH_TIMER_IDLE, SPEECH_TIMER_RUNNING, SPEECH_TIMER_PAUSED } speech_timer_state_t;
+// When the next alarm rings, seen from today.
+typedef enum { SPEECH_DAY_TODAY, SPEECH_DAY_TOMORROW, SPEECH_DAY_WEEKDAY } speech_day_t;
+
+void speech_clear(speech_plan_t *p);
+// Russian plural category: 1 (один час, одна минута), 2 (два часа), 5 (пять часов).
+unsigned speech_ru_form(unsigned n);
+
+// "Четырнадцать часов двадцать пять минут." / "Семь часов ровно." / "Полночь."
+void speech_time(speech_plan_t *p, unsigned hour, unsigned minute);
+// "Суббота, пятое декабря две тысячи двадцать шестого года." weekday 1 = Monday ... 7 = Sunday.
+void speech_date(speech_plan_t *p, unsigned weekday, unsigned day, unsigned month, unsigned year);
+// "Следующий будильник завтра в семь часов тридцать минут." / "Все будильники выключены."
+// weekday (1..7) is used for SPEECH_DAY_WEEKDAY only.
+void speech_next_alarm(speech_plan_t *p, bool any, speech_day_t when, unsigned weekday, unsigned hour, unsigned minute);
+// "Первый таймер, осталось четырнадцать минут пять секунд." (paused: "Первый таймер приостановлен,
+// осталось ..."; idle: "Первый таймер не запущен."). index 0 or 1. Appends to the plan.
+void speech_timer(speech_plan_t *p, unsigned index, speech_timer_state_t state, uint32_t left_s);
