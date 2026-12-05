@@ -5,7 +5,8 @@
 <meta name="color-scheme" content="light dark">
 <title>Pi2Clock G2</title>
 <script id="theme">try{const t=localStorage.getItem("pi2clock.g2.theme");document.documentElement.dataset.theme=t==="dark"||t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}catch{}</script>
-<style>dl.status{grid-template-columns:max-content minmax(0,1fr)}dl.status dd{overflow-wrap:normal}
+<style>.urgent .btn{padding:0 10px}.urgent .btn.snooze{border:1.5px solid var(--accent-fill);color:var(--accent);background:var(--surface)}
+dl.status{grid-template-columns:max-content minmax(0,1fr)}dl.status dd{overflow-wrap:normal}
 #block-timer .seg button{white-space:nowrap;padding-inline:4px;font-size:14px}
 
 /* Pi2Clock G2 phone page (0.12.0), the design of the G1 phone interface. One column at every width: clock window, timer/alarms block,
@@ -232,8 +233,8 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
     <h2><svg class="i"><use href="#i-bell"/></svg><span id="urgent-title"></span></h2>
     <p class="cap" id="urgent-detail"></p>
     <div class="row2" id="urgent-alarm">
-      <button type="button" class="primary" data-cmd="alarm stop" data-t>Stop alarm</button>
-      <button type="button" data-cmd="alarm snooze" data-t>Snooze 3 min</button>
+      <button type="button" class="btn primary" data-cmd="alarm stop" data-t>Stop alarm</button>
+      <button type="button" class="btn snooze" data-cmd="alarm snooze" data-t>Snooze 3 min</button>
     </div>
     <div class="row2" id="urgent-timer"><button type="button" class="btn primary" data-cmd="timer ack" data-t>Stop timer sound</button></div>
   </section>
@@ -926,7 +927,14 @@ async function poll(){
   render();
   pollTimer=setTimeout(poll,document.hidden?15000:misses?400:1000);
 }
-async function loadSettings(){try{S=await getJson("/api/settings");}catch{}}
+async function loadSettings(){
+  try{
+    const before=S && S.rev;S=await getJson("/api/settings");
+    // an editor opened before the settings arrived (or changed elsewhere) shows the clock's values (0.12.4)
+    if(S.rev!==before && !formTouched){if(view==="alarm")loadAlarmForm();if(view==="birthday")loadBirthdayForm();}
+  }catch{}
+}
+let formTouched=false;
 async function loadWifi(){try{wifi=await getJson("/api/state");wifi.at=Date.now();}catch{}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll();});
 
@@ -1174,6 +1182,7 @@ for(const input of $$("[name]",settingsForm)){
 const alarmForm=$("#alarm-form");
 let alarmDraft=null, trackColl=null;
 function loadAlarmForm(){
+  formTouched=false;
   if(!S){alarmDraft=null;return;}
   const a=S.alarms[editSlot], f=alarmForm.elements;
   alarmDraft={...a};
@@ -1211,7 +1220,10 @@ function renderAlarmForm(){
   show("alarm-track-row",f.sound.value==="1");
   setText("alarm-track-now",S && S.alarms[editSlot].tname && f.sound.value==="1"?T("Now: {n}",{n:S.alarms[editSlot].tname}):"");
 }
+alarmForm.addEventListener("input",()=>{formTouched=true;});
+$("#birthday-form").addEventListener("input",()=>{formTouched=true;});
 alarmForm.addEventListener("change",event=>{
+  formTouched=true;
   const f=alarmForm.elements;
   if(event.target===f.dayPreset && f.dayPreset.value!=="custom")for(const box of $$('[name="days"]',alarmForm))box.checked=Boolean(Number(f.dayPreset.value) & Number(box.value));
   if(event.target===f.coll)loadTracks(Number(f.coll.value),0);
@@ -1227,8 +1239,11 @@ $("#alarm-save").addEventListener("click",async()=>{
   if(sound===1 && !track){say(T("Choose a track"));return;}
   const name=f.name.value.trim();
   if(new TextEncoder().encode(name).length>31){say(T("The name is too long"));return;}
-  let ok=await cmd(alarmCommand(editSlot,{en:f.enabled.checked,h,m,days,sound,track}),true);
-  if(ok && name!==(S.alarms[editSlot].name || ""))ok=await cmd("aname "+(editSlot+1)+" "+(name?hex(name):"-"),true);
+  // only what changed is sent (0.12.4): saving a name alone does not touch the alarm itself
+  const old=S.alarms[editSlot], next={en:f.enabled.checked,h,m,days,sound,track};
+  let ok=true;
+  if(alarmCommand(editSlot,next)!==alarmCommand(editSlot,{...old,en:Boolean(old.en)}))ok=await cmd(alarmCommand(editSlot,next),true);
+  if(ok && name!==(old.name || ""))ok=await cmd("aname "+(editSlot+1)+" "+(name?hex(name):"-"),true);
   say(ok?T("Settings saved"):T("Not saved"));
   if(ok)setTimeout(()=>{location.hash="#/";},600);
 });
@@ -1255,6 +1270,7 @@ function renderBirthdays(){
 }
 const birthdayForm=$("#birthday-form");
 function loadBirthdayForm(){
+  formTouched=false;
   if(!S)return;
   const b=S.bdays[editSlot], f=birthdayForm.elements;
   setText("birthday-title",T("Birthday {n}",{n:editSlot+1}));
@@ -1269,8 +1285,10 @@ $("#birthday-save").addEventListener("click",async()=>{
   if(!(h>=0 && m>=0)){say(T("Enter a time"));return;}
   const name=f.name.value.trim();
   if(new TextEncoder().encode(name).length>31){say(T("The name is too long"));return;}
-  let ok=await cmd(birthdayCommand(editSlot,{en:f.enabled.checked,d:Number(d[1]),mo:Number(d[2]),y:d[3]?Number(d[3]):0,h,m}),true);
-  if(ok && name!==(S.bdays[editSlot].name || ""))ok=await cmd("bname "+(editSlot+1)+" "+(name?hex(name):"-"),true);
+  const old=S.bdays[editSlot], next={en:f.enabled.checked,d:Number(d[1]),mo:Number(d[2]),y:d[3]?Number(d[3]):0,h,m};
+  let ok=true;
+  if(birthdayCommand(editSlot,next)!==birthdayCommand(editSlot,{...old,en:Boolean(old.en)}))ok=await cmd(birthdayCommand(editSlot,next),true);
+  if(ok && name!==(old.name || ""))ok=await cmd("bname "+(editSlot+1)+" "+(name?hex(name):"-"),true);
   say(ok?T("Settings saved"):T("Not saved"));
   if(ok)setTimeout(()=>{location.hash="#/settings/birthdays";},600);
 });
@@ -1359,7 +1377,7 @@ function renderAbout(){
   if(view!=="s-about" || !S)return;
   setText("about-model",S.model);setText("about-version",S.version);setText("about-build",S.build);
   setText("about-card",S.card?T("OK"):T("Not readable"));setText("about-tracks",String(S.tracks));
-  setText("about-sensor",S.sensor?T("Yes"):T("No"));setText("about-ntp",L && L.ntp?T("Synchronized"):T("Not synchronized"));
+  setText("about-sensor",S.sensor?T("Yes"):T("No"));setText("about-ntp",L && L.ntp?T("Yes"):T("No"));
   if(L)setText("about-uptime",duration(L.up % 86400)+(L.up>=86400?" + "+Math.floor(L.up/86400)+" "+T("d"):""));
 }
 
