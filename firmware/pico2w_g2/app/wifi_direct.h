@@ -42,13 +42,14 @@ uint32_t wd_requests(void);                               // diagnostics: HTTP r
 // 0.11.0, the clock on the page (part 1: overview, timers, alarm, player, volume). The main loop
 // publishes the state as JSON every second and carries out the commands ("timer 1 toggle", ...).
 #define WD_CLOCK_JSON 1400u
-#define WD_COMMAND 64u
+#define WD_COMMAND 96u                  // 0.12.3: names in hex (64 before)
 void wd_publish_clock(const char *json);
 bool wd_take_command(char *out, unsigned size);
 int wd_json_str(char *out, size_t cap, const char *s);
+bool wd_hex_text(const char *hex, char *out, size_t maximum);   // UTF-8 text sent as hex; no control bytes
 // 0.12.0: the settings (alarms, birthdays, speakers, collections...) and the tracks of one collection,
 // published by the main loop; refused (false) while a connection still sends the previous text.
-#define WD_SETTINGS_JSON 6144u
+#define WD_SETTINGS_JSON 8192u                  // 0.12.3: names (6 KB before)
 #define WD_TRACKS_JSON 12288u
 bool wd_publish_settings(const char *json);
 int wd_tracks_wanted(void);                               // collection the page asked for, -2 none (-1 all music)

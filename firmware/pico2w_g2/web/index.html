@@ -5,7 +5,8 @@
 <meta name="color-scheme" content="light dark">
 <title>Pi2Clock G2</title>
 <script id="theme">try{const t=localStorage.getItem("pi2clock.g2.theme");document.documentElement.dataset.theme=t==="dark"||t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";}catch{}</script>
-<style>#block-timer .seg button{white-space:nowrap;padding-inline:4px;font-size:14px}
+<style>dl.status{grid-template-columns:max-content minmax(0,1fr)}dl.status dd{overflow-wrap:normal}
+#block-timer .seg button{white-space:nowrap;padding-inline:4px;font-size:14px}
 
 /* Pi2Clock G2 phone page (0.12.0), the design of the G1 phone interface. One column at every width: clock window, timer/alarms block,
    music block and a shared quick-action footer. Settings open as separate views. */
@@ -223,8 +224,8 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
 </svg>
 <div class="page">
   <header class="bar">
-    <div class="brand">Pi2Clock <small>G2</small></div>
-    <span class="pill" role="status" id="net-pill"><svg class="i s"><use id="net-icon" href="#i-home"/></svg><span id="net-text"></span><i class="lamp" id="net-lamp"></i></span>
+    <button type="button" class="brand" id="brand" title="Reload" data-ta aria-label="Reload the page" style="background:none;border:0;padding:0;color:inherit;cursor:pointer">Pi2Clock <small>G2</small></button>
+    <button type="button" class="pill" id="net-pill" style="cursor:pointer"><svg class="i s"><use id="net-icon" href="#i-home"/></svg><span id="net-text"></span><i class="lamp" id="net-lamp"></i></button>
   </header>
 
   <section id="urgent" class="urgent" hidden aria-live="assertive">
@@ -245,6 +246,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <div class="lamps">
         <span><i class="lamp" id="l-alarm"></i><span id="s-alarm"></span></span>
         <span><i class="lamp" id="l-sound"></i><span id="s-sound"></span></span>
+        <span id="s-timers"></span>
         <span id="s-climate"></span>
         <span class="stale" id="w-stale" hidden></span>
       </div>
@@ -319,6 +321,8 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
     <h1 id="alarm-title"></h1>
     <form id="alarm-form" class="list" onsubmit="return false">
       <label class="toggle"><span data-t>Enabled</span><input name="enabled" type="checkbox"></label>
+      <label class="col"><span class="label" data-t>Name</span><input name="name" type="text" maxlength="31" autocomplete="off" placeholder="—">
+        <span class="hint" data-t>Optional; shown on the clock while it rings. Up to about 15 letters.</span></label>
       <label class="col"><span class="label" data-t>Time</span><input name="time" type="time" step="60" required></label>
       <div class="col"><label class="field-l"><span data-t>Days</span><select name="dayPreset"><option value="127" data-t>Every day</option><option value="31" data-t>Mon–Fri</option><option value="96" data-t>Sat–Sun</option><option value="custom" data-t>Choose days</option></select></label>
         <div class="weekdays" id="alarm-days">
@@ -337,8 +341,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
           <p class="hint" id="alarm-track-now"></p>
         </div>
         <p class="hint" data-t>Random music picks a track from the whole card for each alarm.</p></div>
-      <div class="savebar" style="margin:0;border-radius:0 0 14px 14px;box-shadow:none;position:static"><p></p>
-        <button type="button" class="ghost" id="alarm-discard" data-t>Discard</button><button type="button" class="primary" id="alarm-save" data-t>Save</button></div>
+      <div class="col"><div class="row2"><button type="button" class="ghost" id="alarm-discard" data-t>Discard</button><button type="button" class="primary" id="alarm-save" data-t>Save</button></div></div>
     </form>
   </section>
 
@@ -347,11 +350,12 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
     <h1 id="birthday-title"></h1>
     <form id="birthday-form" class="list" onsubmit="return false">
       <label class="toggle"><span data-t>Enabled</span><input name="enabled" type="checkbox"></label>
+      <label class="col"><span class="label" data-t>Name</span><input name="name" type="text" maxlength="31" autocomplete="off" placeholder="—">
+        <span class="hint" data-t>Whose birthday; shown on the clock with the melody. Up to about 15 letters.</span></label>
       <label class="col"><span class="label" data-t>Date</span><input name="date" type="text" maxlength="10" pattern="[0-9]{2}\.[0-9]{2}(\.[0-9]{4})?" placeholder="10.12 / 10.12.1985" autocomplete="off" inputmode="decimal" required>
         <span class="hint" data-t>DD.MM or DD.MM.YYYY; the year is optional. Both repeat every year; 29.02 plays in leap years.</span></label>
       <label class="col"><span class="label" data-t>Melody time</span><input name="time" type="time" step="60" required></label>
-      <div class="savebar" style="margin:0;border-radius:0 0 14px 14px;box-shadow:none;position:static"><p></p>
-        <button type="button" class="ghost" id="birthday-discard" data-t>Discard</button><button type="button" class="primary" id="birthday-save" data-t>Save</button></div>
+      <div class="col"><div class="row2"><button type="button" class="ghost" id="birthday-discard" data-t>Discard</button><button type="button" class="primary" id="birthday-save" data-t>Save</button></div></div>
     </form>
   </section>
 
@@ -636,6 +640,7 @@ const UI_TEXT=[
   ["Connect","Подключить","Verbinden"],
   ["Connect and save","Подключить и сохранить","Verbinden und speichern"],
   ["Connect directly","Подключиться напрямую","Direkt verbinden"],
+  ["Connect directly? The clock leaves the home network; connect this phone to the clock's network (name and password on the clock).","Подключиться напрямую? Часы выйдут из домашней сети; подключите телефон к сети часов (имя и пароль — на часах).","Direkt verbinden? Die Uhr verlässt das Heimnetz; verbinden Sie dieses Telefon mit dem Netz der Uhr (Name und Passwort auf der Uhr)."],
   ["Connected","Подключено","Verbunden"],
   ["Connected through your router","Подключены через роутер","Über den Router verbunden"],
   ["Connected to {n}; saved.","Подключено к «{n}», сеть сохранена.","Mit „{n}“ verbunden; gespeichert."],
@@ -706,6 +711,7 @@ const UI_TEXT=[
   ["Music - specific track","Музыка — выбранный трек","Musik – bestimmter Titel"],
   ["Music playback","Воспроизведение музыки","Musikwiedergabe"],
   ["Music tracks","Треков музыки","Musiktitel"],
+  ["Name","Название","Name"],
   ["Next","Следующий","Weiter"],
   ["Next step","Следующий шаг","Nächster Schritt"],
   ["Night brightness","Яркость ночью","Helligkeit in der Nacht"],
@@ -731,6 +737,7 @@ const UI_TEXT=[
   ["Off","Выкл","Aus"],
   ["On","Вкл","An"],
   ["On the hour","В начале часа","Zur vollen Stunde"],
+  ["Optional; shown on the clock while it rings. Up to about 15 letters.","Необязательно; показывается на часах во время звонка. До 15 букв примерно.","Optional; wird beim Klingeln auf der Uhr gezeigt. Bis etwa 15 Buchstaben."],
   ["Page language","Язык страницы","Sprache der Seite"],
   ["Pause","Пауза","Pause"],
   ["Paused","Пауза","Pause"],
@@ -751,6 +758,7 @@ const UI_TEXT=[
   ["Random music","Случайная музыка","Zufällige Musik"],
   ["Random music picks a track from the whole card for each alarm.","Случайная музыка выбирает трек со всей карты для каждого звонка.","Zufällige Musik wählt für jeden Wecker einen Titel von der ganzen Karte."],
   ["Reconnecting…","Переподключение…","Neu verbinden…"],
+  ["Reload the page","Обновить страницу","Seite neu laden"],
   ["Remaining","Осталось","Verbleibend"],
   ["Repeat one track","Повтор трека","Titel wiederholen"],
   ["Reset","Сброс","Zurücksetzen"],
@@ -805,6 +813,7 @@ const UI_TEXT=[
   ["The clock is busy; try again.","Часы заняты, попробуйте ещё раз.","Die Uhr ist beschäftigt; bitte erneut versuchen."],
   ["The clock tries the network now.","Часы пробуют подключиться к сети.","Die Uhr probiert das Netz jetzt."],
   ["The finish sound is playing.","Звучит сигнал окончания.","Der Endton wird abgespielt."],
+  ["The name is too long","Название слишком длинное","Der Name ist zu lang"],
   ["The sleep timer applies while the player is open and keeps counting during pause.","Таймер сна действует, пока плеер открыт, и идёт во время паузы.","Der Schlaftimer gilt, solange der Player offen ist, und läuft auch in der Pause weiter."],
   ["The test runs on the clock's screen, LEDs and speaker, as Settings → Check on the clock. Next step changes the picture, colour or sound; on the clock the TIMER knob does the same and a long press of 4-MINUS ends it.","Проверка идёт на экране, светодиодах и динамике часов, как Настройки → Проверка на самих часах. «Следующий шаг» меняет картинку, цвет или звук; на часах то же делает ручка TIMER, а долгое нажатие 4-MINUS завершает проверку.","Die Prüfung läuft auf Anzeige, LEDs und Lautsprecher der Uhr, wie Einstellungen → Prüfung an der Uhr. „Nächster Schritt“ wechselt Bild, Farbe oder Ton; an der Uhr tut das der TIMER-Knopf, ein langer Druck auf 4-MINUS beendet sie."],
   ["This browser","Этот браузер","Dieser Browser"],
@@ -825,6 +834,7 @@ const UI_TEXT=[
   ["Tuesday","вторник","Dienstag"],
   ["Two home networks are kept; the clock tries the first, then the other. A new network is tried for up to 45 seconds and saved only when it connects; this phone may lose the clock meanwhile.","Хранятся две домашние сети; часы пробуют первую, потом вторую. Новую сеть часы пробуют до 45 секунд и сохраняют, только если подключились; телефон может на это время потерять часы.","Zwei Heimnetze werden gespeichert; die Uhr probiert erst das eine, dann das andere. Ein neues Netz wird bis zu 45 Sekunden probiert und nur bei Erfolg gespeichert; dieses Telefon kann die Uhr währenddessen verlieren."],
   ["Two networks are saved: forget one first.","Уже сохранены две сети: сначала забудьте одну.","Zwei Netze sind gespeichert: zuerst eines vergessen."],
+  ["T{n}","Т{n}","T{n}"],
   ["Until","До","Bis"],
   ["Up to four speakers are saved; one plays at a time. Saved speakers connect without searching. Put a new speaker in pairing mode, then search: searching disconnects the current speaker until the search ends. Disconnect keeps the speaker saved but stops connecting it at start.","Сохраняется до четырёх колонок; играет одна. Сохранённые подключаются без поиска. Новую колонку переведите в режим сопряжения и запустите поиск: на время поиска текущая колонка отключается. «Отключить» оставляет колонку сохранённой, но часы перестают подключать её при старте.","Bis zu vier Lautsprecher werden gespeichert; einer spielt. Gespeicherte verbinden ohne Suche. Einen neuen Lautsprecher in den Kopplungsmodus versetzen und suchen: während der Suche ist der aktuelle getrennt. Trennen behält den Lautsprecher, verbindet ihn aber nicht mehr beim Start."],
   ["Uptime","Время работы","Laufzeit"],
@@ -832,6 +842,7 @@ const UI_TEXT=[
   ["Use home network","Перейти в домашнюю сеть","Heimnetz verwenden"],
   ["Use phone time","Взять время телефона","Zeit des Telefons übernehmen"],
   ["Use quiet hours","Тихие часы","Ruhezeiten verwenden"],
+  ["Use the home network? This phone loses the clock until it is on the home network too.","Перейти в домашнюю сеть? Телефон потеряет часы, пока сам не подключится к домашней сети.","Ins Heimnetz wechseln? Dieses Telefon verliert die Uhr, bis es auch im Heimnetz ist."],
   ["Version","Версия","Version"],
   ["Version {v}","Версия {v}","Version {v}"],
   ["Volume and outputs","Громкость и выходы","Lautstärke und Ausgänge"],
@@ -839,6 +850,7 @@ const UI_TEXT=[
   ["Wed","Ср","Mi"],
   ["Wednesday","среда","Mittwoch"],
   ["Where each sound plays","Где звучит каждый звук","Wo welcher Ton erklingt"],
+  ["Whose birthday; shown on the clock with the melody. Up to about 15 letters.","Чей день рождения; показывается на часах вместе с мелодией. До 15 букв примерно.","Wessen Geburtstag; wird mit der Melodie auf der Uhr gezeigt. Bis etwa 15 Buchstaben."],
   ["Wi-Fi and Direct","Wi-Fi и Direct","WLAN und Direct"],
   ["Wi-Fi name","Имя сети Wi-Fi","WLAN-Name"],
   ["Wi-Fi password","Пароль Wi-Fi","WLAN-Passwort"],
@@ -1007,6 +1019,8 @@ function renderWindow(){
     setText("s-alarm",T("Alarm {t}",{t:(at?at[2]:"")+when}));lamp("l-alarm","on");
   } else {setText("s-alarm",T("No alarms"));lamp("l-alarm","");}
   setText("s-sound",L.quiet?T("Quiet mode"):T("Sound on"));lamp("l-sound",L.quiet?"quiet":"on");
+  setText("s-timers",L.timers.map((t,i)=>t.state==="running" || t.state==="paused"?"⏱ "+T("T{n}",{n:i+1})+" "+duration(t.left)+(t.state==="paused"?" ‖":""):"")
+    .filter(Boolean).join("  "));   // running timers stay visible on every tab (0.12.3)
   const c=L.clim;
   setText("s-climate",c?c.t.toFixed(1)+" °C"+(c.h!=null?" · "+Math.round(c.h)+" %":"")+" · "+Math.round(c.p)+" "+T("hPa"):"");
 }
@@ -1016,7 +1030,7 @@ function renderUrgent(){
   if(!kind)return;
   urgent.className="urgent"+(kind==="alarm"?"":" "+kind);
   const record=S && S.alarms && S.alarms[L.ring-1];
-  setText("urgent-title",kind==="alarm"?T("Alarm {n} is ringing",{n:L.ring}):T("Timer {n} finished",{n:L.tfin}));
+  setText("urgent-title",kind==="alarm"?T("Alarm {n} is ringing",{n:L.ring})+(record && record.name?": "+record.name:""):T("Timer {n} finished",{n:L.tfin}));
   setText("urgent-detail",kind==="timer"?T("The finish sound is playing."):record?pad(record.h)+":"+pad(record.m)+" · "+daysText(record.days):"");
   show("urgent-alarm",kind==="alarm");show("urgent-timer",kind==="timer");
 }
@@ -1074,7 +1088,7 @@ function renderAlarms(){
     show(row,Boolean(a));if(!a)return;
     row.classList.toggle("off",!a.en);
     setText($(".t",row),pad(a.h)+":"+pad(a.m));
-    setText($(".label",row),T("Alarm {n}",{n:index+1}));
+    setText($(".label",row),a.name?(index+1)+" · "+a.name:T("Alarm {n}",{n:index+1}));
     setText($(".sub",row),daysText(a.days)+", "+soundText(a));
     if(document.activeElement!==toggle)toggle.checked=Boolean(a.en);
   });
@@ -1164,7 +1178,7 @@ function loadAlarmForm(){
   const a=S.alarms[editSlot], f=alarmForm.elements;
   alarmDraft={...a};
   setText("alarm-title",T("Alarm {n}",{n:editSlot+1}));
-  f.enabled.checked=Boolean(a.en);f.time.value=pad(a.h)+":"+pad(a.m);
+  f.enabled.checked=Boolean(a.en);f.name.value=a.name || "";f.time.value=pad(a.h)+":"+pad(a.m);
   f.dayPreset.value=[127,31,96].includes(a.days)?String(a.days):"custom";
   for(const box of $$('[name="days"]',alarmForm))box.checked=Boolean(a.days & Number(box.value));
   f.sound.value=String(a.sound);
@@ -1211,7 +1225,10 @@ $("#alarm-save").addEventListener("click",async()=>{
   if(!days){say(T("Choose at least one day"));return;}
   const sound=Number(f.sound.value), track=sound===1?Number(f.track.value) || 0:(S.alarms[editSlot].track || 0);
   if(sound===1 && !track){say(T("Choose a track"));return;}
-  const ok=await cmd(alarmCommand(editSlot,{en:f.enabled.checked,h,m,days,sound,track}),true);
+  const name=f.name.value.trim();
+  if(new TextEncoder().encode(name).length>31){say(T("The name is too long"));return;}
+  let ok=await cmd(alarmCommand(editSlot,{en:f.enabled.checked,h,m,days,sound,track}),true);
+  if(ok && name!==(S.alarms[editSlot].name || ""))ok=await cmd("aname "+(editSlot+1)+" "+(name?hex(name):"-"),true);
   say(ok?T("Settings saved"):T("Not saved"));
   if(ok)setTimeout(()=>{location.hash="#/";},600);
 });
@@ -1230,7 +1247,7 @@ function renderBirthdays(){
   S.bdays.forEach((b,index)=>{
     const row=list.children[index], toggle=$("input",row);row.classList.toggle("off",!b.en);
     setText($(".t",row),pad(b.d)+"."+pad(b.mo));
-    setText($(".label",row),T("Birthday {n}",{n:index+1}));
+    setText($(".label",row),b.name || T("Birthday {n}",{n:index+1}));
     setText($(".sub",row),pad(b.h)+":"+pad(b.m)+(b.y?" · "+b.y:""));
     if(document.activeElement!==toggle)toggle.checked=Boolean(b.en);
     toggle.setAttribute("aria-label",T("Birthday {n}",{n:index+1}));
@@ -1241,6 +1258,7 @@ function loadBirthdayForm(){
   if(!S)return;
   const b=S.bdays[editSlot], f=birthdayForm.elements;
   setText("birthday-title",T("Birthday {n}",{n:editSlot+1}));
+  f.name.value=b.name || "";
   f.enabled.checked=Boolean(b.en);f.date.value=pad(b.d)+"."+pad(b.mo)+(b.y?"."+b.y:"");f.time.value=pad(b.h)+":"+pad(b.m);
   say("");
 }
@@ -1249,7 +1267,10 @@ $("#birthday-save").addEventListener("click",async()=>{
   const f=birthdayForm.elements, d=/^(\d{2})\.(\d{2})(?:\.(\d{4}))?$/.exec(f.date.value.trim()), [h,m]=(f.time.value || "").split(":").map(Number);
   if(!d){say(T("Date as DD.MM or DD.MM.YYYY"));return;}
   if(!(h>=0 && m>=0)){say(T("Enter a time"));return;}
-  const ok=await cmd(birthdayCommand(editSlot,{en:f.enabled.checked,d:Number(d[1]),mo:Number(d[2]),y:d[3]?Number(d[3]):0,h,m}),true);
+  const name=f.name.value.trim();
+  if(new TextEncoder().encode(name).length>31){say(T("The name is too long"));return;}
+  let ok=await cmd(birthdayCommand(editSlot,{en:f.enabled.checked,d:Number(d[1]),mo:Number(d[2]),y:d[3]?Number(d[3]):0,h,m}),true);
+  if(ok && name!==(S.bdays[editSlot].name || ""))ok=await cmd("bname "+(editSlot+1)+" "+(name?hex(name):"-"),true);
   say(ok?T("Settings saved"):T("Not saved"));
   if(ok)setTimeout(()=>{location.hash="#/settings/birthdays";},600);
 });
@@ -1360,6 +1381,12 @@ $("#player-coll").addEventListener("change",event=>cmd("music coll "+event.targe
 $("#player-mode").addEventListener("change",event=>cmd("set music_mode "+event.target.value));
 $("#player-sleep").addEventListener("change",event=>cmd("music sleep "+event.target.value));
 $("#f-sound").addEventListener("click",()=>cmd("quiet toggle"));
+$("#brand").addEventListener("click",()=>location.reload());
+$("#net-pill").addEventListener("click",()=>{   // switch home / Direct (0.12.3); this phone loses the clock meanwhile
+  if(!L)return;
+  if(L.direct){if(confirm(T("Use the home network? This phone loses the clock until it is on the home network too.")))cmd("net home");}
+  else if(confirm(T("Connect directly? The clock leaves the home network; connect this phone to the clock's network (name and password on the clock).")))cmd("net direct");
+});
 $("#f-speaker").addEventListener("click",()=>{rendered.delete("speakers");renderSpeakers();$("#sheet-speaker").showModal();});
 $("#f-settings").addEventListener("click",()=>{location.hash=view==="settings"?"#/":"#/settings";});
 for(const dialog of $$("dialog"))dialog.addEventListener("click",event=>{if(event.target===dialog || event.target.closest("[data-close]"))dialog.close();});

@@ -50,7 +50,7 @@ void ui_alarm_list(const alarm_entry_t alarms[CLOCK_ALARM_COUNT], unsigned selec
                    const char *hint, const char *const music_labels[CLOCK_ALARM_COUNT]);
 void ui_alarm_editor(const g2_alarm_editor_t *editor, bool preview, const char *hint, const char *track_label);
 void ui_alarm_volume(unsigned volume, bool ramp);
-void ui_alarm_ringing(unsigned slot, uint8_t hour, uint8_t minute, unsigned volume, bool blink);
+void ui_alarm_ringing(unsigned slot, const char *name, uint8_t hour, uint8_t minute, unsigned volume, bool blink);
 typedef struct {
     const char *title, *collection;    // file name without extension; collection name or "All music" (0.7.0)
     unsigned position, count;          // place in the play list (1-based), list size
@@ -61,7 +61,7 @@ typedef struct {
     const ui_timer_t *timers;          // running timers shown at the bottom
 } ui_player_t;
 void ui_player(const ui_player_t *p);
-void ui_birthday(unsigned index, const birthday_t *date, unsigned age, unsigned more_waiting);
+void ui_birthday(unsigned index, const char *name, const birthday_t *date, unsigned age, unsigned more_waiting);
 
 // SETTINGS menu (0.5.0). A list (selectable rows with a value at the right) or an information page.
 typedef struct { const char *label, *value; } ui_menu_row_t;

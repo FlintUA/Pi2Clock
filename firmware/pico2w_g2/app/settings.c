@@ -18,7 +18,7 @@
 #define SETTINGS_MAGIC 0x33533247u   // "G2S3": sequence number, size = end of the data
 
 typedef struct { uint32_t magic, size, sequence, crc; g2_settings_t data; } record_t;
-#define RECORD_PAGES 4u                 // 1 KB (0.9.4; two pages until 0.9.3), the slot sector is 4 KB
+#define RECORD_PAGES 8u                 // 2 KB (0.12.3: names; 1 KB since 0.9.4, 512 B before), the slot sector is 4 KB
 _Static_assert(sizeof(record_t) <= FLASH_PAGE_SIZE * RECORD_PAGES, "settings record must stay small");
 _Static_assert(offsetof(g2_settings_t, timer_s) >= 103u, "0.1.2 fields (103 bytes) must keep their offsets");
 _Static_assert(offsetof(g2_settings_t, alarms) == 112u, "0.2 fields (112 bytes) must keep their offsets");
@@ -136,6 +136,8 @@ bool settings_load(g2_settings_t *s) {
     if (strlen(s->ap_password) != 8u) s->ap_password[0] = 0;
     if (s->wifi_first > 1u || !(s->wifi_first ? s->wifi2_ssid : s->wifi_ssid)[0]) s->wifi_first = 0;
     if (s->wifi_mode > 1u) s->wifi_mode = 0;
+    for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) s->alarm_name[i][31] = 0;
+    for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) s->birthday_name[i][31] = 0;
     return true;
 }
 

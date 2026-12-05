@@ -62,9 +62,12 @@ typedef struct {
     uint8_t wifi_first;            // 0: wifi_ssid, 1: wifi2_ssid
     uint8_t wifi_mode;             // 0 home networks, 1 direct (chosen in the menu; kept after a restart)
     char ap_password[12];          // 8 digits, made once; shown on the clock screen
+    // Added in 0.12.3: names for alarms and birthdays (UTF-8, set on the phone page; empty = none).
+    char alarm_name[CLOCK_ALARM_COUNT][32];
+    char birthday_name[CLOCK_BIRTHDAY_COUNT][32];
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, ap_password) + sizeof(((g2_settings_t *)0)->ap_password))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, birthday_name) + sizeof(((g2_settings_t *)0)->birthday_name))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

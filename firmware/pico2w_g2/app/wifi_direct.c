@@ -41,6 +41,7 @@ static bool decode_hex(const char *text, size_t length, char *out, size_t maximu
     out[length / 2] = 0;
     return true;
 }
+bool wd_hex_text(const char *hex, char *out, size_t maximum) { return decode_hex(hex, strlen(hex), out, maximum); }
 // "SSIDHEX PASSWORDHEX" or "SSIDHEX -" (open network)
 static bool decode_net(const char *body, wd_net_t *n) {
     memset(n, 0, sizeof *n);

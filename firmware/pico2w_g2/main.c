@@ -2413,15 +2413,19 @@ static void web_publish_settings(uint64_t now) {
         int t = track_of_id(settings.alarm_track_id[i]);
         char tn[140] = "\"\"";
         if (t >= 0) { char title[100]; lib_track_title(&lib, (unsigned)t, title, sizeof title); wd_json_str(tn, sizeof tn, title); }
+        char nm[80];
+        wd_json_str(nm, sizeof nm, settings.alarm_name[i]);
         n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"en\":%d,\"h\":%u,\"m\":%u,\"days\":%u,\"sound\":%u,\"track\":%d,"
-                      "\"coll\":%d,\"tname\":%s}", i ? "," : "", a->enabled ? 1 : 0, a->hour, a->minute, a->weekdays, (unsigned)a->sound,
-                      t + 1, t >= 0 ? (int)lib_track_coll(&lib, (unsigned)t) : -1, tn);
+                      "\"coll\":%d,\"tname\":%s,\"name\":%s}", i ? "," : "", a->enabled ? 1 : 0, a->hour, a->minute, a->weekdays,
+                      (unsigned)a->sound, t + 1, t >= 0 ? (int)lib_track_coll(&lib, (unsigned)t) : -1, tn, nm);
     }
     n += snprintf(json + n, sizeof json - (size_t)n, "],\"bdays\":[");
     for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) {
         const birthday_t *b = &settings.birthdays[i];
-        n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"en\":%d,\"d\":%u,\"mo\":%u,\"y\":%u,\"h\":%u,\"m\":%u}", i ? "," : "",
-                      b->enabled ? 1 : 0, b->day, b->month, b->birth_year, b->hour, b->minute);
+        char nm[80];
+        wd_json_str(nm, sizeof nm, settings.birthday_name[i]);
+        n += snprintf(json + n, sizeof json - (size_t)n, "%s{\"en\":%d,\"d\":%u,\"mo\":%u,\"y\":%u,\"h\":%u,\"m\":%u,\"name\":%s}",
+                      i ? "," : "", b->enabled ? 1 : 0, b->day, b->month, b->birth_year, b->hour, b->minute, nm);
     }
     n += snprintf(json + n, sizeof json - (size_t)n, "],\"colls\":[");
     for (unsigned i = 0, first = 1; i < lib.ncoll && (size_t)n + 200u < sizeof json - (size_t)bn; ++i) {
@@ -2476,7 +2480,7 @@ static void web_command(void) {
     uint64_t now = to_ms_since_boot(get_absolute_time());
     unsigned n = 0, v = 0, a[8];
     int iv = 0;
-    char what[16] = "";
+    char what[16] = "", what2[92] = "";
     bool ok = true;
     printf("[WEB] %s\n", c);
     last_input_ms = now;
@@ -2552,6 +2556,14 @@ static void web_command(void) {
             test_input(&(input_event_t){.type = INPUT_RELEASE, .key = KEY_SETTINGS});
         else if (!strcmp(what, "stop") && screen == SCREEN_TEST) { test_stop(); menu_exit(); }
         else ok = false;
+    } else if (sscanf(c, "aname %u %90s", &n, what2) == 2 || sscanf(c, "bname %u %90s", &n, what2) == 2) {
+        // names (0.12.3): "aname N HEX" / "bname N HEX", "-" clears; up to 31 bytes of UTF-8
+        bool alarm = c[0] == 'a';
+        char *dst = alarm ? (n >= 1 && n <= CLOCK_ALARM_COUNT ? settings.alarm_name[n - 1] : NULL)
+                          : (n >= 1 && n <= CLOCK_BIRTHDAY_COUNT ? settings.birthday_name[n - 1] : NULL);
+        char text[32] = "";
+        ok = dst && (!strcmp(what2, "-") || wd_hex_text(what2, text, 31));
+        if (ok) { memcpy(dst, text, 32); settings_save(&settings); }
     } else if (!strcmp(c, "quiet toggle")) quiet_press();
     else if (!strncmp(c, "bt ", 3)) ok = bt_web(c);
     else if (!strcmp(c, "net direct")) {
@@ -2665,7 +2677,7 @@ static void draw(uint64_t now) {
     unsigned sp = settings.oled_shift && screen != SCREEN_TEST ? (unsigned)(now / 180000u) % 9u : 0u;
     ssd1322_shift(shift_xy[sp][0], shift_xy[sp][1]);
     if (alarms.ringing >= 0) {
-        ui_alarm_ringing((unsigned)alarms.ringing, alarms.ring_hour, alarms.ring_minute, audio_out_get_volume(),
+        ui_alarm_ringing((unsigned)alarms.ringing, settings.alarm_name[alarms.ringing], alarms.ring_hour, alarms.ring_minute, audio_out_get_volume(),
                          (now - alarms.ring_started_ms) % 1000u < 300u);
         return;
     }
@@ -2682,7 +2694,7 @@ static void draw(uint64_t now) {
         for (unsigned k = i + 1; k < CLOCK_BIRTHDAY_COUNT; ++k) if (birthday_mask & (1u << k)) ++more;
         const birthday_t *b = &settings.birthdays[i];
         unsigned age = b->birth_year && view.local.year > b->birth_year ? view.local.year - b->birth_year : 0;
-        ui_birthday(i, b, age, more);
+        ui_birthday(i, settings.birthday_name[i], b, age, more);
         return;
     }
     if ((screen == SCREEN_EDIT || screen == SCREEN_ALARM_EDIT || screen == SCREEN_ALARM_VOLUME) &&

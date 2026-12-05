@@ -447,10 +447,11 @@ void ui_alarm_volume(unsigned volume, bool ramp) {
     ssd1322_flush();
 }
 
-void ui_alarm_ringing(unsigned slot, uint8_t hour, uint8_t minute, unsigned volume, bool blink) {
+void ui_alarm_ringing(unsigned slot, const char *name, uint8_t hour, uint8_t minute, unsigned volume, bool blink) {
     char line[48];
     fb_clear(blink ? 3 : 0);
-    snprintf(line, sizeof line, T(T_ALARM_N), slot + 1);
+    if (name && name[0]) snprintf(line, sizeof line, "%u — %s", slot + 1, name);     // named on the page (0.12.3; no "·" in the font)
+    else snprintf(line, sizeof line, T(T_ALARM_N), slot + 1);
     centered(0, line, 15);
     snprintf(line, sizeof line, "%02u:%02u", hour, minute);
     fb_text_big((OLED_W - text_width_big(line)) / 2, 12, line);
@@ -460,11 +461,12 @@ void ui_alarm_ringing(unsigned slot, uint8_t hour, uint8_t minute, unsigned volu
     ssd1322_flush();
 }
 
-void ui_birthday(unsigned index, const birthday_t *b, unsigned age, unsigned more) {
+void ui_birthday(unsigned index, const char *name, const birthday_t *b, unsigned age, unsigned more) {
     char line[64];
     fb_clear(0);
     centered(4, T(T_HAPPY_BIRTHDAY), 15);
-    snprintf(line, sizeof line, T(T_BIRTHDAY_LINE), index + 1, b->day, b->month);
+    if (name && name[0]) snprintf(line, sizeof line, "%s — %02u.%02u", name, b->day, b->month);   // 0.12.3
+    else snprintf(line, sizeof line, T(T_BIRTHDAY_LINE), index + 1, b->day, b->month);
     centered(20, line, 11);
     if (age) { snprintf(line, sizeof line, T(T_TURNS), age); centered(34, line, 15); }
     if (more) { snprintf(line, sizeof line, T(T_MORE), more); fb_text_small(0, 51, line, 7); }
