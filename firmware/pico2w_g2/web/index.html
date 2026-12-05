@@ -115,8 +115,7 @@ details summary .sub{font-weight:400}
 form button.t-edit{flex:none;width:48px;min-height:48px;padding:0;border-radius:50%;margin-bottom:2px}
 form button.t-edit[aria-expanded=true]{background:var(--surface-2)}
 .t-ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
-@media (min-width:500px){.presets{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
 form .presets button{min-height:44px;padding:0;font-size:var(--t-s)}
 form .presets button[aria-pressed=true]{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
 .timer-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 12px}
@@ -1407,7 +1406,7 @@ function timerEditToggle(){timerEditing=!timerEditing;if(timerEditing && L)loadW
 $("#t-edit").addEventListener("click",timerEditToggle);
 $("#t-time").addEventListener("click",()=>{if(L && L.timers[tab==="t2"?1:0].state!=="running" && !timerEditing)timerEditToggle();});
 $("#t-set").addEventListener("click",()=>{const s=wheelSeconds();if(!s){say(T("Choose a duration"));return;}timerEditing=false;cmd("timer "+(tab==="t2"?2:1)+" set "+s);});
-$("#t-presets").replaceChildren(...[60,180,300,600,900,1800].map(value=>{
+$("#t-presets").replaceChildren(...[300,900,1800,3600].map(value=>{
   const button=make("button","",String(value/60));button.type="button";button.dataset.seconds=value;
   button.addEventListener("click",()=>{loadWheels(value);renderTimer();});return button;}));
 const proxy=$("#p-volume");
