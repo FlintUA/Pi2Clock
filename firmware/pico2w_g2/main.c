@@ -2364,14 +2364,15 @@ static void web_publish(uint64_t now) {
     n += snprintf(json + n, sizeof json - (size_t)n,
                   "],\"music\":{\"on\":%s,\"playing\":%s,\"title\":%s,\"coll\":%s,\"pos\":%u,\"count\":%u,\"out\":\"%s\","
                   "\"sleep\":%u,\"sleep_preset\":%u},\"vol\":%u,\"bt\":{\"st\":%u,\"name\":%s,\"vol\":%u},\"bt_scan\":%s,"
-                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d}",
+                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d,\"fw\":\"%s %s %s\"}",
                   mp.on ? "true" : "false", playing ? "true" : "false", title, coll, mp.play.pos + 1u, mp.play.count,
                   music_playing_now() ? (player_on_bt() ? "speaker" : "clock") : "",
                   mp.on ? music_sleep_minutes(&mp.sleep, now) : 0u,
                   mp.on && mp.sleep.preset < 5u ? (const unsigned[]){0u, 15u, 30u, 60u, 90u}[mp.sleep.preset] : 0u,   // minutes (0.12.2)
                   settings.volume, bts, bt, settings.bt_volume, bt_scan ? "true" : "false",
                   net.direct ? "true" : "false", ref.synced ? "true" : "false", (unsigned long)((now - boot_ms) / 1000u),
-                  (unsigned long)web_rev, screen == SCREEN_TEST ? (int)test.kind + 1 : 0);
+                  (unsigned long)web_rev, screen == SCREEN_TEST ? (int)test.kind + 1 : 0,
+                  G2_FIRMWARE_VERSION, __DATE__, __TIME__);   // the page reloads itself when this changes (0.12.5)
     if (n > 0 && (size_t)n < sizeof json) wd_publish_clock(json);
 }
 

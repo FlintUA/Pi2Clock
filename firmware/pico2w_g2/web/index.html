@@ -919,6 +919,8 @@ async function poll(){
   clearTimeout(pollTimer);
   try{
     L=await getJson("/api/clock");
+    // new firmware on the clock: this tab still runs the old page, so load the new one (0.12.5)
+    if(L.fw){if(poll.fw && poll.fw!==L.fw){location.reload();return;}poll.fw=L.fw;}
     if(!online && feedback.textContent===T("The clock does not answer."))feedback.classList.remove("show");
     online=true;misses=0;
     if(!S || S.rev!==L.rev || (view==="s-bluetooth" && L.bt_scan))await loadSettings();
