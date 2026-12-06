@@ -1311,11 +1311,15 @@ static struct {
     speech_plan_t plan;
 } say;
 
+// The pack found is kept for a minute (0.13.3): searching up to seven folders on the card took ~0.2 s.
+static uint64_t say_found_ms;
 static bool say_find_voice(void) {
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    if (say.base[0] && say_found_ms && now - say_found_ms < 60000u) return true;
     char path[96];
     for (unsigned k = 0; k < COUNT_OF(voice_ids); ++k) {
         snprintf(path, sizeof path, VOICE_ROOT "%s/tokens/num/000.wav", voice_ids[k]);
-        if (card_exists(path)) { snprintf(say.base, sizeof say.base, VOICE_ROOT "%s/", voice_ids[k]); return true; }
+        if (card_exists(path)) { snprintf(say.base, sizeof say.base, VOICE_ROOT "%s/", voice_ids[k]); say_found_ms = now; return true; }
     }
     say.base[0] = 0;
     return false;
@@ -1338,20 +1342,23 @@ static bool say_play(const speech_plan_t *plan, const char *what) {
         printf("[SPEECH] %s: no voice pack in " VOICE_ROOT "\n", what);
         return false;
     }
+    // The sound stops first, then the files are checked (0.13.3): the checks hold the main loop for a
+    // moment, which music running on would hear as a click. Without a file the music continues by itself.
+    if (chime.on) chime_stop();
+    if (say.on && player_id() == say.id) player_stop();
+    say.on = false;
+    music_interrupt("speech");
+    if (player_active()) player_stop();          // a test tone or a click: the request wins
     char path[96];
     for (unsigned k = 0; k < plan->n; ++k) {
         snprintf(path, sizeof path, "%s%s", say.base, plan->part[k]);
         if (!card_exists(path)) {
             ui_overlay(T(T_SAY_NO_FILE), plan->part[k], 3000);
             printf("[SPEECH] %s: missing %s\n", what, path);
+            say_found_ms = 0;                    // look for the pack again next time
             return false;
         }
     }
-    if (chime.on) chime_stop();
-    if (say.on && player_id() == say.id) player_stop();
-    say.on = false;
-    music_interrupt("speech");
-    if (player_active()) player_stop();          // a test tone or a click: the request wins
     say.plan = *plan;
     say.i = 1;
     snprintf(path, sizeof path, "%s%s", say.base, plan->part[0]);
@@ -3228,16 +3235,17 @@ static void handle(char *line) {
         settings_save(&settings);
     } else if (!strcmp(line, "alarm-ramp") && arg) { settings.alarm_ramp = !strcmp(arg, "on"); settings_save(&settings); }
     else if (!strcmp(line, "next-alarm")) show_next_alarm();
+    else if (!strcmp(line, "say") && arg) {          // say HH MM: any time, for listening to the voice
+        unsigned h, m;                               // (the line is split at the first space; 0.13.3)
+        speech_plan_t p; speech_clear(&p);
+        if (sscanf(arg, "%u %u", &h, &m) == 2 && h < 24u && m < 60u) { speech_time(&p, h, m); say_play(&p, "time (test)"); }
+        else puts("[SPEECH] say HH MM");
+    }
     else if (!strcmp(line, "say") || !strcmp(line, "say-time")) say_time();
     else if (!strcmp(line, "say-date")) say_date();
     else if (!strcmp(line, "say-alarm")) say_next_alarm();
     else if (!strcmp(line, "say-timer")) say_timers();
-    else if (!strncmp(line, "say ", 4)) {          // say HH MM: any time, for listening to the voice
-        unsigned h, m;
-        speech_plan_t p; speech_clear(&p);
-        if (sscanf(line + 4, "%u %u", &h, &m) == 2 && h < 24u && m < 60u) { speech_time(&p, h, m); say_play(&p, "time (test)"); }
-        else puts("[SPEECH] say HH MM");
-    }
+
     else if (!strcmp(line, "clockface") && arg) {
         static const char *const faces[] = {"classic", "seg", "pixel", "smooth"};
         int f = -1;

@@ -597,6 +597,7 @@ void player_stop(void) {
     if (decoder_open) { helix_mp3_deinit(&decoder); card_close(); decoder_open = false; }
     if (source == SRC_WAV) { card_close(); wav_left = 0; }
     chain = NULL;
+    last_service_us = 0;                         // the gap count starts with the next sound (0.13.3)
     if (was) { player_report(); puts("[I2S] stopped"); }
     source = SRC_NONE;
     name[0] = 0;
