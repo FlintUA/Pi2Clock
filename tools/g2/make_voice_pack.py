@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""Build a G2 voice pack from numbered recordings.
+
+The person recording saves each file under its number from recording/<lang>.csv (001.mp3, 016.wav, ...),
+any format ffmpeg reads and with any amount of silence around the speech. This tool gives every file the
+same shape, so the firmware can join words without audible seams:
+
+  1. decode to mono, 44.1 kHz;
+  2. cut the silence before and after the speech (threshold: 40 dB below the file's own peak, so quiet
+     and loud takes are cut alike; MP3 encoder padding goes with it);
+  3. keep 10 ms before the speech and add a pause after it: 50 ms for words and numbers (tokens/...),
+     150 ms for whole phrases (phrases/...); 5 ms fades at both edges against clicks;
+  4. even loudness: the speech is brought to the same mean level (-20 dBFS by default), with the peak
+     kept at -1 dBFS at most;
+  5. write WAV PCM 16-bit mono 44.1 kHz to <card>/PI2CLOCK/voices/<lang>/<voice>/<path from the CSV>.
+
+Usage: make_voice_pack.py <recordings folder> <card root or output folder> <voice id> [--lang ru-RU]
+                          [--tail-ms 50] [--phrase-tail-ms 150] [--head-ms 10] [--level -20]
+Example: make_voice_pack.py C:/rec/ru_male out male_01
+Needs ffmpeg on PATH. Prints every file with its length and gain, then the numbers still missing.
+"""
+import argparse
+import csv
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REC = os.path.join(HERE, "..", "..", "doc", "generations", "g2", "recording")
+AUDIO = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".wma")
+
+
+def ffmpeg(args, capture=False):
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", *args], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "ffmpeg failed")
+    return r.stderr if capture else None
+
+
+def volumes(path):
+    """(mean dBFS, max dBFS) of a file."""
+    out = ffmpeg(["-i", path, "-af", "volumedetect", "-f", "null", "-"], capture=True)
+    mean = re.search(r"mean_volume:\s*(-?[\d.]+|-inf) dB", out)
+    peak = re.search(r"max_volume:\s*(-?[\d.]+|-inf) dB", out)
+    f = lambda m: float("-inf") if not m or m.group(1) == "-inf" else float(m.group(1))
+    return f(mean), f(peak)
+
+
+def duration(path):
+    out = ffmpeg(["-i", path, "-f", "null", "-"], capture=True)
+    t = re.findall(r"time=(\d+):(\d+):([\d.]+)", out)
+    if not t:
+        return 0.0
+    h, m, s = t[-1]
+    return int(h) * 3600 + int(m) * 60 + float(s)
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Build a G2 voice pack from numbered recordings.")
+    ap.add_argument("source")
+    ap.add_argument("card")
+    ap.add_argument("voice", help="male_01, female_01, ...")
+    ap.add_argument("--lang", default="ru-RU")
+    ap.add_argument("--head-ms", type=int, default=10)
+    ap.add_argument("--tail-ms", type=int, default=50)
+    ap.add_argument("--phrase-tail-ms", type=int, default=150)
+    ap.add_argument("--level", type=float, default=-20.0, help="mean level of the speech, dBFS")
+    a = ap.parse_args()
+    if not shutil.which("ffmpeg"):
+        print("ffmpeg not found on PATH")
+        return 1
+    with open(os.path.join(REC, a.lang + ".csv"), encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    key = list(rows[0].keys())[0]
+    register = {int(r[key]): r for r in rows}
+    found = {}
+    for name in sorted(os.listdir(a.source)):
+        m = re.fullmatch(r"(\d{1,3})(\D.*)?", os.path.splitext(name)[0])
+        if m and os.path.splitext(name)[1].lower() in AUDIO:
+            n = int(m.group(1))
+            if n in found:
+                print(f"! {name}: number {n:03d} given twice, {os.path.basename(found[n])} kept")
+            elif n not in register:
+                print(f"! {name}: no file {n:03d} in {a.lang}.csv, skipped")
+            else:
+                found[n] = os.path.join(a.source, name)
+    pack = os.path.join(a.card, "PI2CLOCK", "voices", a.lang, a.voice)
+    problems = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for n in sorted(found):
+            row = register[n]
+            out = os.path.join(pack, *row["path"].split("/"))
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            phrase = row["path"].startswith("phrases/")
+            tail = (a.phrase_tail_ms if phrase else a.tail_ms) / 1000.0
+            try:
+                raw = os.path.join(tmp, "raw.wav")
+                ffmpeg(["-y", "-i", found[n], "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", raw])
+                _, peak = volumes(raw)
+                if peak == float("-inf"):
+                    raise RuntimeError("silent file")
+                thr = f"{peak - 40:.1f}dB"
+                cut = os.path.join(tmp, "cut.wav")
+                trim = (f"silenceremove=start_periods=1:start_threshold={thr},areverse,"
+                        f"silenceremove=start_periods=1:start_threshold={thr},"
+                        f"afade=t=in:d=0.005,areverse,afade=t=in:d=0.005,"
+                        f"adelay={a.head_ms}:all=1,apad=pad_dur={tail}")
+                ffmpeg(["-y", "-i", raw, "-af", trim, "-c:a", "pcm_s16le", cut])
+                mean, peak = volumes(cut)
+                gain = min(a.level - mean, -1.0 - peak)
+                ffmpeg(["-y", "-i", cut, "-af", f"volume={gain:.2f}dB", "-ac", "1", "-ar", "44100",
+                        "-c:a", "pcm_s16le", "-map_metadata", "-1", "-fflags", "+bitexact", out])
+                length = duration(out)
+                note = ""
+                if gain > 20:
+                    note = "  (very quiet take)"
+                if length - a.head_ms / 1000 - tail < 0.12:
+                    note += "  (very short: check the cut)"
+                    problems += 1
+                print(f"{n:03d} {row['path']:<40} {length * 1000:5.0f} ms  gain {gain:+5.1f} dB  {row['text']}{note}")
+            except RuntimeError as e:
+                problems += 1
+                print(f"! {n:03d} {os.path.basename(found[n])}: {e}")
+    missing = [n for n in sorted(register) if n not in found]
+    print(f"\n{len(found)} of {len(register)} files written to {pack}; {problems} to check.")
+    if missing:
+        groups, start = [], missing[0]
+        for p, q in zip(missing, missing[1:] + [None]):
+            if q != p + 1:
+                groups.append(f"{start:03d}" if start == p else f"{start:03d}-{p:03d}")
+                if q is not None:
+                    start = q
+        print("Missing:", ", ".join(groups))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
