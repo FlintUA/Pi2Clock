@@ -308,7 +308,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
         <div class="cap" id="p-where"></div>
         <div class="transport" role="group" aria-label="Music playback" data-ta>
           <button type="button" data-cmd="music prev" aria-label="Previous" data-ta><svg class="i"><use href="#i-prev"/></svg></button>
-          <button type="button" class="primary" data-cmd="music toggle" id="player-play"></button>
+          <button type="button" class="primary" id="player-play"></button>
           <button type="button" data-cmd="music next" aria-label="Next" data-ta><svg class="i"><use href="#i-next"/></svg></button>
         </div>
         <div class="stoprow"><button type="button" data-cmd="music close" id="p-stop"><svg class="i s"><use href="#i-stop"/></svg><span data-t>Stop</span></button></div>
@@ -671,7 +671,6 @@ const UI_TEXT=[
   ["Connected","Подключено","Verbunden"],
   ["Connected through your router","Подключены через роутер","Über den Router verbunden"],
   ["Connected to {n}; saved.","Подключено к «{n}», сеть сохранена.","Mit „{n}“ verbunden; gespeichert."],
-  ["Connecting…","Подключение…","Verbinde…"],
   ["Connections","Подключения","Verbindungen"],
   ["Could not connect to {n}. Check the password.","Не удалось подключиться к «{n}». Проверьте пароль.","Keine Verbindung mit „{n}“. Passwort prüfen."],
   ["DD.MM or DD.MM.YYYY; the year is optional. Both repeat every year; 29.02 plays in leap years.","ДД.ММ или ДД.ММ.ГГГГ, год необязателен. Повторяется каждый год; 29.02 — в високосные годы.","TT.MM oder TT.MM.JJJJ; das Jahr ist optional. Jährliche Wiederholung; 29.02 in Schaltjahren."],
@@ -852,6 +851,7 @@ const UI_TEXT=[
   ["Tap an alarm to change time, days and sound.","Нажмите на будильник, чтобы изменить время, дни и звук.","Tippen Sie auf einen Wecker, um Uhrzeit, Tage und Ton zu ändern."],
   ["Text font","Шрифт текста","Schrift"],
   ["The clock does not answer.","Часы не отвечают.","Die Uhr antwortet nicht."],
+  ["No connection, updated at {t}","Нет связи, обновлено в {t}","Keine Verbindung, Stand {t}"],
   ["The clock is busy; try again.","Часы заняты, попробуйте ещё раз.","Die Uhr ist beschäftigt; bitte erneut versuchen."],
   ["The clock tries the network now.","Часы пробуют подключиться к сети.","Die Uhr probiert das Netz jetzt."],
   ["The finish sound is playing.","Звучит сигнал окончания.","Der Endton wird abgespielt."],
@@ -943,11 +943,16 @@ function say(text){setText(feedback,text);feedback.classList.add("show");clearTi
 async function getJson(url){const r=await fetch(url,{cache:"no-store",signal:AbortSignal.timeout(6000)});if(!r.ok)throw new Error(r.status);return r.json();}
 async function post(url,body){const r=await fetch(url,{method:"POST",body,signal:AbortSignal.timeout(6000)});return r.json();}
 let queue=Promise.resolve();
+// Every command carries a number (0.13.2, audit 4): the clock runs a number once, so a command whose
+// answer was lost can be sent again (once) without running twice.
+let cmdSeq=Math.floor(Math.random()*1e6)*100;
 function cmd(text,quiet){
+  const id=++cmdSeq;
   queue=queue.then(async()=>{
+    let lost=0;
     for(let attempt=0;attempt<12;attempt++){
-      try{const r=await post("/api/cmd",text);if(r.ok){if(!quiet)say(T("Sent to the clock"));setTimeout(poll,250);return true;}}
-      catch{say(T("The clock does not answer."));return false;}
+      try{const r=await post("/api/cmd","#"+id+" "+text);if(r.ok){if(!quiet)say(T("Sent to the clock"));setTimeout(poll,250);return true;}}
+      catch{if(++lost>1){say(T("The clock does not answer."));return false;}await new Promise(done=>setTimeout(done,400));continue;}
       await new Promise(done=>setTimeout(done,150));
     }
     say(T("The clock is busy; try again."));return false;
@@ -956,10 +961,17 @@ function cmd(text,quiet){
 }
 let pollTimer=0;
 let misses=0;
+// One polling loop per tab (0.13.2, audit 2-3): a call while a request is out only asks for an early
+// next round; a broken answer or a drawing error never stops the loop; after lost answers the
+// interval grows (0.4, 1, 2, 3 s) and returns to 1 s with the first good answer.
+let polling=false, pollAgain=false, lastGood=0;
 async function poll(){
-  clearTimeout(pollTimer);
+  if(polling){pollAgain=true;return;}
+  polling=true;clearTimeout(pollTimer);
   try{
-    L=await getJson("/api/clock");
+    const j=await getJson("/api/clock");
+    if(!j || typeof j.fw!=="string" || !Array.isArray(j.timers))throw new Error("incomplete");   // e.g. "{}" before the first publish
+    L=j;lastGood=Date.now();
     // new firmware on the clock: this tab still runs the old page, so load the new one (0.12.5)
     if(L.fw){if(poll.fw && poll.fw!==L.fw){location.reload();return;}poll.fw=L.fw;}
     if(!online && feedback.textContent===T("The clock does not answer."))feedback.classList.remove("show");
@@ -967,18 +979,22 @@ async function poll(){
     if(!S || S.rev!==L.rev || (view==="s-bluetooth" && L.bt_scan))await loadSettings();
     if(view==="s-network" && (!wifi || Date.now()-wifi.at>3000))await loadWifi();
   }catch{if(++misses>=2)online=false;}   // one lost answer is not shown (0.12.2)
-  render();
-  pollTimer=setTimeout(poll,document.hidden?15000:misses?400:1000);
+  try{render();}catch(error){console.error(error);}
+  polling=false;
+  const wait=pollAgain?0:document.hidden?15000:!misses?1000:misses===1?400:Math.min(3000,1000*2**(misses-2));
+  pollAgain=false;clearTimeout(pollTimer);pollTimer=setTimeout(poll,wait);
 }
 async function loadSettings(){
   try{
-    const before=S && S.rev;S=await getJson("/api/settings");
+    const before=S && S.rev, j=await getJson("/api/settings");
+    if(!j || j.rev===undefined || !j.v || !Array.isArray(j.alarms))return;   // not published yet: keep the last good copy
+    S=j;
     // an editor opened before the settings arrived (or changed elsewhere) shows the clock's values (0.12.4)
     if(S.rev!==before && !formTouched){if(view==="alarm")loadAlarmForm();if(view==="birthday")loadBirthdayForm();}
   }catch{}
 }
 let formTouched=false;
-async function loadWifi(){try{wifi=await getJson("/api/state");wifi.at=Date.now();}catch{}}
+async function loadWifi(){try{const j=await getJson("/api/state");if(j && Array.isArray(j.saved)){wifi=j;wifi.at=Date.now();}}catch{}}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll();});
 
 /* ---------- language and theme (browser-only preferences, as G1) ---------- */
@@ -1053,7 +1069,8 @@ function renderWindow(){
   setText("net-text",!L?"":L.direct?T("Direct"):T("Home"));
   $("#net-icon").setAttribute("href",L && L.direct?"#i-direct":"#i-home");
   lamp("net-lamp",online?"ok":"warn");
-  show("w-stale",!online && L);setText("w-stale",T("Reconnecting…"));
+  show("w-stale",!online);
+  setText("w-stale",!L?T("Connecting…"):T("No connection, updated at {t}",{t:new Date(lastGood).toLocaleTimeString(language,{hour:"2-digit",minute:"2-digit",second:"2-digit"})}));
   if(!L)return;
   const [h,m,s]=(L.time || "--:--:--").split(":");setText("w-hhmm",h+":"+m);setText("w-ss",s || "");
   const p=/^(\d{4})-(\d{2})-(\d{2})$/.exec(L.date || ""), date=$("#w-date");
@@ -1445,7 +1462,8 @@ function renderAbout(){
 /* ---------- wiring ---------- */
 document.addEventListener("click",event=>{const button=event.target.closest("[data-cmd]");if(button && !button.disabled)cmd(button.dataset.cmd);});
 for(const button of $$("[data-tab]"))button.addEventListener("click",()=>{tab=button.dataset.tab;timerEditing=false;render();});
-$("#t-toggle").addEventListener("click",()=>cmd("timer "+(tab==="t2"?2:1)+" toggle"));
+$("#t-toggle").addEventListener("click",()=>{const n=tab==="t2"?2:1, t=L && L.timers[n-1];   // target state, not a toggle (0.13.2)
+  cmd("timer "+n+(t && t.state==="running"?" pause":" start"));});
 $("#t-reset").addEventListener("click",()=>cmd("timer "+(tab==="t2"?2:1)+" reset"));
 function timerEditToggle(){timerEditing=!timerEditing;if(timerEditing && L)loadWheels(L.timers[tab==="t2"?1:0].dur);render();
   if(timerEditing)requestAnimationFrame(()=>{for(const wheel of wheels)wheel.sync();});}
@@ -1461,7 +1479,8 @@ proxy.addEventListener("change",()=>cmd("set "+proxy.dataset.key+" "+proxy.value
 $("#player-coll").addEventListener("change",event=>cmd("music coll "+event.target.value));
 $("#player-mode").addEventListener("change",event=>cmd("set music_mode "+event.target.value));
 $("#player-sleep").addEventListener("change",event=>cmd("music sleep "+event.target.value));
-$("#f-sound").addEventListener("click",()=>cmd("quiet toggle"));
+$("#player-play").addEventListener("click",()=>cmd(L && L.music && L.music.on && L.music.playing?"music pause":"music play"));
+$("#f-sound").addEventListener("click",()=>cmd(L && L.quiet?"quiet off":"quiet on"));
 $("#brand").addEventListener("click",()=>location.reload());
 $("#net-pill").addEventListener("click",()=>{   // switch home / Direct (0.12.3); this phone loses the clock meanwhile
   if(!L)return;

@@ -385,11 +385,14 @@ bad:
 }
 
 // A missing file returns false quietly so the caller can fall back to a built-in sound.
-bool player_wav(const char *path) {
+// With a chain: attached before the first samples are read (0.13.2, audit 11). The speaker start reads up
+// to ~372 ms at once; a shorter first word used to end the sound there, before the chain existed.
+bool player_wav_chain(const char *path, player_chain_fn next) {
     player_mark_t at = start_mark;
     start_mark.valid = false;
     player_stop();
     if (!wav_open(path, true)) return false;
+    chain = next;
     if (at.valid && at.offset >= wav_data_start && at.offset < wav_data_start + wav_data_len && card_seek(at.offset)) {
         wav_left = wav_data_start + wav_data_len - at.offset;
         printf("[WAV] resume at %lu s\n", (unsigned long)(at.frames / (wav_rate ? wav_rate : 1u)));
@@ -402,6 +405,7 @@ bool player_wav(const char *path) {
     out_start(wav_rate);
     return true;
 }
+bool player_wav(const char *path) { return player_wav_chain(path, NULL); }
 void player_set_chain(player_chain_fn next) { chain = next; }
 
 // Diagnosis (0.6.3, crackle in strikes): reads the samples twice and reports read speed, whether both

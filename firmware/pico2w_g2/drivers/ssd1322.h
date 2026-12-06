@@ -15,6 +15,8 @@ void ssd1322_init(const int8_t *reset_gpios, unsigned reset_count);
 void ssd1322_flush(void);                     // whole frame buffer to display RAM
 // Burn-in protection (0.8.4): send the picture shifted (dx in pixels, rounded to 2; dy in rows).
 void ssd1322_shift(int dx_pixels, int dy_rows);
+void ssd1322_invalidate(void);                 // next flush sends the whole frame (0.13.2)
+void ssd1322_stats(uint32_t *sent, uint32_t *skipped);   // whole frames sent / skipped as unchanged
 void ssd1322_contrast(uint8_t value);         // 0..255 (command 0xC1)
 void ssd1322_display(bool on);
 void ssd1322_invert(bool on);

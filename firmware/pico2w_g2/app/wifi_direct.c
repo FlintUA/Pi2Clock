@@ -168,7 +168,10 @@ static void send_body(http_conn_t *c, const char *type, const void *body, uint32
     int h = snprintf(head, sizeof head, "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %lu\r\n%s"
                      "Cache-Control: no-store\r\nConnection: close\r\n\r\n", type, (unsigned long)len,
                      gzip ? "Content-Encoding: gzip\r\n" : "");
-    tcp_write(c->pcb, head, (u16_t)h, TCP_WRITE_FLAG_COPY);
+    if (h <= 0 || tcp_sndbuf(c->pcb) < (u16_t)h || tcp_write(c->pcb, head, (u16_t)h, TCP_WRITE_FLAG_COPY) != ERR_OK) {
+        printf("[WIFI-DIRECT] no room to answer, closing\n");      // the page asks again (0.13.2, audit 1)
+        return;                                                   // no body without its header
+    }
     c->tx = body; c->tx_left = len;
     c->tx_ref = ref; if (ref) ++*ref;
     tcp_sent(c->pcb, http_sent);
@@ -179,8 +182,14 @@ static void send_json(http_conn_t *c, const char *json) {
     size_t len = strlen(json);
     int h = snprintf(head, sizeof head, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: %u\r\n"
                      "Cache-Control: no-store\r\nConnection: close\r\n\r\n", (unsigned)len);
-    tcp_write(c->pcb, head, (u16_t)h, TCP_WRITE_FLAG_COPY);
-    tcp_write(c->pcb, json, (u16_t)len, TCP_WRITE_FLAG_COPY);
+    // Both parts or nothing (0.13.2, audit 1): without room the connection is closed and the page asks
+    // again, instead of a header without its body. A body cut by a later failure is caught by the length.
+    if (h <= 0 || (size_t)h + len > tcp_sndbuf(c->pcb) || tcp_sndqueuelen(c->pcb) + 4u > TCP_SND_QUEUELEN) {
+        printf("[WIFI-DIRECT] no room to answer, closing\n");
+        return;
+    }
+    if (tcp_write(c->pcb, head, (u16_t)h, TCP_WRITE_FLAG_COPY) != ERR_OK ||
+        tcp_write(c->pcb, json, (u16_t)len, TCP_WRITE_FLAG_COPY) != ERR_OK) printf("[WIFI-DIRECT] answer cut (memory)\n");
     tcp_output(c->pcb);
 }
 static void redirect(http_conn_t *c) {
@@ -226,10 +235,22 @@ static void handle(http_conn_t *c, const char *method, const char *path, const c
         else send_json(c, "{\"pending\":true}");
     }
     else if (post && !strcmp(path, "/api/cmd")) {
+        // "#ID text" (0.13.2, audit 4): the page repeats a command whose answer it did not get; an ID
+        // already taken is answered "ok" again without running the command twice.
+        static uint32_t seen[16];
+        static unsigned seen_at;
+        uint32_t id = 0;
+        if (body[0] == '#') {
+            char *e;
+            id = (uint32_t)strtoul(body + 1, &e, 10);
+            body = *e == ' ' ? e + 1 : e;
+            for (unsigned k = 0; id && k < 16u; ++k)
+                if (seen[k] == id) { send_json(c, "{\"ok\":true,\"again\":true}"); return; }
+        }
         size_t n = strlen(body);
         bool ok = n > 0 && n < sizeof command && !command[0];
         for (size_t i = 0; ok && i < n; ++i) if ((unsigned char)body[i] < 32u || (unsigned char)body[i] > 126u) ok = false;
-        if (ok) memcpy(command, body, n + 1);
+        if (ok) { memcpy(command, body, n + 1); if (id) { seen[seen_at] = id; seen_at = (seen_at + 1u) % 16u; } }
         send_json(c, ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"busy or not valid\"}");
     } else send_body(c, "text/html; charset=utf-8", web_page_gz, web_page_gz_len, true, NULL);   // any other path: the page
 }

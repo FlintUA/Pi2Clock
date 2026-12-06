@@ -328,6 +328,11 @@ static void net_direct(bool automatic, uint64_t now) {
 // Wi-Fi off (0.13.1, user): neither the home networks nor the clock's network; no time sync and no
 // page. Bluetooth keeps working. Back on only from the clock menu (Settings > Network).
 static void net_off(void) {
+    if (net.trial) {                              // a new network being tried is dropped too (0.13.2)
+        net.trial = 0; net.result = WD_RESULT_NONE;
+        memset(&net.cand, 0, sizeof net.cand);
+        puts("[WIFI] trial of the new network cancelled");
+    }
     if (wd_active()) wd_stop();
     network_time_suspend_home(true);
     cyw43_arch_lwip_begin();
@@ -394,11 +399,14 @@ static void wifi_pm_service(uint64_t now) {
 #ifdef G2_ENABLE_BT
     { async_context_t *c = bt_lock(); fast = fast || clock_a2dp_stream_active(); bt_unlock(c); }
 #endif
+    static uint64_t retry_ms;
     if (applied == (int)fast && itf == applied_itf) return;
+    if (now < retry_ms) return;
     cyw43_arch_lwip_begin();
     int rc = cyw43_wifi_pm(&cyw43_state, fast ? CYW43_NONE_PM : CYW43_PERFORMANCE_PM);
     cyw43_arch_lwip_end();
-    applied = fast; applied_itf = itf;
+    // remembered only when the driver took it; otherwise tried again in 5 s (0.13.2, audit 8)
+    if (rc == 0) { applied = fast; applied_itf = itf; retry_ms = 0; } else { applied = -1; retry_ms = now + 5000u; }
     printf("[WIFI-PM] power saving %s (%s), result %d\n", fast ? "off" : "on", fast ? "page or speaker in use" : "idle", rc);
 }
 static void net_service(uint64_t now) {
@@ -1199,9 +1207,7 @@ static bool chime_action(const chime_action_t *a) {
     switch (a->kind) {
     case ACT_WAV:
         snprintf(path, sizeof path, CHIME_DIR "%s", a->file);
-        if (!player_wav(path)) return false;
-        player_set_chain(chime_chain);
-        return true;
+        return player_wav_chain(path, chime_chain);       // chain before the first read (0.13.2)
     case ACT_BELL: return player_bell(a->count, 2500);
     case ACT_BEEP2: return player_pattern(beep_double, COUNT_OF(beep_double), false, "beep x2");
     case ACT_BEEP1: return player_pattern(beep_single, COUNT_OF(beep_single), false, "beep x1");
@@ -1351,12 +1357,11 @@ static bool say_play(const speech_plan_t *plan, const char *what) {
     snprintf(path, sizeof path, "%s%s", say.base, plan->part[0]);
     audio_out_volume(settings.volume);           // applied as the samples are queued: set before the start
     route_next(BR_MUSIC);
-    bool ok = player_wav(path);
+    say.on = true;                               // say_chain answers only while on
+    bool ok = player_wav_chain(path, say_chain); // chain before the first read: short first words (0.13.2)
     player_route_bt(false);
-    if (!ok) { printf("[SPEECH] %s: cannot open %s\n", what, path); return false; }
-    say.on = true;
+    if (!ok) { say.on = false; printf("[SPEECH] %s: cannot open %s\n", what, path); return false; }
     say.id = player_id();
-    player_set_chain(say_chain);
     printf("[SPEECH] %s: %u files from %s%s\n", what, plan->n, say.base, player_on_bt() ? " (speaker)" : "");
     return true;
 }
@@ -2040,6 +2045,7 @@ static void bt_hold_end(const char *why) {
 static void bt_hold_service(uint64_t now) {
     if (!bt_held) return;
     if (net.direct) bt_hold_end("clock's own network");
+    else if (net.off) bt_hold_end("Wi-Fi off");                   // 0.13.2: nothing to wait for
     else if (network_time_home_status(now).state == NETWORK_HOME_READY) bt_hold_end("home network ready");
     else if (now >= BT_HOLD_MAX_MS) bt_hold_end("no home network yet");
 }
@@ -2705,7 +2711,10 @@ static void web_command(void) {
     last_input_ms = now;
     if (sscanf(c, "timer %u %15s %u", &n, what, &v) >= 2 && n >= 1 && n <= G2_TIMER_COUNT) {
         g2_timer_t *tm = &timers[n - 1];
-        if (!strcmp(what, "toggle")) ok = g2_timer_toggle(tm, now);
+        // explicit target states from the page (0.13.2): a repeated or late command changes nothing
+        if (!strcmp(what, "start")) ok = tm->state == G2_TIMER_RUNNING || g2_timer_toggle(tm, now);
+        else if (!strcmp(what, "pause")) ok = tm->state != G2_TIMER_RUNNING || g2_timer_pause(tm, now);
+        else if (!strcmp(what, "toggle")) ok = g2_timer_toggle(tm, now);
         else if (!strcmp(what, "reset")) g2_timer_reset(tm);
         else if (!strcmp(what, "set")) {
             if (tm->state == G2_TIMER_FINISHED) g2_timer_acknowledge(tm);
@@ -2761,6 +2770,10 @@ static void web_command(void) {
         const char *m = c + 6;
         if (!strcmp(m, "open")) music_open();
         else if (!strcmp(m, "toggle")) { if (mp.on) music_toggle_pause(); else music_open(); }
+        else if (!strcmp(m, "play")) {                // explicit states (0.13.2)
+            if (!mp.on) music_open();
+            else if (mp.restart || !music_playing_now() || player_paused()) music_toggle_pause();
+        } else if (!strcmp(m, "pause")) { if (mp.on && !mp.restart && music_playing_now() && !player_paused()) music_toggle_pause(); }
         else if (!strcmp(m, "next")) music_step(1);
         else if (!strcmp(m, "prev")) music_step(-1);
         else if (!strcmp(m, "close")) music_close();
@@ -2788,6 +2801,9 @@ static void web_command(void) {
         ok = dst && (!strcmp(what2, "-") || wd_hex_text(what2, text, 31));
         if (ok) { memcpy(dst, text, 32); settings_save(&settings); }
     } else if (!strcmp(c, "quiet toggle")) quiet_press();
+    else if (!strcmp(c, "quiet on") || !strcmp(c, "quiet off")) {     // explicit states (0.13.2)
+        if (quiet_active(&quiet) != !strcmp(c, "quiet on")) quiet_press();
+    }
     else if (!strncmp(c, "bt ", 3)) ok = bt_web(c);
     else if (!strcmp(c, "net direct")) {
         settings.wifi_mode = 1; settings_save(&settings);
@@ -3021,6 +3037,11 @@ static void status(void) {
     // the network name is never printed (0.9.0: this line printed it before)
     printf("[STATUS] volume %u %%%s, OLED %s, Wi-Fi %s (%s)\n", settings.volume, quiet_active(&quiet) ? " (quiet mode)" : "", settings.oled_flip ? "flipped" : "normal",
            settings.wifi_ssid[0] ? "***" : "not set", network_text);
+    {
+        uint32_t sent, skipped;
+        ssd1322_stats(&sent, &skipped);
+        printf("[STATUS] OLED whole frames sent %lu, skipped as unchanged %lu (0.13.2)\n", (unsigned long)sent, (unsigned long)skipped);
+    }
     {                                                   // memory (0.9.0: Bluetooth added about 90 KB)
         extern char __bss_end__, __StackLimit;
         struct mallinfo mi = mallinfo();

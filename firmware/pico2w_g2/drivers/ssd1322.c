@@ -10,7 +10,7 @@
 #define PIN_CS G2_PIN_OLED_CS
 #define PIN_SD_CS G2_PIN_SD_CS
 
-uint8_t oled_fb[OLED_W * OLED_H / 2];
+uint8_t oled_fb[OLED_W * OLED_H / 2] __attribute__((aligned(4)));   // word access in frame_sum (0.13.2)
 
 void ssd1322_pins_idle(void) {
     gpio_init(PIN_CS); gpio_set_dir(PIN_CS, GPIO_OUT); gpio_put(PIN_CS, 1);
@@ -66,6 +66,7 @@ void ssd1322_init(const int8_t *reset_gpios, unsigned reset_count) {
     CMD0(0xA6);                 // normal display
     CMD0(0xA9);                 // exit partial display
     fb_clear(0);
+    ssd1322_invalidate();       // after a (re)start the panel holds nothing known
     ssd1322_flush();
     CMD0(0xAF);                 // display on
 }
@@ -111,8 +112,30 @@ static void send_row(int row, int b0, int count) {
     spi_write_blocking(OLED_SPI, line, (size_t)count);
 }
 
+// Unchanged frames are not sent again (0.13.2, audit 9): the panel shares the 2 MHz SPI bus with the
+// card, and a whole frame is 8 KB (33 ms). A frame equal to the last one sent (same picture, same
+// burn-in shift) is skipped, but a whole frame still goes out at least every 5 s, so the panel heals
+// from any disturbed transfer as before.
+#define FLUSH_REFRESH_US 5000000ull
+static uint32_t last_sum;
+static uint64_t last_full_us;
+static bool last_valid;
+static uint32_t frames_sent, frames_skipped;
+static uint32_t frame_sum(void) {
+    const uint32_t *w = (const uint32_t *)oled_fb;
+    uint32_t h = 2166136261u ^ (uint32_t)(shift_bytes * 131 + shift_rows);
+    for (size_t i = 0; i < sizeof oled_fb / 4u; ++i) { h ^= w[i]; h *= 16777619u; }
+    return h;
+}
+void ssd1322_invalidate(void) { last_valid = false; }
+void ssd1322_stats(uint32_t *sent, uint32_t *skipped) { *sent = frames_sent; *skipped = frames_skipped; }
+
 void ssd1322_flush(void) {
     choose_shift();                            // the partial colon updates use the same shift
+    uint32_t sum = frame_sum();
+    uint64_t now = time_us_64();
+    if (last_valid && sum == last_sum && now - last_full_us < FLUSH_REFRESH_US) { ++frames_skipped; return; }
+    last_sum = sum; last_full_us = now; last_valid = true; ++frames_sent;
     // 256 pixels = 64 column addresses of 4 pixels; these panels start at column 0x1C.
     CMD(0x15, 0x1C, 0x5B);
     CMD(0x75, 0x00, 0x3F);

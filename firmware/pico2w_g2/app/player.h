@@ -11,6 +11,7 @@ bool player_wav_playing(void);
 // Gapless continuation: at the end of a WAV the player asks for the next file (same rate and channels)
 // and keeps playing without stopping the I2S output. Cleared by player_stop() and by every new source.
 typedef bool (*player_chain_fn)(char *path, unsigned size);
+bool player_wav_chain(const char *path, player_chain_fn next);   // next file of the same format at each end (0.13.2)
 void player_set_chain(player_chain_fn next);
 // Diagnosis: read speed, CRC of two reads, peak, clipping and sudden jumps of a WAV on the card.
 bool player_wav_check(const char *path);
