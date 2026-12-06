@@ -2584,10 +2584,14 @@ static uint32_t perf_cur[PS_COUNT], perf_worst[PS_COUNT], perf_part_max[PS_COUNT
 static uint32_t web_cmd_id;
 static int web_cmd_result = -1;
 // A voice pack on the card, for the page's hint (checked once a minute, not while speaking).
+// 0.13.7: never while a sound plays and at most every 10 min. The search through up to seven folders on
+// the card takes ~150 ms on the shared 2 MHz bus; once a minute during music it was the cause of the
+// clock output's underruns (perf of 0.13.6: page data "clock" 154 ms). A pack found by speech counts too.
 static bool web_voice(uint64_t now) {
     static uint64_t at;
     static bool ok;
-    if (!say.on && (!at || now - at >= 60000u)) { at = now; ok = sd_ok && say_find_voice(); }
+    if (say.base[0] && say_found_ms && now - say_found_ms < 600000u) return true;
+    if (!player_active() && (!at || now - at >= 600000u)) { at = now; ok = sd_ok && say_find_voice(); }
     return ok;
 }
 
