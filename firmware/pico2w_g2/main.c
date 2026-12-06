@@ -2547,6 +2547,17 @@ static uint64_t boot_ms;                        // uptime on the page: from the 
 static void quiet_press(void);
 static uint32_t perf_loop_max_us;               // `perf` (0.13.4)
 static uint64_t perf_since_ms;
+// Parts of the main loop (0.13.5): the time of each part in this pass, the parts of the longest pass
+// so far, and the longest single run of each part - to find what makes a long pass.
+enum { PS_SERIAL, PS_INPUT, PS_PLAYER, PS_ALARMS, PS_TIMERS, PS_MUSIC, PS_CHIME, PS_SAY, PS_TEST, PS_BT, PS_NET,
+       PS_WEB_CMD, PS_WEB_PUB, PS_SD_LOAD, PS_VOLUME, PS_NTP, PS_COLON, PS_FRAME, PS_COUNT };
+static const char *const perf_part_name[PS_COUNT] = {"usb-commands", "keys", "player", "alarms", "timers", "music",
+    "chime", "speech", "test", "bluetooth", "wifi", "page-command", "page-data", "card-index", "volume", "ntp",
+    "colon", "frame"};
+static uint64_t perf_pass_t0;                  // start of this pass; 0: the pass is not measured
+static uint32_t perf_cur[PS_COUNT], perf_worst[PS_COUNT], perf_part_max[PS_COUNT];
+#define PERF_PART(i, stmt) do { uint64_t t_ = time_us_64(); stmt; uint32_t d_ = (uint32_t)(time_us_64() - t_); \
+    perf_cur[i] += d_; if (d_ > perf_part_max[i]) perf_part_max[i] = d_; } while (0)
 // The result of the page's last numbered command (0.13.4, audit 4): 1 applied, 2 applied and saved
 // (Flash verified), 3 applied but the save failed, 0 not carried out. Published in /api/clock "cmd".
 static uint32_t web_cmd_id;
@@ -3235,7 +3246,23 @@ static void handle(char *line) {
 #endif
         printf("[PERF] OLED whole frames sent %lu, skipped %lu; settings saves %lu (failed %lu), longest %.1f ms\n",
                (unsigned long)sent, (unsigned long)skipped, (unsigned long)saves, (unsigned long)failed, save_max / 1000.0);
+        // the longest pass by parts, then the slowest single run of each part (>= 1 ms), largest first
+        for (int which = 0; which < 2; ++which) {
+            const uint32_t *v = which ? perf_part_max : perf_worst;
+            bool used[PS_COUNT] = {false};
+            printf(which ? "[PERF] slowest single run:" : "[PERF] longest pass made of:");
+            for (unsigned shown = 0; shown < 6u; ++shown) {
+                int best = -1;
+                for (int k = 0; k < PS_COUNT; ++k) if (!used[k] && v[k] >= 1000u && (best < 0 || v[k] > v[best])) best = k;
+                if (best < 0) break;
+                used[best] = true;
+                printf(" %s %.1f ms", perf_part_name[best], v[best] / 1000.0);
+            }
+            puts("");
+        }
         perf_loop_max_us = 0; perf_since_ms = now_ms;
+        perf_pass_t0 = 0;                                      // the pass printing this report is not measured
+        memset(perf_worst, 0, sizeof perf_worst); memset(perf_part_max, 0, sizeof perf_part_max);
     } else if (!strcmp(line, "wifi-off")) {                  // 0.13.1: as the menu choice
         if (radio_ok) { settings.wifi_mode = 2; settings_save(&settings); if (!net.off) net_off(); }
     } else if (!strcmp(line, "wifi-home")) {                 // wifi-home [1|2]
@@ -3494,10 +3521,13 @@ int main(void) {
     uint64_t next_frame = 0;
     for (;;) {
         {                                                   // `perf`: the longest pass of this loop (0.13.4)
-            static uint64_t pass_t0;
             uint64_t t = time_us_64();
-            if (pass_t0 && t - pass_t0 > perf_loop_max_us) perf_loop_max_us = (uint32_t)(t - pass_t0);
-            pass_t0 = t;
+            if (perf_pass_t0 && t - perf_pass_t0 > perf_loop_max_us) {
+                perf_loop_max_us = (uint32_t)(t - perf_pass_t0);
+                memcpy(perf_worst, perf_cur, sizeof perf_worst);    // what that pass was made of (0.13.5)
+            }
+            memset(perf_cur, 0, sizeof perf_cur);
+            perf_pass_t0 = t;
         }
         uint64_t now = to_ms_since_boot(get_absolute_time());
         static bool terminal;
@@ -3508,28 +3538,27 @@ int main(void) {
 #endif
         if (connected && !terminal) { sleep_ms(100); banner(); help(); }
         terminal = connected;
-        poll_serial();
+        PERF_PART(PS_SERIAL, poll_serial());
         input_event_t ev;
-        while (inputs_poll(&ev)) handle_input(&ev);
+        PERF_PART(PS_INPUT, while (inputs_poll(&ev)) handle_input(&ev));
         // Commands and keys stamp their own times (alarm-test, bday-test, snooze); take the loop
         // time after them so no stamp lies in the future (0.3.0 compared a later stamp with an
         // earlier `now`: the unsigned difference wrapped and a test alarm was "missed" at once).
         now = to_ms_since_boot(get_absolute_time());
-        player_service();
-        alarms_service(now);
-        timers_service(now);
-        music_service(now);
-        chime_service(now);
-        say_service();
-        test_service(now);
-        bt_service(now);
-        net_service(now);
-        web_command();
-        web_publish(now);
-        web_publish_settings(now);
-        web_publish_tracks();
-        sd_load_service();
-        apply_volume(now);
+        PERF_PART(PS_PLAYER, player_service());
+        PERF_PART(PS_ALARMS, alarms_service(now));
+        PERF_PART(PS_TIMERS, timers_service(now));
+        PERF_PART(PS_MUSIC, music_service(now));
+        PERF_PART(PS_CHIME, chime_service(now));
+        PERF_PART(PS_SAY, say_service());
+        PERF_PART(PS_TEST, test_service(now));
+        PERF_PART(PS_BT, bt_service(now));
+        PERF_PART(PS_NET, net_service(now));
+        PERF_PART(PS_WEB_CMD, web_command());
+        PERF_PART(PS_WEB_PUB, web_publish(now); web_publish_settings(now); web_publish_tracks());
+        PERF_PART(PS_SD_LOAD, sd_load_service());
+        PERF_PART(PS_VOLUME, apply_volume(now));
+        uint64_t ntp_t0 = time_us_64();
         if (radio_ok && !iso_wifi) {
             ds1302_datetime_t local;
             if (network_time_service(now, true, true, &local)) {
@@ -3539,10 +3568,17 @@ int main(void) {
             }
             sync_watch(now);
         }
+        {
+            uint32_t d = (uint32_t)(time_us_64() - ntp_t0);
+            perf_cur[PS_NTP] += d; if (d > perf_part_max[PS_NTP]) perf_part_max[PS_NTP] = d;
+        }
         static uint64_t next_colon;
-        if (!iso_display && now >= next_colon && now < next_frame) { next_colon = now + 40u; ui_clock_colon_tick(now); }
+        if (!iso_display && now >= next_colon && now < next_frame) { next_colon = now + 40u; PERF_PART(PS_COLON, ui_clock_colon_tick(now)); }
+        uint64_t frame_t0 = time_us_64();
+        bool framed = false;
         if (now >= next_frame && iso_display) next_frame = now + 250u;   // no display traffic
         else if (now >= next_frame) {
+            framed = true;
             next_frame = now + (ui_overlay_active(now) || screen != SCREEN_HOME || finished_index() >= 0 ||
                                 alarms.ringing >= 0 ? 100u : 250u);
             view.rtc_ok = rtc_read_local(&view.local, &view.rtc_osf);
@@ -3567,6 +3603,10 @@ int main(void) {
             for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
                 view.timers[i] = (ui_timer_t){timers[i].state, g2_timer_remaining_s(&timers[i], now), timers[i].started_s, timers[i].duration_s};
             draw(now);
+        }
+        if (framed) {
+            uint32_t d = (uint32_t)(time_us_64() - frame_t0);
+            perf_cur[PS_FRAME] += d; if (d > perf_part_max[PS_FRAME]) perf_part_max[PS_FRAME] = d;
         }
     }
 }

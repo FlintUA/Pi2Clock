@@ -593,6 +593,7 @@ bool player_lost_mark(uint32_t id, player_mark_t *m) {
 static uint32_t starts;
 void player_stop(void) {
     bool was = source != SRC_NONE;
+    bool out_was_bt = out_bt;
 #ifdef G2_ENABLE_BT
     if (was && !out_bt) perf_underruns += audio_out_underruns();
 #else
@@ -615,7 +616,8 @@ void player_stop(void) {
     if (source == SRC_WAV) { card_close(); wav_left = 0; }
     chain = NULL;
     last_service_us = 0;                         // the gap count starts with the next sound (0.13.3)
-    if (was) { player_report(); puts("[I2S] stopped"); }
+    if (was && !out_was_bt) { player_report(); puts("[I2S] stopped"); }   // the speaker reports itself above (0.13.5)
+    else max_gap_us = 0;
     source = SRC_NONE;
     name[0] = 0;
 }
