@@ -71,4 +71,6 @@ typedef struct {
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)
+void settings_save_stats(uint32_t *count, uint32_t *failed, uint32_t *max_us);   // 0.13.4
+void settings_save_stats_reset_max(void);
 bool settings_save(const g2_settings_t *s);   // erase + program; safe with the radio running

@@ -21,6 +21,7 @@ static uint64_t scan_deadline_ms;
 static uint32_t served;
 static char clock_json[WD_CLOCK_JSON] = "{}";
 static char command[WD_COMMAND];
+static uint32_t command_id;                     // the page's number for it (0.13.2), handed to the main loop
 
 // ---- the page: web/index.html, gzip-compressed at build time into web_page.h (0.12.0) -------------
 #include "web_page.h"                         // web_page_gz[], web_page_gz_len
@@ -250,7 +251,7 @@ static void handle(http_conn_t *c, const char *method, const char *path, const c
         size_t n = strlen(body);
         bool ok = n > 0 && n < sizeof command && !command[0];
         for (size_t i = 0; ok && i < n; ++i) if ((unsigned char)body[i] < 32u || (unsigned char)body[i] > 126u) ok = false;
-        if (ok) { memcpy(command, body, n + 1); if (id) { seen[seen_at] = id; seen_at = (seen_at + 1u) % 16u; } }
+        if (ok) { memcpy(command, body, n + 1); command_id = id; if (id) { seen[seen_at] = id; seen_at = (seen_at + 1u) % 16u; } }
         send_json(c, ok ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"busy or not valid\"}");
     } else send_body(c, "text/html; charset=utf-8", web_page_gz, web_page_gz_len, true, NULL);   // any other path: the page
 }
@@ -464,10 +465,10 @@ bool wd_publish_tracks(int coll, const char *json) {
     cyw43_arch_lwip_end();
     return ok;
 }
-bool wd_take_command(char *out, unsigned size) {
+bool wd_take_command(char *out, unsigned size, uint32_t *id) {
     cyw43_arch_lwip_begin();
     bool got = command[0] != 0;
-    if (got) { snprintf(out, size, "%s", command); command[0] = 0; }
+    if (got) { snprintf(out, size, "%s", command); command[0] = 0; if (id) *id = command_id; }
     cyw43_arch_lwip_end();
     return got;
 }

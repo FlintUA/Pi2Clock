@@ -11,6 +11,11 @@ bool player_wav_playing(void);
 // Gapless continuation: at the end of a WAV the player asks for the next file (same rate and channels)
 // and keeps playing without stopping the I2S output. Cleared by player_stop() and by every new source.
 typedef bool (*player_chain_fn)(char *path, unsigned size);
+// Where the current sound plays and why (0.13.4): on the speaker; on the clock because its route says so;
+// on the clock although the speaker was wanted: no speaker stream, the speaker took no audio, or the
+// speaker runs at another rate than 44.1 kHz (speaker_rate).
+typedef enum { PLAYER_OUT_ROUTE, PLAYER_OUT_SPEAKER, PLAYER_OUT_NO_SPEAKER, PLAYER_OUT_STALLED, PLAYER_OUT_RATE } player_out_why_t;
+player_out_why_t player_out_why(uint32_t *speaker_rate);
 bool player_wav_chain(const char *path, player_chain_fn next);   // next file of the same format at each end (0.13.2)
 void player_set_chain(player_chain_fn next);
 // Diagnosis: read speed, CRC of two reads, peak, clipping and sudden jumps of a WAV on the card.
@@ -52,3 +57,5 @@ const char *player_source(void);                       // "tone 440 Hz", "08/001
 void player_report(void);
 // Longest main-loop gap between two player_service() calls since the last report (µs).
 uint32_t player_max_gap_us(void);
+typedef struct { uint32_t max_gap_us, underruns, min_ring_frames; unsigned min_queue_blocks; } player_perf_t;
+void player_perf(player_perf_t *p, bool reset);   // `perf` (0.13.4): min values are UINT32_MAX / 99 when not measured

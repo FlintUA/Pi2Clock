@@ -2545,6 +2545,12 @@ static uint32_t web_hash(const void *p, size_t n) {
 }
 static uint64_t boot_ms;                        // uptime on the page: from the start of main()
 static void quiet_press(void);
+static uint32_t perf_loop_max_us;               // `perf` (0.13.4)
+static uint64_t perf_since_ms;
+// The result of the page's last numbered command (0.13.4, audit 4): 1 applied, 2 applied and saved
+// (Flash verified), 3 applied but the save failed, 0 not carried out. Published in /api/clock "cmd".
+static uint32_t web_cmd_id;
+static int web_cmd_result = -1;
 // A voice pack on the card, for the page's hint (checked once a minute, not while speaking).
 static bool web_voice(uint64_t now) {
     static uint64_t at;
@@ -2554,6 +2560,8 @@ static bool web_voice(uint64_t now) {
 }
 
 static void web_publish(uint64_t now) {
+    uint32_t out_rate = 0;                       // the speaker's rate, when that keeps the sound on the clock
+    player_out_why_t out_why = player_out_why(&out_rate);
     static uint64_t next_ms;
     static char json[WD_CLOCK_JSON];
     if (!radio_ok || (now && now < next_ms)) return;
@@ -2595,7 +2603,7 @@ static void web_publish(uint64_t now) {
     n += snprintf(json + n, sizeof json - (size_t)n,
                   "],\"music\":{\"on\":%s,\"playing\":%s,\"title\":%s,\"coll\":%s,\"pos\":%u,\"count\":%u,\"out\":\"%s\","
                   "\"sleep\":%u,\"sleep_preset\":%u},\"vol\":%u,\"bt\":{\"st\":%u,\"name\":%s,\"vol\":%u},\"bt_scan\":%s,"
-                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d,\"say\":%s,\"voice\":%s,\"fw\":\"%s %s %s\"}",
+                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d,\"say\":%s,\"voice\":%s,\"cmd\":[%lu,%d],\"audio\":{\"out\":\"%s\",\"why\":\"%s\",\"rate\":%lu},\"fw\":\"%s %s %s\"}",
                   mp.on ? "true" : "false", playing ? "true" : "false", title, coll, mp.play.pos + 1u, mp.play.count,
                   music_playing_now() ? (player_on_bt() ? "speaker" : "clock") : "",
                   mp.on ? music_sleep_minutes(&mp.sleep, now) : 0u,
@@ -2603,6 +2611,10 @@ static void web_publish(uint64_t now) {
                   settings.volume, bts, bt, settings.bt_volume, bt_scan ? "true" : "false",
                   net.direct ? "true" : "false", ref.synced ? "true" : "false", (unsigned long)((now - boot_ms) / 1000u),
                   (unsigned long)web_rev, screen == SCREEN_TEST ? (int)test.kind + 1 : 0, say.on ? "true" : "false", web_voice(now) ? "true" : "false",
+                  (unsigned long)web_cmd_id, web_cmd_result,
+                  !player_active() ? "" : player_on_bt() ? "speaker" : "clock",
+                  !player_active() ? "" : (const char *const[]){"route", "speaker", "no_speaker", "stalled", "rate"}[out_why],
+                  (unsigned long)out_rate,
                   G2_FIRMWARE_VERSION, __DATE__, __TIME__);   // the page reloads itself when this changes (0.12.5)
     if (n > 0 && (size_t)n < sizeof json) wd_publish_clock(json);
 }
@@ -2706,9 +2718,16 @@ static bool web_set(const char *name, int v) {
     return false;
 }
 
+static void web_command_run(char *c, uint32_t id);
 static void web_command(void) {
     char c[WD_COMMAND];
-    if (!radio_ok || !wd_take_command(c, sizeof c)) return;
+    uint32_t id = 0;
+    if (!radio_ok || !wd_take_command(c, sizeof c, &id)) return;
+    web_command_run(c, id);
+}
+static void web_command_run(char *c, uint32_t id) {
+    uint32_t saves0, failed0, max_us;
+    settings_save_stats(&saves0, &failed0, &max_us);
     uint64_t now = to_ms_since_boot(get_absolute_time());
     unsigned n = 0, v = 0, a[8];
     int iv = 0;
@@ -2825,6 +2844,10 @@ static void web_command(void) {
     } else if (sscanf(c, "set %15s %d", what, &iv) == 2) ok = web_set(what, iv);
     else ok = false;
     if (!ok) printf("[WEB] refused: %s\n", c);
+    uint32_t saves1, failed1;
+    settings_save_stats(&saves1, &failed1, &max_us);
+    web_cmd_id = id;
+    web_cmd_result = !ok ? 0 : failed1 != failed0 ? 3 : saves1 != saves0 ? 2 : 1;
     web_publish(0);                                  // the page sees the result at once
 }
 
@@ -3026,7 +3049,7 @@ static void help(void) {
     puts("          (timer set works on a stopped timer; reset a paused one first)");
     puts("          alarm | alarm N on|off | alarm N HH:MM [daily|weekdays|weekends|1..7] [signal|music T|random]");
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm\n"
-         "          say [HH MM] | say-date | say-alarm | say-timer   (speech, 0.13.0)");
+         "          say [HH MM] | say-date | say-alarm | say-timer   (speech, 0.13.0) | perf   (measurements, 0.13.4)");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
     puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card) | quiet [on|off]");
     puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
@@ -3192,6 +3215,27 @@ static void handle(char *line) {
         if (radio_ok) { net_profiles(0); if (!net.direct) net_direct(true, to_ms_since_boot(get_absolute_time())); }
     } else if (!strcmp(line, "wifi-direct")) {               // 0.10.0: as the menu choice
         if (radio_ok) { settings.wifi_mode = 1; settings_save(&settings); net_direct(false, to_ms_since_boot(get_absolute_time())); }
+    } else if (!strcmp(line, "perf")) {                      // measurements for audit stage C (0.13.4)
+        player_perf_t pp; player_perf(&pp, true);
+        uint32_t sent, skipped, saves, failed, save_max;
+        ssd1322_stats(&sent, &skipped);
+        settings_save_stats(&saves, &failed, &save_max); settings_save_stats_reset_max();
+        uint64_t now_ms = to_ms_since_boot(get_absolute_time());
+        printf("[PERF] over %.1f s: main loop longest pass %.1f ms; player longest gap %.1f ms\n",
+               (now_ms - perf_since_ms) / 1000.0, perf_loop_max_us / 1000.0, pp.max_gap_us / 1000.0);
+        if (pp.min_queue_blocks < 99u)
+            printf("[PERF] clock output: underruns %lu, lowest queue %u/%u blocks (%.0f ms of sound)\n", (unsigned long)pp.underruns,
+                   pp.min_queue_blocks, AUDIO_BLOCKS, pp.min_queue_blocks * AUDIO_BLOCK_FRAMES * 1000.0 / 44100.0);
+        else printf("[PERF] clock output: underruns %lu, no sound measured\n", (unsigned long)pp.underruns);
+#ifdef G2_ENABLE_BT
+        if (pp.min_ring_frames != UINT32_MAX)
+            printf("[PERF] speaker: lowest ring %lu frames (%.0f ms), ring underruns %lu\n", (unsigned long)pp.min_ring_frames,
+                   pp.min_ring_frames * 1000.0 / 44100.0, (unsigned long)clock_pcm_ring_underruns());
+        else puts("[PERF] speaker: no sound measured");
+#endif
+        printf("[PERF] OLED whole frames sent %lu, skipped %lu; settings saves %lu (failed %lu), longest %.1f ms\n",
+               (unsigned long)sent, (unsigned long)skipped, (unsigned long)saves, (unsigned long)failed, save_max / 1000.0);
+        perf_loop_max_us = 0; perf_since_ms = now_ms;
     } else if (!strcmp(line, "wifi-off")) {                  // 0.13.1: as the menu choice
         if (radio_ok) { settings.wifi_mode = 2; settings_save(&settings); if (!net.off) net_off(); }
     } else if (!strcmp(line, "wifi-home")) {                 // wifi-home [1|2]
@@ -3449,6 +3493,12 @@ int main(void) {
 
     uint64_t next_frame = 0;
     for (;;) {
+        {                                                   // `perf`: the longest pass of this loop (0.13.4)
+            static uint64_t pass_t0;
+            uint64_t t = time_us_64();
+            if (pass_t0 && t - pass_t0 > perf_loop_max_us) perf_loop_max_us = (uint32_t)(t - pass_t0);
+            pass_t0 = t;
+        }
         uint64_t now = to_ms_since_boot(get_absolute_time());
         static bool terminal;
 #if LIB_PICO_STDIO_USB

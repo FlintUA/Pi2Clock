@@ -852,6 +852,14 @@ const UI_TEXT=[
   ["Text font","Шрифт текста","Schrift"],
   ["The clock does not answer.","Часы не отвечают.","Die Uhr antwortet nicht."],
   ["No connection, updated at {t}","Нет связи, обновлено в {t}","Keine Verbindung, Stand {t}"],
+  ["Done","Готово","Erledigt"],
+  ["Playing on the speaker","Играет на колонке","Spielt am Lautsprecher"],
+  ["Playing on the clock","Играет на часах","Spielt an der Uhr"],
+  ["On the clock: no speaker","На часах: колонки нет","An der Uhr: kein Lautsprecher"],
+  ["On the clock: speaker silent","На часах: колонка молчала","An der Uhr: Lautsprecher stumm"],
+  ["On the clock: speaker {r} Hz","На часах: колонка {r} Гц","An der Uhr: Lautsprecher {r} Hz"],
+  ["Applied, but not saved to memory","Применено, но не сохранено в памяти","Übernommen, aber nicht gespeichert"],
+  ["The clock did not carry it out","Часы не выполнили команду","Die Uhr hat es nicht ausgeführt"],
   ["The clock is busy; try again.","Часы заняты, попробуйте ещё раз.","Die Uhr ist beschäftigt; bitte erneut versuchen."],
   ["The clock tries the network now.","Часы пробуют подключиться к сети.","Die Uhr probiert das Netz jetzt."],
   ["The finish sound is playing.","Звучит сигнал окончания.","Der Endton wird abgespielt."],
@@ -945,13 +953,34 @@ async function post(url,body){const r=await fetch(url,{method:"POST",body,signal
 let queue=Promise.resolve();
 // Every command carries a number (0.13.2, audit 4): the clock runs a number once, so a command whose
 // answer was lost can be sent again (once) without running twice.
+// After the clock took a command, the page waits (up to 3 s) for its result in /api/clock "cmd"
+// (0.13.4, audit 4): "applied", "saved" (Flash written and checked), "unsaved" (applied, the save
+// failed), false (not carried out); "sent" when no result came in time.
 let cmdSeq=Math.floor(Math.random()*1e6)*100;
+const cmdWaits=new Map();
+function cmdResults(){
+  if(!L || !Array.isArray(L.cmd))return;
+  const done=cmdWaits.get(L.cmd[0]);
+  if(done){cmdWaits.delete(L.cmd[0]);done([false,"applied","saved","unsaved"][L.cmd[1]] ?? false);}
+}
+function cmdResult(id){
+  return new Promise(resolve=>{
+    cmdWaits.set(id,resolve);cmdResults();
+    setTimeout(()=>{if(cmdWaits.delete(id))resolve("sent");},3000);
+    setTimeout(poll,250);
+  });
+}
+function resultText(r,okText){
+  return r==="saved" || r==="applied"?(okText || T("Done")):r==="sent"?T("Sent to the clock"):
+    r==="unsaved"?T("Applied, but not saved to memory"):T("The clock did not carry it out");
+}
 function cmd(text,quiet){
   const id=++cmdSeq;
   queue=queue.then(async()=>{
     let lost=0;
     for(let attempt=0;attempt<12;attempt++){
-      try{const r=await post("/api/cmd","#"+id+" "+text);if(r.ok){if(!quiet)say(T("Sent to the clock"));setTimeout(poll,250);return true;}}
+      try{const r=await post("/api/cmd","#"+id+" "+text);if(r.ok){if(!quiet)say(T("Sent to the clock"));
+        const res=await cmdResult(id);if(!quiet)say(resultText(res));return res;}}
       catch{if(++lost>1){say(T("The clock does not answer."));return false;}await new Promise(done=>setTimeout(done,400));continue;}
       await new Promise(done=>setTimeout(done,150));
     }
@@ -971,7 +1000,7 @@ async function poll(){
   try{
     const j=await getJson("/api/clock");
     if(!j || typeof j.fw!=="string" || !Array.isArray(j.timers))throw new Error("incomplete");   // e.g. "{}" before the first publish
-    L=j;lastGood=Date.now();
+    L=j;lastGood=Date.now();cmdResults();
     // new firmware on the clock: this tab still runs the old page, so load the new one (0.12.5)
     if(L.fw){if(poll.fw && poll.fw!==L.fw){location.reload();return;}poll.fw=L.fw;}
     if(!online && feedback.textContent===T("The clock does not answer."))feedback.classList.remove("show");
@@ -1086,7 +1115,12 @@ function renderWindow(){
     const when=days===0?"":days===1?" "+T("tomorrow"):days>1?" "+(shortDays()[(L.wd-1+days)%7] || ""):"";
     setText("s-alarm",T("Alarm {t}",{t:(at?at[2]:"")+when}));lamp("l-alarm","on");
   } else {setText("s-alarm",T("No alarms"));lamp("l-alarm","");}
-  setText("s-sound",L.quiet?T("Quiet mode"):T("Sound on"));lamp("l-sound",L.quiet?"quiet":"on");
+  // while something plays: where it really plays, and why not on the speaker (0.13.4, audit 5/12)
+  const au=L.audio || {};
+  setText("s-sound",au.out==="speaker"?T("Playing on the speaker"):au.out==="clock"?(
+    au.why==="no_speaker"?T("On the clock: no speaker"):au.why==="stalled"?T("On the clock: speaker silent"):
+    au.why==="rate"?T("On the clock: speaker {r} Hz",{r:au.rate}):T("Playing on the clock")):L.quiet?T("Quiet mode"):T("Sound on"));
+  lamp("l-sound",L.quiet?"quiet":"on");
   setText("s-timers",L.timers.map((t,i)=>t.state==="running" || t.state==="paused"?"⏱ "+T("T{n}",{n:i+1})+" "+duration(t.left)+(t.state==="paused"?" ‖":""):"")
     .filter(Boolean).join("  "));   // running timers stay visible on every tab (0.12.3)
   const c=L.clim;
@@ -1151,7 +1185,7 @@ function renderAlarms(){
     const row=make("div","al"),link=make("a"),text=make("span","grow"),toggle=make("input","switch");
     link.href="#/alarm/"+(index+1);toggle.type="checkbox";
     text.append(make("span","label"),make("span","sub"));link.append(make("span","t num"),text);row.append(link,toggle);list.appendChild(row);
-    toggle.addEventListener("change",()=>{const a=S && S.alarms[index];if(!a)return;cmd(alarmCommand(index,{...a,en:toggle.checked}),true).then(ok=>say(ok?T("Settings saved"):T("Not saved")));});
+    toggle.addEventListener("change",()=>{const a=S && S.alarms[index];if(!a)return;cmd(alarmCommand(index,{...a,en:toggle.checked}),true).then(r=>say(resultText(r,T("Settings saved"))));});
   }
   const records=S && S.alarms || [];
   Array.from(list.children).forEach((row,index)=>{
@@ -1245,7 +1279,7 @@ for(const input of $$("[name]",settingsForm)){
     delete input.dataset.dragging;
     const value=input.type==="checkbox"?(input.checked?1:0):Number(input.value);
     if(S)S.v[input.name]=value;
-    cmd("set "+input.name+" "+value,true).then(ok=>say(ok?T("Settings saved"):T("Not saved")));
+    cmd("set "+input.name+" "+value,true).then(r=>say(resultText(r,T("Settings saved"))));
   });
 }
 
@@ -1315,7 +1349,7 @@ $("#alarm-save").addEventListener("click",async()=>{
   let ok=true;
   if(alarmCommand(editSlot,next)!==alarmCommand(editSlot,{...old,en:Boolean(old.en)}))ok=await cmd(alarmCommand(editSlot,next),true);
   if(ok && name!==(old.name || ""))ok=await cmd("aname "+(editSlot+1)+" "+(name?hex(name):"-"),true);
-  say(ok?T("Settings saved"):T("Not saved"));
+  say(ok===true?T("Settings saved"):resultText(ok,T("Settings saved")));
   if(ok)setTimeout(()=>{location.hash="#/";},600);
 });
 
@@ -1328,7 +1362,7 @@ function renderBirthdays(){
     const row=make("div","al"),link=make("a"),text=make("span","grow"),toggle=make("input","switch");
     link.href="#/birthday/"+(index+1);toggle.type="checkbox";
     text.append(make("span","label"),make("span","sub"));link.append(make("span","t num"),text);row.append(link,toggle);
-    toggle.addEventListener("change",()=>{const b=S.bdays[index];cmd(birthdayCommand(index,{...b,en:toggle.checked}),true).then(ok=>say(ok?T("Settings saved"):T("Not saved")));});
+    toggle.addEventListener("change",()=>{const b=S.bdays[index];cmd(birthdayCommand(index,{...b,en:toggle.checked}),true).then(r=>say(resultText(r,T("Settings saved"))));});
     return row;}));
   S.bdays.forEach((b,index)=>{
     const row=list.children[index], toggle=$("input",row);row.classList.toggle("off",!b.en);
@@ -1360,7 +1394,7 @@ $("#birthday-save").addEventListener("click",async()=>{
   let ok=true;
   if(birthdayCommand(editSlot,next)!==birthdayCommand(editSlot,{...old,en:Boolean(old.en)}))ok=await cmd(birthdayCommand(editSlot,next),true);
   if(ok && name!==(old.name || ""))ok=await cmd("bname "+(editSlot+1)+" "+(name?hex(name):"-"),true);
-  say(ok?T("Settings saved"):T("Not saved"));
+  say(ok===true?T("Settings saved"):resultText(ok,T("Settings saved")));
   if(ok)setTimeout(()=>{location.hash="#/settings/birthdays";},600);
 });
 
@@ -1376,7 +1410,7 @@ $("#clock-set").addEventListener("click",async()=>{
   const d=/^(\d{4})-(\d{2})-(\d{2})$/.exec(clockForm.elements.date.value), t=(clockForm.elements.time.value || "").split(":").map(Number);
   if(!d || t.length<2){say(T("Enter date and time"));return;}
   const ok=await cmd(["time",+d[1],+d[2],+d[3],t[0],t[1],t[2] || 0].join(" "),true);
-  say(ok?T("Clock set"):T("Not saved"));
+  say(resultText(ok,T("Clock set")));
 });
 
 /* Bluetooth speakers (G1's rows: connect, disconnect, forget) */

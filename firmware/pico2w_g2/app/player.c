@@ -27,6 +27,7 @@ static bool decoder_open, paused;
 static int16_t pcm[AUDIO_BLOCK_FRAMES * 2];
 static uint64_t decode_us, decode_frames, last_service_us;
 static uint32_t max_gap_us, short_reads;
+static uint32_t perf_underruns;                // I2S underruns of finished sounds since the last `perf` (0.13.4)
 // WAV (PCM 16-bit, mono or stereo, 8-48 kHz) from the card, 0.6.0
 static uint32_t wav_left, wav_rate;          // bytes of sample data left
 static uint32_t wav_data_start, wav_data_len;   // the data chunk of the open file (0.9.7: resume)
@@ -256,7 +257,7 @@ static void bt_push_block(const uint32_t *b) {
 static void bt_activate(void) {
     if (!clock_pcm_ring_active() && (clock_pcm_ring_available() >= BT_PREFILL_FRAMES || bt_eof)) {
         clock_pcm_ring_set_active(true);
-        printf("[BT-OUT] %s: started, %lu frames buffered\\n", name, (unsigned long)clock_pcm_ring_available());
+        printf("[BT-OUT] %s: started, %lu frames buffered\n", name, (unsigned long)clock_pcm_ring_available());
     }
 }
 // Fills the ring; returns false when the source ended (then the ring drains).
@@ -288,11 +289,22 @@ static void prefill(void) {
 }
 
 // Every start: choose the output, fill, start (replaces prefill(); audio_out_start(rate)).
+// Why the current sound plays where it plays (0.13.4, audit 5/12), for the page.
+static player_out_why_t out_why;
+static uint32_t out_why_rate;
+player_out_why_t player_out_why(uint32_t *speaker_rate) { if (speaker_rate) *speaker_rate = out_why_rate; return out_why; }
+
 static void out_start(uint32_t rate) {
 #ifdef G2_ENABLE_BT
     out_bt = (want_bt || force_bt) && player_bt_ready();
+    out_why_rate = clock_a2dp_current_rate();
+    out_why = out_bt ? PLAYER_OUT_SPEAKER : !(want_bt || force_bt) ? PLAYER_OUT_ROUTE :
+              bt_bad ? PLAYER_OUT_STALLED : !clock_a2dp_stream_active() ? PLAYER_OUT_NO_SPEAKER :
+              out_why_rate != 44100u ? PLAYER_OUT_RATE : PLAYER_OUT_NO_SPEAKER;
     want_bt = false;                            // one start only: clicks and beeps stay on the clock
-    if (out_bt) { bt_begin(rate); bt_fill(64); printf("[BT-OUT] %s at %lu Hz to the speaker\\n", name, (unsigned long)rate); return; }
+    if (out_bt) { bt_begin(rate); bt_fill(64); printf("[BT-OUT] %s at %lu Hz to the speaker\n", name, (unsigned long)rate); return; }
+#else
+    out_why = PLAYER_OUT_ROUTE;
 #endif
     out_bt = false;
     prefill();
@@ -581,6 +593,11 @@ bool player_lost_mark(uint32_t id, player_mark_t *m) {
 static uint32_t starts;
 void player_stop(void) {
     bool was = source != SRC_NONE;
+#ifdef G2_ENABLE_BT
+    if (was && !out_bt) perf_underruns += audio_out_underruns();
+#else
+    if (was) perf_underruns += audio_out_underruns();
+#endif
     ++starts;
     paused = false;
     audio_out_stop();
@@ -603,11 +620,29 @@ void player_stop(void) {
     name[0] = 0;
 }
 
+// `perf` (0.13.4, audit 10): since the last report, the longest gap between player calls while a sound
+// played, the underruns, the lowest fill of the clock's queue and of the speaker ring while data was
+// still coming (the drain at the end of a sound does not count).
+static uint32_t perf_gap_us, perf_min_ring = UINT32_MAX;
+static unsigned perf_min_queue = 99u;
+void player_perf(player_perf_t *p, bool reset) {
+    p->max_gap_us = perf_gap_us;
+#ifdef G2_ENABLE_BT
+    p->underruns = perf_underruns + (source != SRC_NONE && !out_bt ? audio_out_underruns() : 0u);
+#else
+    p->underruns = perf_underruns + (source != SRC_NONE ? audio_out_underruns() : 0u);
+#endif
+    p->min_queue_blocks = perf_min_queue;
+    p->min_ring_frames = perf_min_ring;
+    if (reset) { perf_gap_us = 0; perf_underruns = 0; perf_min_queue = 99u; perf_min_ring = UINT32_MAX; }
+}
+
 void player_service(void) {
     uint64_t now = time_us_64();
     if (last_service_us && source != SRC_NONE) {
         uint32_t gap = (uint32_t)(now - last_service_us);
         if (gap > max_gap_us) max_gap_us = gap;
+        if (gap > perf_gap_us) perf_gap_us = gap;
     }
     last_service_us = now;
     if (source == SRC_NONE || paused) return;
@@ -621,24 +656,29 @@ void player_service(void) {
         }
         if (bt_stalled()) {
             printf("[BT-OUT] speaker takes no audio for 2 s: %s stops, the clock plays until it is back\n", name);
+            out_why = PLAYER_OUT_STALLED;
             bt_bad = true; bt_bad_us = time_us_64();
             lost_id = player_id(); player_mark(&lost_mark);
             player_stop();
             return;
         }
+        if (!bt_eof && clock_pcm_ring_available() < perf_min_ring) perf_min_ring = clock_pcm_ring_available();
         if (!bt_fill(3) && clock_pcm_ring_available() == 0u) { printf("[BT-OUT] end of %s\n", name); player_stop(); }
         return;
     }
 #endif
     // Up to three blocks per call: a long main-loop pass (an OLED frame takes about 35 ms on the shared
     // bus) must not drain the queue while WAV data is read from the card (0.6.1: one underrun per strike).
+    static uint32_t filled_id;                       // the queue is measured only while the sound still has data
+    if (filled_id == player_id() && audio_out_queued() < perf_min_queue) perf_min_queue = audio_out_queued();
     bool ended = false;
     for (unsigned k = 0; k < 3 && !ended; ++k) {
         uint32_t *b = audio_out_acquire();
         if (!b) return;                              // queue full
         if (fill_any(b)) audio_out_commit(); else ended = true;
     }
-    if (!ended) return;
+    if (!ended) { filled_id = player_id(); return; }
+    filled_id = 0;
     // End of file: let the queue drain, then stop.
     if (!audio_out_queued()) { printf("[I2S] end of %s\n", name); player_stop(); }
 }

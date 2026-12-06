@@ -149,7 +149,24 @@ static void write_flash(void *arg) {
     flash_range_program(target, page, sizeof page);
 }
 
+// Counts for the page's "saved" answer and for `perf` (0.13.4): saves, failed ones, longest write.
+static uint32_t save_count, save_failed, save_max_us;
+void settings_save_stats(uint32_t *count, uint32_t *failed, uint32_t *max_us) {
+    *count = save_count; *failed = save_failed; *max_us = save_max_us;
+}
+void settings_save_stats_reset_max(void) { save_max_us = 0; }
+
+static bool save_record(const g2_settings_t *s);
 bool settings_save(const g2_settings_t *s) {
+    uint64_t t0 = time_us_64();
+    bool ok = save_record(s);
+    uint32_t us = (uint32_t)(time_us_64() - t0);
+    ++save_count;
+    if (!ok) ++save_failed;
+    if (us > save_max_us) save_max_us = us;
+    return ok;
+}
+static bool save_record(const g2_settings_t *s) {
     unsigned to = newest == 0 ? 1u : 0u;      // never erase the slot holding the current record
     record_t r = {SETTINGS_MAGIC, SETTINGS_DATA_END, sequence + 1u, 0, *s};
     r.crc = record_crc(&r);
