@@ -638,7 +638,24 @@ static bool play_file(const char *path) {
     if (dot && (dot[1] == 'w' || dot[1] == 'W')) return player_wav(path);
     return player_mp3(path);
 }
-static int track_of_id(uint32_t id) { return lib_find_id(&lib, id); }
+// `perf` details (0.13.6): the slowest track open, page command (with its text) and page data part.
+static uint32_t perf_open_max_us, perf_cmd_max_us, perf_pub_max_us[3];
+static char perf_cmd_slowest[40];
+
+// Track by ID through a small cache (0.13.6): lib_find_id hashes every name of the library (up to 1500),
+// and the settings data for the page asks once per alarm. A cached index counts only while that track
+// still has the ID, so a changed card needs no invalidation.
+static int track_of_id(uint32_t id) {
+    static uint32_t ids[16];
+    static int idx[16];
+    static unsigned next;
+    if (!id) return -1;
+    for (unsigned k = 0; k < 16u; ++k)
+        if (ids[k] == id && idx[k] >= 0 && (unsigned)idx[k] < lib.ntrack && lib_track_id(&lib, (unsigned)idx[k]) == id) return idx[k];
+    int t = lib_find_id(&lib, id);
+    if (t >= 0) { ids[next] = id; idx[next] = t; next = (next + 1u) % 16u; }
+    return t;
+}
 static uint32_t random32(void) { return (uint32_t)time_us_64() * 2654435761u; }
 
 // The library track + 1 (0 = signal) or the signal; a missing file falls back to the signal.
@@ -953,8 +970,12 @@ static bool music_play_current(void) {
                (unsigned long)mr.mark.offset, (unsigned long)(mr.mark.frames / 44100u));
     mr.pending = mr.play = false;
     route_next(BR_MUSIC);
+    uint64_t t0 = time_us_64();
     bool ok = play_file(path);
     player_route_bt(false);
+    uint32_t us = (uint32_t)(time_us_64() - t0);   // directory search on the card + first buffer (0.13.6)
+    if (us > perf_open_max_us) perf_open_max_us = us;
+    printf("[MUSIC] track %u opened in %.0f ms\n", mp.track + 1u, us / 1000.0);
     if (ok) { mp.id = player_id(); return true; }
     mp.id = 0;
     mp.paused = true; mp.restart = true;
@@ -2736,7 +2757,16 @@ static void web_command(void) {
     if (!radio_ok || !wd_take_command(c, sizeof c, &id)) return;
     web_command_run(c, id);
 }
+static void web_command_run_inner(char *c, uint32_t id);
 static void web_command_run(char *c, uint32_t id) {
+    char text[40];
+    snprintf(text, sizeof text, "%.39s", c);            // the command may cut its own text while parsing
+    uint64_t t0 = time_us_64();
+    web_command_run_inner(c, id);
+    uint32_t us = (uint32_t)(time_us_64() - t0);
+    if (us > perf_cmd_max_us) { perf_cmd_max_us = us; snprintf(perf_cmd_slowest, sizeof perf_cmd_slowest, "%s", text); }
+}
+static void web_command_run_inner(char *c, uint32_t id) {
     uint32_t saves0, failed0, max_us;
     settings_save_stats(&saves0, &failed0, &max_us);
     uint64_t now = to_ms_since_boot(get_absolute_time());
@@ -3260,6 +3290,12 @@ static void handle(char *line) {
             }
             puts("");
         }
+        printf("[PERF] slowest track open %.0f ms; page command %.1f ms (%s); page data: clock %.1f, settings %.1f, tracks %.1f ms; "
+               "network lock wait %.1f ms\n", perf_open_max_us / 1000.0, perf_cmd_max_us / 1000.0,
+               perf_cmd_slowest[0] ? perf_cmd_slowest : "-", perf_pub_max_us[0] / 1000.0, perf_pub_max_us[1] / 1000.0,
+               perf_pub_max_us[2] / 1000.0, (radio_ok ? wd_lock_max_us(true) : 0u) / 1000.0);
+        perf_open_max_us = perf_cmd_max_us = 0; perf_cmd_slowest[0] = 0;
+        memset(perf_pub_max_us, 0, sizeof perf_pub_max_us);
         perf_loop_max_us = 0; perf_since_ms = now_ms;
         perf_pass_t0 = 0;                                      // the pass printing this report is not measured
         memset(perf_worst, 0, sizeof perf_worst); memset(perf_part_max, 0, sizeof perf_part_max);
@@ -3555,7 +3591,20 @@ int main(void) {
         PERF_PART(PS_BT, bt_service(now));
         PERF_PART(PS_NET, net_service(now));
         PERF_PART(PS_WEB_CMD, web_command());
-        PERF_PART(PS_WEB_PUB, web_publish(now); web_publish_settings(now); web_publish_tracks());
+        {                                                   // page data, each part timed (0.13.6)
+            uint64_t t0 = time_us_64();
+            web_publish(now);
+            uint64_t t1 = time_us_64();
+            web_publish_settings(now);
+            uint64_t t2 = time_us_64();
+            web_publish_tracks();
+            uint64_t t3 = time_us_64();
+            uint32_t part[3] = {(uint32_t)(t1 - t0), (uint32_t)(t2 - t1), (uint32_t)(t3 - t2)};
+            for (int k = 0; k < 3; ++k) if (part[k] > perf_pub_max_us[k]) perf_pub_max_us[k] = part[k];
+            uint32_t d = (uint32_t)(t3 - t0);
+            perf_cur[PS_WEB_PUB] += d; if (d > perf_part_max[PS_WEB_PUB]) perf_part_max[PS_WEB_PUB] = d;
+        }
+        PERF_PART(PS_PLAYER, player_service());            // sound first: top the queue up between heavy parts (0.13.6)
         PERF_PART(PS_SD_LOAD, sd_load_service());
         PERF_PART(PS_VOLUME, apply_volume(now));
         uint64_t ntp_t0 = time_us_64();
@@ -3574,6 +3623,7 @@ int main(void) {
         }
         static uint64_t next_colon;
         if (!iso_display && now >= next_colon && now < next_frame) { next_colon = now + 40u; PERF_PART(PS_COLON, ui_clock_colon_tick(now)); }
+        PERF_PART(PS_PLAYER, player_service());            // again before a frame (0.13.6)
         uint64_t frame_t0 = time_us_64();
         bool framed = false;
         if (now >= next_frame && iso_display) next_frame = now + 250u;   // no display traffic

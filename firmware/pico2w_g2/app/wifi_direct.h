@@ -46,6 +46,7 @@ uint32_t wd_requests(void);                               // diagnostics: HTTP r
 #define WD_CLOCK_JSON 1536u
 #define WD_COMMAND 96u                  // 0.12.3: names in hex (64 before)
 void wd_publish_clock(const char *json);
+uint32_t wd_lock_max_us(bool reset);   // longest wait for the network lock (0.13.6, perf)
 bool wd_take_command(char *out, unsigned size, uint32_t *id);   // id: the page's number, 0 without one
 int wd_json_str(char *out, size_t cap, const char *s);
 bool wd_hex_text(const char *hex, char *out, size_t maximum);   // UTF-8 text sent as hex; no control bytes

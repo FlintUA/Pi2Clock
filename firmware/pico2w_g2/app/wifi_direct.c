@@ -20,6 +20,7 @@ static bool scan_owned;
 static uint64_t scan_deadline_ms;
 static uint32_t served;
 static char clock_json[WD_CLOCK_JSON] = "{}";
+static void wd_lock(void);                      // cyw43_arch_lwip_begin, timed (0.13.6)
 static char command[WD_COMMAND];
 static uint32_t command_id;                     // the page's number for it (0.13.2), handed to the main loop
 
@@ -104,7 +105,7 @@ static void scan_start_locked(uint64_t now) {
 }
 void wd_service(uint64_t now) {
     if (!scan_owned) return;
-    cyw43_arch_lwip_begin();
+    wd_lock();
     if (!cyw43_wifi_scan_active(&cyw43_state)) {
         if (scan.active) { wifi_scan_finish(&scan, WIFI_SCAN_DONE); printf("[WIFI-DIRECT] scan done: %u networks\n", scan.count); }
         scan_owned = false;
@@ -365,7 +366,7 @@ static void dns_recv(void *arg, struct udp_pcb *pcb, struct pbuf *p, const ip_ad
 
 // ---- access point ----------------------------------------------------------------------------------
 void wd_init(void) {
-    cyw43_arch_lwip_begin();
+    wd_lock();
     struct tcp_pcb *l = tcp_new_ip_type(IPADDR_TYPE_ANY);
     if (l && tcp_bind(l, IP_ANY_TYPE, 80) == ERR_OK) {
         struct tcp_pcb *lp = tcp_listen_with_backlog(l, HTTP_CONNS);
@@ -378,7 +379,7 @@ void wd_init(void) {
 
 bool wd_start(const char *ap_ssid, const char *password) {
     if (active) return true;
-    cyw43_arch_lwip_begin();
+    wd_lock();
     cyw43_arch_disable_sta_mode();
     cyw43_arch_enable_ap_mode(ap_ssid, password, CYW43_AUTH_WPA2_AES_PSK);
     struct netif *ap = &cyw43_state.netif[CYW43_ITF_AP];
@@ -398,7 +399,7 @@ bool wd_start(const char *ap_ssid, const char *password) {
 }
 
 void wd_stop(void) {
-    cyw43_arch_lwip_begin();
+    wd_lock();
     for (unsigned i = 0; i < HTTP_CONNS; ++i) if (conns[i].used) http_free(&conns[i]);
     if (dns_pcb) { udp_remove(dns_pcb); dns_pcb = NULL; }
     if (dhcp.udp) dhcp_server_deinit(&dhcp);
@@ -418,20 +419,20 @@ unsigned wd_clients(void) {
     // With no MAC buffer the driver reports the maximum (10), not the phones connected (0.10.0 bug).
     static uint8_t macs[10 * 6];
     int n = 10;
-    cyw43_arch_lwip_begin();
+    wd_lock();
     cyw43_wifi_ap_get_stas(&cyw43_state, &n, macs);
     cyw43_arch_lwip_end();
     return n > 0 ? (unsigned)n : 0u;
 }
 
 void wd_publish(const wd_view_t *v) {
-    cyw43_arch_lwip_begin();
+    wd_lock();
     view = *v;
     cyw43_arch_lwip_end();
 }
 
 bool wd_take_request(wd_request_t *r) {
-    cyw43_arch_lwip_begin();
+    wd_lock();
     bool got = pending.kind != WD_REQ_NONE;
     if (got) { *r = pending; memset(&pending, 0, sizeof pending); }
     cyw43_arch_lwip_end();
@@ -440,33 +441,44 @@ bool wd_take_request(wd_request_t *r) {
 
 uint32_t wd_requests(void) { return served; }
 
-void wd_publish_clock(const char *json) {
+// Time the main loop waits for the network lock (0.13.6, `perf`): the Wi-Fi/Bluetooth worker holds it
+// while it runs.
+static uint32_t lock_max_us;
+static void wd_lock(void) {
+    uint64_t t0 = time_us_64();
     cyw43_arch_lwip_begin();
+    uint32_t us = (uint32_t)(time_us_64() - t0);
+    if (us > lock_max_us) lock_max_us = us;
+}
+uint32_t wd_lock_max_us(bool reset) { uint32_t v = lock_max_us; if (reset) lock_max_us = 0; return v; }
+
+void wd_publish_clock(const char *json) {
+    wd_lock();
     snprintf(clock_json, sizeof clock_json, "%s", json);
     cyw43_arch_lwip_end();
 }
 bool wd_publish_settings(const char *json) {
-    cyw43_arch_lwip_begin();
+    wd_lock();
     bool ok = settings_refs == 0;
     if (ok) snprintf(settings_json, sizeof settings_json, "%s", json);
     cyw43_arch_lwip_end();
     return ok;
 }
 int wd_tracks_wanted(void) {
-    cyw43_arch_lwip_begin();
+    wd_lock();
     int w = tracks_wanted == tracks_have ? -2 : tracks_wanted;
     cyw43_arch_lwip_end();
     return w;
 }
 bool wd_publish_tracks(int coll, const char *json) {
-    cyw43_arch_lwip_begin();
+    wd_lock();
     bool ok = tracks_refs == 0;
     if (ok) { snprintf(tracks_json, sizeof tracks_json, "%s", json); tracks_have = coll; }
     cyw43_arch_lwip_end();
     return ok;
 }
 bool wd_take_command(char *out, unsigned size, uint32_t *id) {
-    cyw43_arch_lwip_begin();
+    wd_lock();
     bool got = command[0] != 0;
     if (got) { snprintf(out, size, "%s", command); command[0] = 0; if (id) *id = command_id; }
     cyw43_arch_lwip_end();
