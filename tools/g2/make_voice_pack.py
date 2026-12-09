@@ -9,7 +9,8 @@ same shape, so the firmware can join words without audible seams:
   2. cut the silence before and after the speech (threshold: 40 dB below the file's own peak, so quiet
      and loud takes are cut alike; MP3 encoder padding goes with it);
   3. keep 10 ms before the speech and add a pause after it: 50 ms for words and numbers (tokens/...),
-     150 ms for whole phrases (phrases/...); 5 ms fades at both edges against clicks;
+     150 ms for whole phrases (phrases/...), 20 ms for the day of the month (tokens/ord_n/, so it joins its
+     month); 5 ms fades at both edges against clicks;
   4. even loudness: the speech is brought to the same mean level (-20 dBFS by default), with the peak
      kept at -1 dBFS at most;
   5. write WAV PCM 16-bit mono 44.1 kHz to <card>/PI2CLOCK/voices/<lang>/<voice>/<path from the CSV>.
@@ -31,6 +32,9 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 REC = os.path.join(HERE, "..", "..", "doc", "generations", "g2", "recording")
 AUDIO = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".wma")
+# Pause after the speech by path prefix, before the general --tail-ms (user decision 2026-12-09: the day of
+# the month joins its month closer, "девятое декабря" with half the pause). Change with --tail-for.
+TAIL_FOR = {"tokens/ord_n/": 20}
 
 
 def ffmpeg(args, capture=False):
@@ -68,6 +72,8 @@ def main() -> int:
     ap.add_argument("--tail-ms", type=int, default=50)
     ap.add_argument("--phrase-tail-ms", type=int, default=150)
     ap.add_argument("--level", type=float, default=-20.0, help="mean level of the speech, dBFS")
+    ap.add_argument("--tail-for", action="append", default=[], metavar="PREFIX=MS",
+                    help="pause after files whose path starts with PREFIX, e.g. tokens/ord_n/=20 (repeatable)")
     a = ap.parse_args()
     if not shutil.which("ffmpeg"):
         print("ffmpeg not found on PATH")
@@ -87,6 +93,10 @@ def main() -> int:
                 print(f"! {name}: no file {n:03d} in {a.lang}.csv, skipped")
             else:
                 found[n] = os.path.join(a.source, name)
+    tails = dict(TAIL_FOR)
+    for item in a.tail_for:
+        prefix, _, ms = item.partition("=")
+        tails[prefix] = int(ms)
     pack = os.path.join(a.card, "PI2CLOCK", "voices", a.lang, a.voice)
     problems = 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -95,7 +105,9 @@ def main() -> int:
             out = os.path.join(pack, *row["path"].split("/"))
             os.makedirs(os.path.dirname(out), exist_ok=True)
             phrase = row["path"].startswith("phrases/")
-            tail = (a.phrase_tail_ms if phrase else a.tail_ms) / 1000.0
+            tail_ms = next((ms for prefix, ms in sorted(tails.items(), key=lambda t: -len(t[0]))
+                            if row["path"].startswith(prefix)), a.phrase_tail_ms if phrase else a.tail_ms)
+            tail = tail_ms / 1000.0
             try:
                 raw = os.path.join(tmp, "raw.wav")
                 ffmpeg(["-y", "-i", found[n], "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", raw])
