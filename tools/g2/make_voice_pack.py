@@ -10,7 +10,8 @@ same shape, so the firmware can join words without audible seams:
      and loud takes are cut alike; MP3 encoder padding goes with it);
   3. keep 10 ms before the speech and add a pause after it: 25 ms for words and numbers (tokens/...),
      150 ms for whole phrases (phrases/...), 15 ms for the day of the month (tokens/ord_n/, so it joins its
-     month) - user decisions 2026-12-09 after listening; 5 ms fades at both edges against clicks;
+     month), 5 ms for numbers (tokens/num/, tokens/num_f/, so "семь часов", "двадцать две минуты" join) -
+     user decisions 2026-12-09 after listening; 5 ms fades at both edges against clicks;
   4. even loudness: the speech is brought to the same mean level (-20 dBFS by default), with the peak
      kept at -1 dBFS at most;
   5. write WAV PCM 16-bit mono 44.1 kHz to <card>/PI2CLOCK/voices/<lang>/<voice>/<path from the CSV>.
@@ -34,7 +35,7 @@ REC = os.path.join(HERE, "..", "..", "doc", "generations", "g2", "recording")
 AUDIO = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".wma")
 # Pause after the speech by path prefix, before the general --tail-ms (user decision 2026-12-09: the day of
 # the month joins its month closer, "девятое декабря" with half the pause). Change with --tail-for.
-TAIL_FOR = {"tokens/ord_n/": 15}
+TAIL_FOR = {"tokens/ord_n/": 15, "tokens/num/": 5, "tokens/num_f/": 5}   # numbers join their unit: "семь часов"
 
 
 def ffmpeg(args, capture=False):
