@@ -23,7 +23,7 @@ typedef enum {
     // "Quiet hours" and "Signals" (0.6.0)
     MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END,
     MI_QA_ALARM, MI_QA_TIMER, MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY,   // quiet mode per event (0.8.0)
-    MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME,
+    MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME, MI_VOICE,
     // "Check" (0.8.4): hardware tests for assembly and service
     MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS,
     // "Bluetooth" (0.9.1)

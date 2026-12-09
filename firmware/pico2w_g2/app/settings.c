@@ -66,6 +66,7 @@ void settings_defaults(g2_settings_t *s) {
     memset(s, 0, sizeof *s);
     s->volume = 30; s->oled_flip = 1; s->oled_contrast = 0x9F; s->touch_polarity = 0; s->led_brightness = 20;
     s->timer_s[0] = 5u * 60u; s->timer_s[1] = 15u * 60u;
+    s->voice_msgs = 2;                          // 0.13.8: every timer action is spoken (user)
     alarm_defaults(s->alarms);
     s->alarm_volume = 50; s->alarm_ramp = 0;
     s->clock_face = 2;
@@ -136,6 +137,7 @@ bool settings_load(g2_settings_t *s) {
     if (strlen(s->ap_password) != 8u) s->ap_password[0] = 0;
     if (s->wifi_first > 1u || !(s->wifi_first ? s->wifi2_ssid : s->wifi_ssid)[0]) s->wifi_first = 0;
     if (s->wifi_mode > 2u) s->wifi_mode = 0;
+    if (s->voice_msgs > 2u) s->voice_msgs = 2;
     for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) s->alarm_name[i][31] = 0;
     for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) s->birthday_name[i][31] = 0;
     return true;

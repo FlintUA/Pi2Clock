@@ -19,6 +19,7 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_CHIME]      = {MK_CHOICE, 0, 2},     // off, strikes, double beep
     [MI_CHIME_MELODY] = {MK_CHOICE, 0, 1},
     [MI_HALF]       = {MK_CHOICE, 0, 1},
+    [MI_VOICE]      = {MK_CHOICE, 0, 2},     // spoken messages: off / important / all (0.13.8)
     [MI_CHIME_VOLUME] = {MK_RANGE, 0, 20},   // 0..100 % in steps of 5
     [MI_NETWORK]    = {MK_SUB, 0, 0},           // 0.10.0: was the state page itself
     [MI_NET_SELECT] = {MK_ACTION, 0, 0},
@@ -55,7 +56,7 @@ static const menu_item_t net_rows[] = {MI_NET_SELECT, MI_NET_INFO};
 static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS};
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
                                          MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
-static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME};
+static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME, MI_VOICE};
 static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS, MI_LED_NIGHT};
 static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP, MI_SHIFT};
 static const menu_item_t time_rows[] = {MI_SYNC, MI_SET_TIME};

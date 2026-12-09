@@ -217,6 +217,7 @@ static uint64_t alert_started_ms;
 static uint64_t last_input_ms;
 #define ALERT_MAX_MS 60000u                     // the sound stops after a minute; screen and LEDs stay
 
+static bool say_holds_alert(void);              // the finish announcement plays before the signal (0.13.8)
 static int finished_index(void) {               // oldest unacknowledged finished timer, or -1
     int best = -1;
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
@@ -259,7 +260,7 @@ static void bt_unlock(async_context_t *c);
 static void alert_update(uint64_t now) {
     int f = finished_index();
     bool sound = quiet_sound(qa(QE_TIMER));
-    if (f >= 0 && !alert_owner && sound && !audio_reserved()) {
+    if (f >= 0 && !alert_owner && sound && !audio_reserved() && !say_holds_alert()) {
         // A finishing timer stops music (it does not resume, as decided for G1 timers).
         route_next(BR_TIMER);
         player_alert((unsigned)f + 1u);          // T1: groups of one beep, T2: groups of two
@@ -552,10 +553,12 @@ static void leds_update(uint64_t now, int f) {
     leds_show();
 }
 
+static void timer_events_service(void);         // spoken timer events (0.13.8), before the signal starts
 static void timers_service(uint64_t now) {
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
         if (g2_timer_service(&timers[i], now))
             printf("[TIMER] T%u finished (%lu s)\n", i + 1, (unsigned long)timers[i].started_s);
+    timer_events_service();
     alert_update(now);
 }
 
@@ -1328,6 +1331,7 @@ static struct {
     bool on;
     unsigned i;
     uint32_t id;                   // player_id() of the speech (the chain keeps it)
+    bool before_alert;             // a timer's finish: its signal waits until this ends (0.13.8)
     char base[48];
     speech_plan_t plan;
 } say;
@@ -1353,13 +1357,21 @@ static bool say_chain(char *path, unsigned size) {
 }
 
 static bool say_active(void) { return say.on; }
+static bool say_holds_alert(void) { return say.on && say.before_alert; }
 static bool say_busy(void) { return audio_reserved() || alert_owner || finished_index() >= 0; }
 
-// Plays the plan; false (with a notice) when it cannot.
-static bool say_play(const speech_plan_t *plan, const char *what) {
-    if (say_busy()) { ui_overlay(T(T_SAY_BUSY), "", 1500); printf("[SPEECH] %s: audio busy\n", what); return false; }
+// How a message is played (0.13.8): asked for (notices on the screen, music route), an event (silent when
+// it cannot, the route of its event), or the finish of a timer (before the signal, which waits for it; the
+// music is stopped as by the signal and does not come back).
+typedef enum { SAY_ASKED, SAY_EVENT, SAY_BEFORE_ALERT } say_kind_t;
+static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t kind, unsigned route);
+static bool say_play(const speech_plan_t *plan, const char *what) { return say_play_as(plan, what, SAY_ASKED, BR_MUSIC); }
+static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t kind, unsigned route) {
+    bool asked = kind == SAY_ASKED;
+    bool busy = kind == SAY_BEFORE_ALERT ? audio_reserved() || alert_owner : say_busy();
+    if (busy) { if (asked) ui_overlay(T(T_SAY_BUSY), "", 1500); printf("[SPEECH] %s: audio busy\n", what); return false; }
     if (!sd_ok || !say_find_voice()) {
-        ui_overlay(T(T_SAY_NO_VOICE), VOICE_ROOT, 3000);
+        if (asked) ui_overlay(T(T_SAY_NO_VOICE), VOICE_ROOT, 3000);
         printf("[SPEECH] %s: no voice pack in " VOICE_ROOT "\n", what);
         return false;
     }
@@ -1368,13 +1380,13 @@ static bool say_play(const speech_plan_t *plan, const char *what) {
     if (chime.on) chime_stop();
     if (say.on && player_id() == say.id) player_stop();
     say.on = false;
-    music_interrupt("speech");
+    if (kind != SAY_BEFORE_ALERT) music_interrupt("speech");   // the signal does not bring music back
     if (player_active()) player_stop();          // a test tone or a click: the request wins
     char path[96];
     for (unsigned k = 0; k < plan->n; ++k) {
         snprintf(path, sizeof path, "%s%s", say.base, plan->part[k]);
         if (!card_exists(path)) {
-            ui_overlay(T(T_SAY_NO_FILE), plan->part[k], 3000);
+            if (asked) ui_overlay(T(T_SAY_NO_FILE), plan->part[k], 3000);
             printf("[SPEECH] %s: missing %s\n", what, path);
             say_found_ms = 0;                    // look for the pack again next time
             return false;
@@ -1384,8 +1396,9 @@ static bool say_play(const speech_plan_t *plan, const char *what) {
     say.i = 1;
     snprintf(path, sizeof path, "%s%s", say.base, plan->part[0]);
     audio_out_volume(settings.volume);           // applied as the samples are queued: set before the start
-    route_next(BR_MUSIC);
+    route_next(route);
     say.on = true;                               // say_chain answers only while on
+    say.before_alert = kind == SAY_BEFORE_ALERT;
     bool ok = player_wav_chain(path, say_chain); // chain before the first read: short first words (0.13.2)
     player_route_bt(false);
     if (!ok) { say.on = false; printf("[SPEECH] %s: cannot open %s\n", what, path); return false; }
@@ -1397,6 +1410,33 @@ static bool say_play(const speech_plan_t *plan, const char *what) {
 static void say_service(void) {
     if (!say.on) return;
     if (!player_active() || player_id() != say.id) { say.on = false; puts("[SPEECH] done"); }
+}
+
+// Timer events (0.13.8, user: every action is spoken, the finish before the signal). Seen as state changes,
+// so keys, the page and USB are covered alike. Voice messages "Все" speak every action, "Важные" only the
+// finish; quiet mode keeps only the finish, and only when the timer signal itself may sound.
+static void timer_events_service(void) {
+    static bool init;
+    static g2_timer_state_t last[G2_TIMER_COUNT];
+    for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) {
+        g2_timer_state_t st = timers[i].state, was = init ? last[i] : st;
+        last[i] = st;
+        if (st == was) continue;
+        int ev = st == G2_TIMER_FINISHED ? SPEECH_EVENT_FINISHED :
+                 st == G2_TIMER_PAUSED && was == G2_TIMER_RUNNING ? SPEECH_EVENT_PAUSED :
+                 st == G2_TIMER_RUNNING && was == G2_TIMER_PAUSED ? SPEECH_EVENT_RESUMED :
+                 st == G2_TIMER_RUNNING && was == G2_TIMER_STOPPED ? SPEECH_EVENT_STARTED :
+                 st == G2_TIMER_STOPPED && (was == G2_TIMER_RUNNING || was == G2_TIMER_PAUSED) ? SPEECH_EVENT_CANCELLED : -1;
+        if (ev < 0) continue;                       // FINISHED -> STOPPED: the signal was acknowledged
+        bool finish = ev == SPEECH_EVENT_FINISHED;
+        if (settings.voice_msgs < (finish ? 1u : 2u)) continue;
+        if (finish ? !quiet_sound(qa(QE_TIMER)) : quiet_active(&quiet)) continue;
+        speech_plan_t p; speech_clear(&p);
+        speech_timer_event(&p, i, (speech_timer_event_t)ev, timers[i].started_s ? timers[i].started_s : timers[i].duration_s);
+        static const char *const names[] = {"timer started", "timer paused", "timer resumed", "timer cancelled", "timer finished"};
+        say_play_as(&p, names[ev], finish ? SAY_BEFORE_ALERT : SAY_EVENT, BR_TIMER);
+    }
+    init = true;
 }
 
 static bool say_time(void) {
@@ -1737,7 +1777,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
-    [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME,
+    [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME, [MI_VOICE] = T_M_VOICE,
     [MI_BT] = T_M_BT, [MI_BT_SPEAKER] = T_BT_SPEAKER, [MI_BT_CONNECT] = T_BT_CONNECTION, [MI_BT_VOLUME] = T_BT_VOLUME,
     [MI_BT_R_MUSIC] = T_BT_R_MUSIC, [MI_BT_R_CHIME] = T_BT_R_CHIME, [MI_BT_R_ALARM] = T_QE_ALARM, [MI_BT_R_TIMER] = T_QE_TIMER,
     [MI_BT_FORGET] = T_BT_FORGET, [MI_NET_SELECT] = T_NET_SELECT, [MI_NET_INFO] = T_NET_INFO};
@@ -1784,6 +1824,7 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_CHIME_MELODY] = settings.chime_melody ? 1 : 0;
     c->value[MI_HALF] = settings.chime_half ? 1 : 0;
     c->value[MI_CHIME_VOLUME] = (settings.chime_volume + 2) / 5;
+    c->value[MI_VOICE] = settings.voice_msgs;
     c->value[MI_BT_VOLUME] = settings.bt_volume;
     for (unsigned i = 0; i < 4u; ++i) c->value[MI_BT_R_MUSIC + i] = settings.bt_route[i];
     if (view.rtc_ok && !view.rtc_osf) {
@@ -1859,6 +1900,7 @@ static void menu_handle(menu_result_t r) {
         case MI_CHIME_MELODY: settings.chime_melody = (uint8_t)r.value; break;
         case MI_HALF: settings.chime_half = (uint8_t)r.value; break;
         case MI_CHIME_VOLUME: settings.chime_volume = (uint8_t)(r.value * 5); break;
+        case MI_VOICE: settings.voice_msgs = (uint8_t)r.value; break;
         case MI_BT_VOLUME: settings.bt_volume = (uint8_t)r.value; break;
         case MI_BT_R_MUSIC: case MI_BT_R_CHIME: case MI_BT_R_ALARM: case MI_BT_R_TIMER:
             settings.bt_route[r.item - MI_BT_R_MUSIC] = (uint8_t)r.value; break;
@@ -1976,6 +2018,7 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_QUIET_START: case MI_QUIET_END: snprintf(buf, size, "%02d:%02d", v / 4, v % 4 * 15); return buf;
     case MI_CHIME: return T(v == 1 ? T_CHIME_STRIKES : v == 2 ? T_CHIME_BEEP : T_OFF);
     case MI_CHIME_VOLUME: snprintf(buf, size, "%d %%", v * 5); return buf;
+    case MI_VOICE: return T(v == 2 ? T_VOICE_ALL : v == 1 ? T_VOICE_IMPORTANT : T_OFF);
     case MI_QA_ALARM: case MI_QA_TIMER: case MI_QA_CHIME: case MI_QA_HALF: case MI_QA_BIRTHDAY:
         return T(v == QA_LIGHT ? T_QA_LIGHT : v == QA_NOTHING ? T_QA_NOTHING : T_QA_SOUND);
     case MI_BT_VOLUME: snprintf(buf, size, "%d / 30", v); return buf;
@@ -2663,7 +2706,7 @@ static const web_key_t web_keys[] = {
     {"quiet_on", MI_QUIET_ON}, {"quiet_start", MI_QUIET_START}, {"quiet_end", MI_QUIET_END},
     {"qa_alarm", MI_QA_ALARM}, {"qa_timer", MI_QA_TIMER}, {"qa_chime", MI_QA_CHIME}, {"qa_half", MI_QA_HALF},
     {"qa_birthday", MI_QA_BIRTHDAY}, {"chime", MI_CHIME}, {"chime_melody", MI_CHIME_MELODY}, {"half", MI_HALF},
-    {"chime_vol", MI_CHIME_VOLUME}, {"bt_vol", MI_BT_VOLUME}, {"r_music", MI_BT_R_MUSIC}, {"r_chime", MI_BT_R_CHIME},
+    {"chime_vol", MI_CHIME_VOLUME}, {"voice", MI_VOICE}, {"bt_vol", MI_BT_VOLUME}, {"r_music", MI_BT_R_MUSIC}, {"r_chime", MI_BT_R_CHIME},
     {"r_alarm", MI_BT_R_ALARM}, {"r_timer", MI_BT_R_TIMER},
 };
 static void web_publish_settings(uint64_t now) {

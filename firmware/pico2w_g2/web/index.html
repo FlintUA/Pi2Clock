@@ -447,6 +447,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
         <label class="toggle"><span data-t>Signal on the half-hour</span><input name="half" type="checkbox"></label>
         <label class="col"><span class="slider-title"><span data-t>Chime volume</span><output data-out="chime_vol"></output></span>
           <input name="chime_vol" type="range" min="0" max="20" step="1" data-unit="x5%"></label>
+        <label class="col"><span class="label" data-t>Voice messages</span><select name="voice"><option value="2" data-t>All: every timer action</option><option value="1" data-t>Important: timer finished</option><option value="0" data-t>Off</option></select></label>
       </div>
       <h2 class="gtitle" data-t>Quiet hours</h2>
       <div class="list">
@@ -853,6 +854,9 @@ const UI_TEXT=[
   ["The clock does not answer.","Часы не отвечают.","Die Uhr antwortet nicht."],
   ["No connection, updated at {t}","Нет связи, обновлено в {t}","Keine Verbindung, Stand {t}"],
   ["Done","Готово","Erledigt"],
+  ["Voice messages","Голосовые сообщения","Sprachmeldungen"],
+  ["All: every timer action","Все: каждое действие таймера","Alle: jede Timer-Aktion"],
+  ["Important: timer finished","Важные: таймер завершён","Wichtige: Timer abgelaufen"],
   ["Playing on the speaker","Играет на колонке","Spielt am Lautsprecher"],
   ["Playing on the clock","Играет на часах","Spielt an der Uhr"],
   ["On the clock: no speaker","На часах: колонки нет","An der Uhr: kein Lautsprecher"],

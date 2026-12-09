@@ -96,3 +96,35 @@ void speech_timer(speech_plan_t *p, unsigned index, speech_timer_state_t state, 
         unit(p, "second", s);
     }
 }
+
+// "на пять минут", "на одну минуту двадцать одну секунду", "на один час": hours as in the nominative,
+// minutes and seconds in the accusative (одну, двадцать одну ... минуту, секунду) (0.13.8).
+static void count_acc_f(speech_plan_t *p, unsigned n, const char *name) {
+    if (n % 10u == 1u && n % 100u != 11u) add(p, "tokens/num_f_acc/%03u.wav", n);
+    else num_f(p, n);
+    if (speech_ru_form(n) != 1) { unit(p, name, n); return; }
+    if (p->n < SPEECH_MAX_PARTS) snprintf(p->part[p->n++], SPEECH_PART_LEN, "tokens/units/%s_1_acc.wav", name);
+}
+static void duration_acc(speech_plan_t *p, uint32_t seconds) {
+    unsigned h = (unsigned)(seconds / 3600u), m = (unsigned)(seconds / 60u % 60u), s = (unsigned)(seconds % 60u);
+    if (h) { num_m(p, h); unit(p, "hour", h); }
+    if (m) count_acc_f(p, m, "minute");
+    if (s || (!h && !m)) count_acc_f(p, s, "second");
+}
+
+void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t event, uint32_t duration_s) {
+    switch (event) {
+    case SPEECH_EVENT_STARTED:                      // "Первый таймер на пять минут"
+        add(p, "tokens/words/timer_%u_on.wav", index + 1u);
+        duration_acc(p, duration_s);
+        break;
+    case SPEECH_EVENT_FINISHED:                     // "Первый таймер на пять минут завершён"
+        add(p, "tokens/words/timer_%u_on.wav", index + 1u);
+        duration_acc(p, duration_s);
+        add(p, "tokens/words/finished.wav", 0);
+        break;
+    case SPEECH_EVENT_PAUSED:   add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/paused_m.wav", 0); break;
+    case SPEECH_EVENT_RESUMED:  add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/resumed_m.wav", 0); break;
+    case SPEECH_EVENT_CANCELLED: add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/cancelled_m.wav", 0); break;
+    }
+}

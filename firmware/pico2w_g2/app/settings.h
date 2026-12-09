@@ -65,9 +65,12 @@ typedef struct {
     // Added in 0.12.3: names for alarms and birthdays (UTF-8, set on the phone page; empty = none).
     char alarm_name[CLOCK_ALARM_COUNT][32];
     char birthday_name[CLOCK_BIRTHDAY_COUNT][32];
+    // Added in 0.13.8: spoken messages on events - 0 off, 1 important only (a timer finishing), 2 all
+    // (also start, pause, resume, reset). Quiet mode keeps only what its own rules let sound.
+    uint8_t voice_msgs;
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, birthday_name) + sizeof(((g2_settings_t *)0)->birthday_name))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, voice_msgs) + sizeof(((g2_settings_t *)0)->voice_msgs))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

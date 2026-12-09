@@ -34,3 +34,9 @@ void speech_next_alarm(speech_plan_t *p, bool any, speech_day_t when, unsigned w
 // "Первый таймер, осталось четырнадцать минут пять секунд." (paused: "Первый таймер приостановлен,
 // осталось ..."; idle: "Первый таймер не запущен."). index 0 or 1. Appends to the plan.
 void speech_timer(speech_plan_t *p, unsigned index, speech_timer_state_t state, uint32_t left_s);
+
+// Timer events (0.13.8, user: every action is spoken; the finish before the signal).
+typedef enum { SPEECH_EVENT_STARTED, SPEECH_EVENT_PAUSED, SPEECH_EVENT_RESUMED, SPEECH_EVENT_CANCELLED,
+               SPEECH_EVENT_FINISHED } speech_timer_event_t;
+// duration_s: the duration set at the start (STARTED, FINISHED); appends to the plan.
+void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t event, uint32_t duration_s);

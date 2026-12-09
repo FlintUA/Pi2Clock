@@ -91,6 +91,24 @@ int main(void) {
     speech_timer(&p, 1, SPEECH_TIMER_PAUSED, 23 * 3600 + 59 * 60 + 59);
     if (p.n != 18) { printf("FAIL two timers: %u parts\n", p.n); ++failures; }
 
+    // timer events (0.13.8)
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 5 * 60);
+    expect(&p, "words/timer_1_on num/005 units/minute_5", "event started 5 min");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_STARTED, 60 + 21);
+    expect(&p, "words/timer_2_on num_f_acc/001 units/minute_1_acc num_f_acc/021 units/second_1_acc", "event started 1:21");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 3600 + 11 * 60 + 2);
+    expect(&p, "words/timer_1_on num/001 units/hour_1 num/011 units/minute_5 num_f/002 units/second_2", "event started 1:11:02");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_FINISHED, 15 * 60);
+    expect(&p, "words/timer_1_on num/015 units/minute_5 words/finished", "event finished");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_PAUSED, 0);
+    expect(&p, "words/timer_2 words/paused_m", "event paused");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_RESUMED, 0);
+    expect(&p, "words/timer_1 words/resumed_m", "event resumed");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_CANCELLED, 0);
+    expect(&p, "words/timer_2 words/cancelled_m", "event cancelled");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 30);
+    expect(&p, "words/timer_1_on num/030 units/second_5", "event started 30 s");
+
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     puts("speech: all cases passed");
     return 0;
