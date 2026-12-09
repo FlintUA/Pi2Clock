@@ -8,15 +8,15 @@ same shape, so the firmware can join words without audible seams:
   1. decode to mono, 44.1 kHz;
   2. cut the silence before and after the speech (threshold: 40 dB below the file's own peak, so quiet
      and loud takes are cut alike; MP3 encoder padding goes with it);
-  3. keep 10 ms before the speech and add a pause after it: 50 ms for words and numbers (tokens/...),
-     150 ms for whole phrases (phrases/...), 20 ms for the day of the month (tokens/ord_n/, so it joins its
-     month); 5 ms fades at both edges against clicks;
+  3. keep 10 ms before the speech and add a pause after it: 25 ms for words and numbers (tokens/...),
+     150 ms for whole phrases (phrases/...), 15 ms for the day of the month (tokens/ord_n/, so it joins its
+     month) - user decisions 2026-12-09 after listening; 5 ms fades at both edges against clicks;
   4. even loudness: the speech is brought to the same mean level (-20 dBFS by default), with the peak
      kept at -1 dBFS at most;
   5. write WAV PCM 16-bit mono 44.1 kHz to <card>/PI2CLOCK/voices/<lang>/<voice>/<path from the CSV>.
 
 Usage: make_voice_pack.py <recordings folder> <card root or output folder> <voice id> [--lang ru-RU]
-                          [--tail-ms 50] [--phrase-tail-ms 150] [--head-ms 10] [--level -20]
+                          [--tail-ms 25] [--phrase-tail-ms 150] [--head-ms 10] [--level -20]
 Example: make_voice_pack.py C:/rec/ru_male out male_01
 Needs ffmpeg on PATH. Prints every file with its length and gain, then the numbers still missing.
 """
@@ -34,7 +34,7 @@ REC = os.path.join(HERE, "..", "..", "doc", "generations", "g2", "recording")
 AUDIO = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".wma")
 # Pause after the speech by path prefix, before the general --tail-ms (user decision 2026-12-09: the day of
 # the month joins its month closer, "девятое декабря" with half the pause). Change with --tail-for.
-TAIL_FOR = {"tokens/ord_n/": 20}
+TAIL_FOR = {"tokens/ord_n/": 15}
 
 
 def ffmpeg(args, capture=False):
@@ -69,7 +69,7 @@ def main() -> int:
     ap.add_argument("voice", help="male_01, female_01, ...")
     ap.add_argument("--lang", default="ru-RU")
     ap.add_argument("--head-ms", type=int, default=10)
-    ap.add_argument("--tail-ms", type=int, default=50)
+    ap.add_argument("--tail-ms", type=int, default=25)
     ap.add_argument("--phrase-tail-ms", type=int, default=150)
     ap.add_argument("--level", type=float, default=-20.0, help="mean level of the speech, dBFS")
     ap.add_argument("--tail-for", action="append", default=[], metavar="PREFIX=MS",
