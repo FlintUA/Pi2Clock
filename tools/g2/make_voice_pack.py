@@ -10,7 +10,8 @@ same shape, so the firmware can join words without audible seams:
      and loud takes are cut alike; MP3 encoder padding goes with it);
   3. keep 10 ms before the speech and add a pause after it: 25 ms for words and numbers (tokens/...),
      150 ms for whole phrases (phrases/...), 15 ms for the day of the month (tokens/ord_n/, so it joins its
-     month), 5 ms for numbers (tokens/num/, tokens/num_f/, so "семь часов", "двадцать две минуты" join) -
+     month), none after numbers (tokens/num/, tokens/num_f/) and 3 ms before units (tokens/units/), so
+     "семь часов", "двадцать две минуты" join -
      user decisions 2026-12-09 after listening; 5 ms fades at both edges against clicks;
   4. even loudness: the speech is brought to the same mean level (-20 dBFS by default), with the peak
      kept at -1 dBFS at most;
@@ -35,7 +36,9 @@ REC = os.path.join(HERE, "..", "..", "doc", "generations", "g2", "recording")
 AUDIO = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".wma")
 # Pause after the speech by path prefix, before the general --tail-ms (user decision 2026-12-09: the day of
 # the month joins its month closer, "девятое декабря" with half the pause). Change with --tail-for.
-TAIL_FOR = {"tokens/ord_n/": 15, "tokens/num/": 5, "tokens/num_f/": 5}   # numbers join their unit: "семь часов"
+TAIL_FOR = {"tokens/ord_n/": 15, "tokens/num/": 0, "tokens/num_f/": 0}   # numbers join their unit: "семь часов"
+# Lead before the speech by path prefix, before --head-ms: units follow a number almost without a gap.
+HEAD_FOR = {"tokens/units/": 3}
 
 
 def ffmpeg(args, capture=False):
@@ -109,6 +112,7 @@ def main() -> int:
             tail_ms = next((ms for prefix, ms in sorted(tails.items(), key=lambda t: -len(t[0]))
                             if row["path"].startswith(prefix)), a.phrase_tail_ms if phrase else a.tail_ms)
             tail = tail_ms / 1000.0
+            head_ms = next((ms for prefix, ms in HEAD_FOR.items() if row["path"].startswith(prefix)), a.head_ms)
             try:
                 raw = os.path.join(tmp, "raw.wav")
                 ffmpeg(["-y", "-i", found[n], "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", raw])
@@ -120,7 +124,7 @@ def main() -> int:
                 trim = (f"silenceremove=start_periods=1:start_threshold={thr},areverse,"
                         f"silenceremove=start_periods=1:start_threshold={thr},"
                         f"afade=t=in:d=0.005,areverse,afade=t=in:d=0.005,"
-                        f"adelay={a.head_ms}:all=1,apad=pad_dur={tail}")
+                        f"adelay={head_ms}:all=1,apad=pad_dur={tail}")
                 ffmpeg(["-y", "-i", raw, "-af", trim, "-c:a", "pcm_s16le", cut])
                 mean, peak = volumes(cut)
                 gain = min(a.level - mean, -1.0 - peak)
@@ -130,7 +134,7 @@ def main() -> int:
                 note = ""
                 if gain > 20:
                     note = "  (very quiet take)"
-                if length - a.head_ms / 1000 - tail < 0.12:
+                if length - head_ms / 1000 - tail < 0.12:
                     note += "  (very short: check the cut)"
                     problems += 1
                 print(f"{n:03d} {row['path']:<40} {length * 1000:5.0f} ms  gain {gain:+5.1f} dB  {row['text']}{note}")
