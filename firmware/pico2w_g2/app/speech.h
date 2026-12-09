@@ -40,3 +40,8 @@ typedef enum { SPEECH_EVENT_STARTED, SPEECH_EVENT_PAUSED, SPEECH_EVENT_RESUMED, 
                SPEECH_EVENT_FINISHED } speech_timer_event_t;
 // duration_s: the duration set at the start (STARTED, FINISHED); appends to the plan.
 void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t event, uint32_t duration_s);
+
+// One recorded file by its path in the pack, e.g. "phrases/sound.silent_mode_on.wav" (0.13.9).
+void speech_add(speech_plan_t *p, const char *path);
+// "С днём рождения! Исполняется сорок два года." - the age only when known (1..130) (0.13.9).
+void speech_birthday(speech_plan_t *p, unsigned age);

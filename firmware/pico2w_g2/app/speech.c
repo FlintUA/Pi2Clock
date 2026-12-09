@@ -18,8 +18,13 @@ unsigned speech_ru_form(unsigned n) {
     return 5;
 }
 
-// Masculine cardinal 0..99 (час, градус): the pack has 0..60 as whole words, then tens.
+// Masculine cardinal 0..999 (час, год): the pack has 0..60 as whole words, then tens, hundreds.
 static void num_m(speech_plan_t *p, unsigned n) {
+    if (n >= 100u && n < 1000u) {
+        add(p, "tokens/num/%03u.wav", n - n % 100u);
+        if (n % 100u) num_m(p, n % 100u);
+        return;
+    }
     if (n <= 60u || n % 10u == 0) { add(p, "tokens/num/%03u.wav", n); return; }
     add(p, "tokens/num/%03u.wav", n - n % 10u);
     add(p, "tokens/num/%03u.wav", n % 10u);
@@ -127,4 +132,16 @@ void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t e
     case SPEECH_EVENT_RESUMED:  add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/resumed_m.wav", 0); break;
     case SPEECH_EVENT_CANCELLED: add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/cancelled_m.wav", 0); break;
     }
+}
+
+void speech_add(speech_plan_t *p, const char *path) {
+    if (p->n < SPEECH_MAX_PARTS) snprintf(p->part[p->n++], SPEECH_PART_LEN, "%s", path);
+}
+
+void speech_birthday(speech_plan_t *p, unsigned age) {
+    add(p, "phrases/birthday.today.wav", 0);         // "С днём рождения!"
+    if (!age || age > 130u) return;
+    add(p, "tokens/words/turns.wav", 0);              // "Исполняется"
+    num_m(p, age);
+    unit(p, "year", age);                             // год / года / лет
 }

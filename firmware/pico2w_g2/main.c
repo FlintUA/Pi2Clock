@@ -218,6 +218,8 @@ static uint64_t last_input_ms;
 #define ALERT_MAX_MS 60000u                     // the sound stops after a minute; screen and LEDs stay
 
 static bool say_holds_alert(void);              // the finish announcement plays before the signal (0.13.8)
+static void say_phrase(const char *path, const char *what, bool by_user);   // confirmations (0.13.9)
+static void say_birthday(unsigned index, unsigned age);                     // before the melody (0.13.9)
 static int finished_index(void) {               // oldest unacknowledged finished timer, or -1
     int best = -1;
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i)
@@ -305,8 +307,10 @@ static void net_profiles(unsigned first) {
     network_time_configure_profiles_from(settings.wifi_ssid, settings.wifi_password, settings.wifi2_ssid,
                                          settings.wifi2_password, first);
 }
+static bool net_announce_home;                  // say "Wi-Fi подключён" when this switch succeeds (0.13.9)
 static void net_home(unsigned first, uint64_t now) {
     net.off = false;
+    net_announce_home = now > 20000u;            // not the first join after a start
     if (wd_active()) wd_stop();
     network_time_suspend_home(false);
     net_profiles(first);
@@ -320,7 +324,11 @@ static void net_direct(bool automatic, uint64_t now) {
     }
     network_time_suspend_home(true);
     net.off = false;
+    net_announce_home = false;
     net.direct = wd_start(net.ap_ssid, settings.ap_password);
+    if (net.direct && now > 20000u)              // not the Direct chosen before a restart (0.13.9)
+        say_phrase(automatic ? "phrases/wifi.disconnected.wav" : "phrases/wifi.ap_enabled.wav",
+                   automatic ? "no home network" : "clock network", !automatic);
     net.auto_direct = automatic;
     net.retry_ms = now + NET_RETRY_MS;
     if (!net.direct) { network_time_suspend_home(false); net.home_since_ms = now; }
@@ -470,6 +478,10 @@ static void net_service(uint64_t now) {
     if (ready && !ready_logged) {
         ready_logged = true;
         printf("[WIFI] home network ready %.1f s after start\n", now / 1000.0);
+    }
+    if (ready && net_announce_home && !net.direct) {
+        net_announce_home = false;
+        say_phrase("phrases/wifi.connected.wav", "home network", false);   // "Wi-Fi подключён."
     }
     if (net.off) {
         // Wi-Fi off: no automatic Direct
@@ -726,6 +738,12 @@ static void alarms_service(uint64_t now) {
             birthday_mask |= m; birthday_since_ms = now; birthday_melody_pending = true;
             for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) if (m & (1u << i)) printf("[BIRTHDAY] %u today\n", i + 1);
             settings_save(&settings);
+            for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i)        // one greeting, for the first of them
+                if (m & (1u << i)) {
+                    uint16_t by = settings.birthdays[i].birth_year;
+                    say_birthday(i, by && local->year > by ? (unsigned)(local->year - by) : 0u);
+                    break;
+                }
         }
     }
     if (birthday_mask && now >= birthday_since_ms && birthday_wait_expired(birthday_since_ms, now)) {
@@ -734,7 +752,7 @@ static void alarms_service(uint64_t now) {
         if (birthday_melody_playing) { player_stop(); birthday_melody_playing = false; }
     }
     if (birthday_melody_pending && !quiet_sound(qa(QE_BIRTHDAY))) birthday_melody_pending = false;   // quiet: no melody
-    if (birthday_melody_pending && !audio_reserved() && finished_index() < 0) {
+    if (birthday_melody_pending && !audio_reserved() && finished_index() < 0 && !say_holds_alert()) {
         birthday_melody_pending = false;
         player_stop();
         apply_volume(now);
@@ -794,6 +812,7 @@ static void ringing_input(const input_event_t *e) {
         player_stop();
         swallow_release = e->key;
         printf("[ALARM] %u snoozed until %02u:%02u\n", i + 1, alarms.snooze[i].hour, alarms.snooze[i].minute);
+        say_phrase("phrases/alarm.snoozed.wav", "alarm snoozed", true);   // "Будильник отложен на три минуты."
     }
 }
 
@@ -1364,6 +1383,7 @@ static bool say_busy(void) { return audio_reserved() || alert_owner || finished_
 // it cannot, the route of its event), or the finish of a timer (before the signal, which waits for it; the
 // music is stopped as by the signal and does not come back).
 typedef enum { SAY_ASKED, SAY_EVENT, SAY_BEFORE_ALERT } say_kind_t;
+#define SAY_ROUTE_CLOCK 0xFFu                    // confirmations: always the clock's own speaker (0.13.9)
 static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t kind, unsigned route);
 static bool say_play(const speech_plan_t *plan, const char *what) { return say_play_as(plan, what, SAY_ASKED, BR_MUSIC); }
 static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t kind, unsigned route) {
@@ -1396,7 +1416,7 @@ static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t 
     say.i = 1;
     snprintf(path, sizeof path, "%s%s", say.base, plan->part[0]);
     audio_out_volume(settings.volume);           // applied as the samples are queued: set before the start
-    route_next(route);
+    if (route != SAY_ROUTE_CLOCK) route_next(route);
     say.on = true;                               // say_chain answers only while on
     say.before_alert = kind == SAY_BEFORE_ALERT;
     bool ok = player_wav_chain(path, say_chain); // chain before the first read: short first words (0.13.2)
@@ -1437,6 +1457,23 @@ static void timer_events_service(void) {
         say_play_as(&p, names[ev], finish ? SAY_BEFORE_ALERT : SAY_EVENT, BR_TIMER);
     }
     init = true;
+}
+
+// Confirmations of actions and states (0.13.9, user): only with voice messages "Все". What the user did
+// (quiet mode, snooze) is always confirmed; what happened by itself (speaker, Wi-Fi) is not spoken in quiet
+// mode. They play on the clock's own speaker, music comes back after them.
+static void say_phrase(const char *path, const char *what, bool by_user) {
+    if (settings.voice_msgs < 2u || (!by_user && quiet_active(&quiet))) return;
+    speech_plan_t p; speech_clear(&p); speech_add(&p, path);
+    say_play_as(&p, what, SAY_EVENT, SAY_ROUTE_CLOCK);
+}
+// "С днём рождения! Исполняется …" before the birthday melody, which waits for it (voice messages "Важные"
+// or "Все", and only when the melody itself may sound).
+static void say_birthday(unsigned index, unsigned age) {
+    if (settings.voice_msgs < 1u || !quiet_sound(qa(QE_BIRTHDAY))) return;
+    speech_plan_t p; speech_clear(&p); speech_birthday(&p, age);
+    char what[24]; snprintf(what, sizeof what, "birthday %u", index + 1u);
+    say_play_as(&p, what, SAY_BEFORE_ALERT, BR_MUSIC);
 }
 
 static bool say_time(void) {
@@ -2416,6 +2453,17 @@ static void bt_service(uint64_t now) {
     if (s && !streaming) clock_a2dp_set_volume(settings.bt_volume);
     bt_unlock(c);
     if (s != streaming) printf("[BT] speaker %s\n", s ? "connected: stream ready" : "disconnected");
+    {   // spoken when the new state has held for 3 s, so a short drop and reconnect says nothing (0.13.9)
+        static bool told, since_set;
+        static uint64_t since;
+        if (s != told) {
+            if (!since_set) { since = now; since_set = true; }
+            else if (now - since >= 3000u) {
+                told = s; since_set = false;
+                say_phrase(s ? "phrases/bt.connected.wav" : "phrases/bt.disconnected.wav", s ? "speaker connected" : "speaker disconnected", false);
+            }
+        } else since_set = false;
+    }
     // 0.9.8: music routed to the speaker but playing on the clock (speaker was away, or another speaker
     // was chosen) moves to the speaker as soon as it streams, from the same place.
     if (s && !streaming && settings.bt_route[BR_MUSIC] && music_playing_now() && !player_paused() && !player_on_bt()) {
@@ -2951,6 +2999,7 @@ static void quiet_press(void) {
     if (!on) paused_by_quiet = false;
     view.quiet = on;                               // only the status icon shows it (user 2026-12-02: no overlay)
     printf("[QUIET] %s\n", on ? "on" : "off");
+    say_phrase(on ? "phrases/sound.silent_mode_on.wav" : "phrases/sound.silent_mode_off.wav", "quiet mode", true);
 }
 
 static void handle_input(const input_event_t *e) {

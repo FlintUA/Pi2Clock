@@ -109,6 +109,20 @@ int main(void) {
     speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 30);
     expect(&p, "words/timer_1_on num/030 units/second_5", "event started 30 s");
 
+    // birthday (0.13.9)
+    speech_clear(&p); speech_birthday(&p, 42);
+    expect(&p, "phrases/birthday.today words/turns num/042 units/year_2", "birthday 42");
+    speech_clear(&p); speech_birthday(&p, 21);
+    expect(&p, "phrases/birthday.today words/turns num/021 units/year_1", "birthday 21");
+    speech_clear(&p); speech_birthday(&p, 5);
+    expect(&p, "phrases/birthday.today words/turns num/005 units/year_5", "birthday 5");
+    speech_clear(&p); speech_birthday(&p, 101);
+    expect(&p, "phrases/birthday.today words/turns num/100 num/001 units/year_1", "birthday 101");
+    speech_clear(&p); speech_birthday(&p, 0);
+    expect(&p, "phrases/birthday.today", "birthday without year");
+    speech_clear(&p); speech_birthday(&p, 111);
+    expect(&p, "phrases/birthday.today words/turns num/100 num/011 units/year_5", "birthday 111");
+
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     puts("speech: all cases passed");
     return 0;
