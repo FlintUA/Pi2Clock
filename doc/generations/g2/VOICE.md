@@ -63,6 +63,13 @@ The finished message speaks the **originally set duration**, not the remaining z
 
 **Decision (2026-11-23):** the German pattern is "Timer [N] über [DURATION] ist abgelaufen" (as in the CSV); the original document's alternative "Timer [N] mit [DURATION] Laufzeit ist abgelaufen" is not used. Note the accusative after "über": "über eine Minute", "über eine Stunde".
 
+### Whole recordings (2026-12-10)
+
+User decision: record as many messages as possible whole, because pieces recorded apart do not match in intonation. Firmware 0.13.10 prefers them when the pack has them and falls back to the pieces otherwise (per file, so a pack may be partly recorded):
+
+- `phrases/timer.{1,2}.{started,paused,resumed,cancelled,finished}.wav` (345-354): "Первый таймер запущен.", "… приостановлен.", "… продолжен.", "… отменён.", "… завершён." Started is followed by the duration ("Первый таймер запущен. Пять минут."), resumed by what is left ("Первый таймер продолжен. Осталось четыре минуты тридцать секунд."); paused, cancelled and finished stand alone.
+- Number and unit together: `tokens/hours/00..23.wav` (355-378, "ноль часов" … "двадцать три часа"), `tokens/minutes/01..59.wav` (379-437), `tokens/seconds/01..59.wav` (438-496), nominative. Used for the clock time ("Семь часов. Двадцать две минуты."), the timer's time left and the durations above. The accusative after "на" ("одну минуту") still comes from pieces in the fallback.
+
 ### Dates and birthdays
 
 | Event | RU | DE |

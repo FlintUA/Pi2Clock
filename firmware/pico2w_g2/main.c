@@ -1369,6 +1369,30 @@ static bool say_find_voice(void) {
     return false;
 }
 
+// Is a file of the voice pack on the card (0.13.10, whole recordings)? Answers are kept per pack (64 paths),
+// and the player is served between card lookups, so music on the clock does not run dry while a phrase
+// is put together.
+static uint32_t say_has_key[64];
+static void say_has_forget(void) { memset(say_has_key, 0, sizeof say_has_key); }
+static bool say_has(const char *path) {
+    uint32_t *key = say_has_key;
+    static bool yes[64];
+    static unsigned next;
+    static char base[48];
+    if (!sd_ok || !say_find_voice()) return false;
+    if (strcmp(base, say.base)) { say_has_forget(); snprintf(base, sizeof base, "%s", say.base); }
+    uint32_t h = 2166136261u;
+    for (const char *c = path; *c; ++c) { h ^= (uint8_t)*c; h *= 16777619u; }
+    if (!h) h = 1;
+    for (unsigned k = 0; k < 64u; ++k) if (key[k] == h) return yes[k];
+    player_service();
+    char full[96];
+    snprintf(full, sizeof full, "%s%s", say.base, path);
+    bool found = card_exists(full);
+    key[next] = h; yes[next] = found; next = (next + 1u) % 64u;
+    return found;
+}
+
 static bool say_chain(char *path, unsigned size) {
     if (!say.on || say.i >= say.plan.n) return false;
     snprintf(path, size, "%s%s", say.base, say.plan.part[say.i++]);
@@ -1409,6 +1433,7 @@ static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t 
             if (asked) ui_overlay(T(T_SAY_NO_FILE), plan->part[k], 3000);
             printf("[SPEECH] %s: missing %s\n", what, path);
             say_found_ms = 0;                    // look for the pack again next time
+            say_has_forget();
             return false;
         }
     }
@@ -1452,7 +1477,8 @@ static void timer_events_service(void) {
         if (settings.voice_msgs < (finish ? 1u : 2u)) continue;
         if (finish ? !quiet_sound(qa(QE_TIMER)) : quiet_active(&quiet)) continue;
         speech_plan_t p; speech_clear(&p);
-        speech_timer_event(&p, i, (speech_timer_event_t)ev, timers[i].started_s ? timers[i].started_s : timers[i].duration_s);
+        speech_timer_event(&p, i, (speech_timer_event_t)ev, timers[i].started_s ? timers[i].started_s : timers[i].duration_s,
+                           g2_timer_remaining_s(&timers[i], to_ms_since_boot(get_absolute_time())));
         static const char *const names[] = {"timer started", "timer paused", "timer resumed", "timer cancelled", "timer finished"};
         say_play_as(&p, names[ev], finish ? SAY_BEFORE_ALERT : SAY_EVENT, BR_TIMER);
     }
@@ -1463,7 +1489,8 @@ static void timer_events_service(void) {
 // (quiet mode, snooze) is always confirmed; what happened by itself (speaker, Wi-Fi) is not spoken in quiet
 // mode. They play on the clock's own speaker, music comes back after them.
 static void say_phrase(const char *path, const char *what, bool by_user) {
-    if (settings.voice_msgs < 2u || (!by_user && quiet_active(&quiet))) return;
+    if (settings.voice_msgs < 2u) { printf("[SPEECH] %s: not spoken (voice messages: %s)\n", what, settings.voice_msgs ? "important" : "off"); return; }
+    if (!by_user && quiet_active(&quiet)) { printf("[SPEECH] %s: not spoken (quiet mode)\n", what); return; }
     speech_plan_t p; speech_clear(&p); speech_add(&p, path);
     say_play_as(&p, what, SAY_EVENT, SAY_ROUTE_CLOCK);
 }
@@ -3490,7 +3517,7 @@ static void handle(char *line) {
             chime_start(half ? CHIME_HALF : CHIME_HOUR, (uint8_t)h, true);
         }
     } else if (!strcmp(line, "quiet")) {             // quiet [on|off]: quiet mode as the encoder press
-        if (arg && (!strcmp(arg, "on") || !strcmp(arg, "off")) && quiet_active(&quiet) != !strcmp(arg, "on")) quiet_toggle(&quiet);
+        if (arg && (!strcmp(arg, "on") || !strcmp(arg, "off")) && quiet_active(&quiet) != !strcmp(arg, "on")) quiet_press();   // as the key (0.13.10)
         static const char *const ev[QE_COUNT] = {"alarm", "timer", "chime", "half hour", "birthday"};
         static const char *const ac[3] = {"sound and light", "light only", "nothing"};
         printf("[QUIET] %s (manual %s, quiet hours %s%s)\n", quiet_active(&quiet) ? "on" : "off", quiet.manual ? "on" : "off",
@@ -3651,6 +3678,7 @@ int main(void) {
     settings_loaded = loaded;
 
     uint64_t next_frame = 0;
+    speech_set_has(say_has);                                // whole recordings where the pack has them (0.13.10)
     for (;;) {
         {                                                   // `perf`: the longest pass of this loop (0.13.4)
             uint64_t t = time_us_64();

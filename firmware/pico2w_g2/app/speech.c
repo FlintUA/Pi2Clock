@@ -5,6 +5,13 @@
 
 void speech_clear(speech_plan_t *p) { p->n = 0; }
 
+// Whole recordings when the pack has them (0.13.10): asked file by file, so a voice can be recorded bit by
+// bit. Without an answer (host tests, or no callback) the pieces are used, as before.
+static bool (*has_file)(const char *path);
+void speech_set_has(bool (*has)(const char *path)) { has_file = has; }
+static bool has(const char *path) { return has_file && has_file(path); }
+void speech_add(speech_plan_t *p, const char *path);
+
 static void add(speech_plan_t *p, const char *fmt, unsigned v) {
     if (p->n >= SPEECH_MAX_PARTS) return;
     snprintf(p->part[p->n++], SPEECH_PART_LEN, fmt, v);
@@ -18,6 +25,7 @@ unsigned speech_ru_form(unsigned n) {
     return 5;
 }
 
+static void left_duration(speech_plan_t *p, uint32_t left_s);
 // Masculine cardinal 0..999 (час, год): the pack has 0..60 as whole words, then tens, hundreds.
 static void num_m(speech_plan_t *p, unsigned n) {
     if (n >= 100u && n < 1000u) {
@@ -43,13 +51,25 @@ static void unit(speech_plan_t *p, const char *name, unsigned n) {
     add(p, f, speech_ru_form(n));
 }
 
+// "семь часов", "двадцать две минуты", "тридцать секунд": one recording (tokens/hours|minutes|seconds/NN)
+// when the pack has it, else number and word (0.13.10).
+static void count_unit(speech_plan_t *p, const char *dir, const char *name, unsigned n, bool feminine) {
+    char path[SPEECH_PART_LEN];
+    snprintf(path, sizeof path, "tokens/%s/%02u.wav", dir, n);
+    bool recorded = n < 60u && (n > 0 || !strcmp(dir, "hours"));   // pairs: hours 0-23, minutes and seconds 1-59
+    if (recorded && has(path)) { speech_add(p, path); return; }
+    if (feminine) num_f(p, n); else num_m(p, n);
+    unit(p, name, n);
+}
+#define HOURS(p, n)   count_unit(p, "hours", "hour", n, false)
+#define MINUTES(p, n) count_unit(p, "minutes", "minute", n, true)
+#define SECONDS(p, n) count_unit(p, "seconds", "second", n, true)
+
 // Clock time without the final midnight phrase (inside other messages).
 static void clock_time(speech_plan_t *p, unsigned hour, unsigned minute) {
-    num_m(p, hour);
-    unit(p, "hour", hour);
+    HOURS(p, hour);
     if (!minute) { add(p, "tokens/words/exactly.wav", 0); return; }
-    num_f(p, minute);
-    unit(p, "minute", minute);
+    MINUTES(p, minute);
 }
 
 void speech_time(speech_plan_t *p, unsigned hour, unsigned minute) {
@@ -89,17 +109,20 @@ void speech_timer(speech_plan_t *p, unsigned index, speech_timer_state_t state, 
     add(p, "tokens/words/timer_%u.wav", index + 1u);
     if (state == SPEECH_TIMER_IDLE) { add(p, "tokens/words/not_running.wav", 0); return; }
     if (state == SPEECH_TIMER_PAUSED) add(p, "tokens/words/paused_m.wav", 0);
+    left_duration(p, left_s);
+}
+
+// "осталось пять минут тридцать секунд" / "остался один час" / "осталась одна минута".
+static void left_duration(speech_plan_t *p, uint32_t left_s) {
     unsigned h = (unsigned)(left_s / 3600u), m = (unsigned)(left_s / 60u % 60u), s = (unsigned)(left_s % 60u);
     // "остался один час", "осталась одна минута", "осталось пять минут": the first number decides.
     bool masc = h > 0;
     unsigned first = h ? h : m ? m : s;
     add(p, speech_ru_form(first) != 1 ? "tokens/words/left_n.wav" : masc ? "tokens/words/left_m.wav" : "tokens/words/left_f.wav", 0);
-    if (h) { num_m(p, h); unit(p, "hour", h); }
-    if (m) { num_f(p, m); unit(p, "minute", m); }
-    if (s || (!h && !m)) {
-        if (s) num_f(p, s); else add(p, "tokens/num/000.wav", 0);
-        unit(p, "second", s);
-    }
+    if (h) HOURS(p, h);
+    if (m) MINUTES(p, m);
+    if (s) SECONDS(p, s);
+    else if (!h && !m) { add(p, "tokens/num/000.wav", 0); unit(p, "second", 0); }
 }
 
 // "на пять минут", "на одну минуту двадцать одну секунду", "на один час": hours as in the nominative,
@@ -117,7 +140,27 @@ static void duration_acc(speech_plan_t *p, uint32_t seconds) {
     if (s || (!h && !m)) count_acc_f(p, s, "second");
 }
 
-void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t event, uint32_t duration_s) {
+// "пять минут", "один час тридцать секунд": the duration in the nominative, as pairs where recorded.
+static void duration_nom(speech_plan_t *p, uint32_t seconds) {
+    unsigned h = (unsigned)(seconds / 3600u), m = (unsigned)(seconds / 60u % 60u), s = (unsigned)(seconds % 60u);
+    if (h) HOURS(p, h);
+    if (m) MINUTES(p, m);
+    if (s || (!h && !m)) SECONDS(p, s);
+}
+
+// Whole phrases "Первый таймер запущен." etc. (0.13.10) when the pack has them; otherwise the pieces of
+// 0.13.8. Started: + the duration; resumed: + what is left.
+void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t event, uint32_t duration_s,
+                        uint32_t left_s) {
+    static const char *const name[] = {"started", "paused", "resumed", "cancelled", "finished"};
+    char whole[SPEECH_PART_LEN];
+    snprintf(whole, sizeof whole, "phrases/timer.%u.%s.wav", index + 1u, name[event]);
+    if (has(whole)) {
+        speech_add(p, whole);
+        if (event == SPEECH_EVENT_STARTED) duration_nom(p, duration_s);
+        if (event == SPEECH_EVENT_RESUMED) left_duration(p, left_s);
+        return;
+    }
     switch (event) {
     case SPEECH_EVENT_STARTED:                      // "Первый таймер на пять минут"
         add(p, "tokens/words/timer_%u_on.wav", index + 1u);
@@ -129,7 +172,10 @@ void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t e
         add(p, "tokens/words/finished.wav", 0);
         break;
     case SPEECH_EVENT_PAUSED:   add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/paused_m.wav", 0); break;
-    case SPEECH_EVENT_RESUMED:  add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/resumed_m.wav", 0); break;
+    case SPEECH_EVENT_RESUMED:                      // "Первый таймер продолжен, осталось пять минут"
+        add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/resumed_m.wav", 0);
+        left_duration(p, left_s);
+        break;
     case SPEECH_EVENT_CANCELLED: add(p, "tokens/words/timer_%u.wav", index + 1u); add(p, "tokens/words/cancelled_m.wav", 0); break;
     }
 }
