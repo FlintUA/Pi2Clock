@@ -272,6 +272,174 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 215  phrases/timer.both_finished.wav        —  Оба таймера завершены.
 216  phrases/timer.time_invalid.wav         —  Неверное время таймера.
 
+== ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ ==
+Каждая фраза — одной записью, обычная законченная интонация. После «запущен» и «продолжен» часы добавят длительность: «Первый таймер запущен. | Пять минут.»; «Первый таймер продолжен. | Осталось | пять минут | тридцать секунд.»
+
+345  phrases/timer.1.started.wav            —  Первый таймер запущен.
+346  phrases/timer.1.paused.wav             —  Первый таймер приостановлен.
+347  phrases/timer.1.resumed.wav            —  Первый таймер продолжен.
+348  phrases/timer.1.cancelled.wav          —  Первый таймер отменён.
+349  phrases/timer.1.finished.wav           —  Первый таймер завершён.
+350  phrases/timer.2.started.wav            —  Второй таймер запущен.
+351  phrases/timer.2.paused.wav             —  Второй таймер приостановлен.
+352  phrases/timer.2.resumed.wav            —  Второй таймер продолжен.
+353  phrases/timer.2.cancelled.wav          —  Второй таймер отменён.
+354  phrases/timer.2.finished.wav           —  Второй таймер завершён.
+
+== ЧИСЛО ВМЕСТЕ СО СЛОВОМ: ЧАСЫ ==
+Одной записью, с продолжением — дальше обычно идут минуты: «Семь часов… | двадцать две минуты.»
+
+355  tokens/hours/00.wav                    —  ноль часов
+356  tokens/hours/01.wav                    —  один час
+357  tokens/hours/02.wav                    —  два часа
+358  tokens/hours/03.wav                    —  три часа
+359  tokens/hours/04.wav                    —  четыре часа
+360  tokens/hours/05.wav                    —  пять часов
+361  tokens/hours/06.wav                    —  шесть часов
+362  tokens/hours/07.wav                    —  семь часов
+363  tokens/hours/08.wav                    —  восемь часов
+364  tokens/hours/09.wav                    —  девять часов
+365  tokens/hours/10.wav                    —  десять часов
+366  tokens/hours/11.wav                    —  одиннадцать часов
+367  tokens/hours/12.wav                    —  двенадцать часов
+368  tokens/hours/13.wav                    —  тринадцать часов
+369  tokens/hours/14.wav                    —  четырнадцать часов
+370  tokens/hours/15.wav                    —  пятнадцать часов
+371  tokens/hours/16.wav                    —  шестнадцать часов
+372  tokens/hours/17.wav                    —  семнадцать часов
+373  tokens/hours/18.wav                    —  восемнадцать часов
+374  tokens/hours/19.wav                    —  девятнадцать часов
+375  tokens/hours/20.wav                    —  двадцать часов
+376  tokens/hours/21.wav                    —  двадцать один час
+377  tokens/hours/22.wav                    —  двадцать два часа
+378  tokens/hours/23.wav                    —  двадцать три часа
+
+== ЧИСЛО ВМЕСТЕ СО СЛОВОМ: МИНУТЫ ==
+Одной записью, законченно — чаще всего ими кончается фраза: «Семь часов | двадцать две минуты.» Для времени и для таймеров.
+
+379  tokens/minutes/01.wav                  —  одна минута
+380  tokens/minutes/02.wav                  —  две минуты
+381  tokens/minutes/03.wav                  —  три минуты
+382  tokens/minutes/04.wav                  —  четыре минуты
+383  tokens/minutes/05.wav                  —  пять минут
+384  tokens/minutes/06.wav                  —  шесть минут
+385  tokens/minutes/07.wav                  —  семь минут
+386  tokens/minutes/08.wav                  —  восемь минут
+387  tokens/minutes/09.wav                  —  девять минут
+388  tokens/minutes/10.wav                  —  десять минут
+389  tokens/minutes/11.wav                  —  одиннадцать минут
+390  tokens/minutes/12.wav                  —  двенадцать минут
+391  tokens/minutes/13.wav                  —  тринадцать минут
+392  tokens/minutes/14.wav                  —  четырнадцать минут
+393  tokens/minutes/15.wav                  —  пятнадцать минут
+394  tokens/minutes/16.wav                  —  шестнадцать минут
+395  tokens/minutes/17.wav                  —  семнадцать минут
+396  tokens/minutes/18.wav                  —  восемнадцать минут
+397  tokens/minutes/19.wav                  —  девятнадцать минут
+398  tokens/minutes/20.wav                  —  двадцать минут
+399  tokens/minutes/21.wav                  —  двадцать одна минута
+400  tokens/minutes/22.wav                  —  двадцать две минуты
+401  tokens/minutes/23.wav                  —  двадцать три минуты
+402  tokens/minutes/24.wav                  —  двадцать четыре минуты
+403  tokens/minutes/25.wav                  —  двадцать пять минут
+404  tokens/minutes/26.wav                  —  двадцать шесть минут
+405  tokens/minutes/27.wav                  —  двадцать семь минут
+406  tokens/minutes/28.wav                  —  двадцать восемь минут
+407  tokens/minutes/29.wav                  —  двадцать девять минут
+408  tokens/minutes/30.wav                  —  тридцать минут
+409  tokens/minutes/31.wav                  —  тридцать одна минута
+410  tokens/minutes/32.wav                  —  тридцать две минуты
+411  tokens/minutes/33.wav                  —  тридцать три минуты
+412  tokens/minutes/34.wav                  —  тридцать четыре минуты
+413  tokens/minutes/35.wav                  —  тридцать пять минут
+414  tokens/minutes/36.wav                  —  тридцать шесть минут
+415  tokens/minutes/37.wav                  —  тридцать семь минут
+416  tokens/minutes/38.wav                  —  тридцать восемь минут
+417  tokens/minutes/39.wav                  —  тридцать девять минут
+418  tokens/minutes/40.wav                  —  сорок минут
+419  tokens/minutes/41.wav                  —  сорок одна минута
+420  tokens/minutes/42.wav                  —  сорок две минуты
+421  tokens/minutes/43.wav                  —  сорок три минуты
+422  tokens/minutes/44.wav                  —  сорок четыре минуты
+423  tokens/minutes/45.wav                  —  сорок пять минут
+424  tokens/minutes/46.wav                  —  сорок шесть минут
+425  tokens/minutes/47.wav                  —  сорок семь минут
+426  tokens/minutes/48.wav                  —  сорок восемь минут
+427  tokens/minutes/49.wav                  —  сорок девять минут
+428  tokens/minutes/50.wav                  —  пятьдесят минут
+429  tokens/minutes/51.wav                  —  пятьдесят одна минута
+430  tokens/minutes/52.wav                  —  пятьдесят две минуты
+431  tokens/minutes/53.wav                  —  пятьдесят три минуты
+432  tokens/minutes/54.wav                  —  пятьдесят четыре минуты
+433  tokens/minutes/55.wav                  —  пятьдесят пять минут
+434  tokens/minutes/56.wav                  —  пятьдесят шесть минут
+435  tokens/minutes/57.wav                  —  пятьдесят семь минут
+436  tokens/minutes/58.wav                  —  пятьдесят восемь минут
+437  tokens/minutes/59.wav                  —  пятьдесят девять минут
+
+== ЧИСЛО ВМЕСТЕ СО СЛОВОМ: СЕКУНДЫ ==
+Одной записью, законченно — для таймеров: «Осталось | пять минут | тридцать секунд.»
+
+438  tokens/seconds/01.wav                  —  одна секунда
+439  tokens/seconds/02.wav                  —  две секунды
+440  tokens/seconds/03.wav                  —  три секунды
+441  tokens/seconds/04.wav                  —  четыре секунды
+442  tokens/seconds/05.wav                  —  пять секунд
+443  tokens/seconds/06.wav                  —  шесть секунд
+444  tokens/seconds/07.wav                  —  семь секунд
+445  tokens/seconds/08.wav                  —  восемь секунд
+446  tokens/seconds/09.wav                  —  девять секунд
+447  tokens/seconds/10.wav                  —  десять секунд
+448  tokens/seconds/11.wav                  —  одиннадцать секунд
+449  tokens/seconds/12.wav                  —  двенадцать секунд
+450  tokens/seconds/13.wav                  —  тринадцать секунд
+451  tokens/seconds/14.wav                  —  четырнадцать секунд
+452  tokens/seconds/15.wav                  —  пятнадцать секунд
+453  tokens/seconds/16.wav                  —  шестнадцать секунд
+454  tokens/seconds/17.wav                  —  семнадцать секунд
+455  tokens/seconds/18.wav                  —  восемнадцать секунд
+456  tokens/seconds/19.wav                  —  девятнадцать секунд
+457  tokens/seconds/20.wav                  —  двадцать секунд
+458  tokens/seconds/21.wav                  —  двадцать одна секунда
+459  tokens/seconds/22.wav                  —  двадцать две секунды
+460  tokens/seconds/23.wav                  —  двадцать три секунды
+461  tokens/seconds/24.wav                  —  двадцать четыре секунды
+462  tokens/seconds/25.wav                  —  двадцать пять секунд
+463  tokens/seconds/26.wav                  —  двадцать шесть секунд
+464  tokens/seconds/27.wav                  —  двадцать семь секунд
+465  tokens/seconds/28.wav                  —  двадцать восемь секунд
+466  tokens/seconds/29.wav                  —  двадцать девять секунд
+467  tokens/seconds/30.wav                  —  тридцать секунд
+468  tokens/seconds/31.wav                  —  тридцать одна секунда
+469  tokens/seconds/32.wav                  —  тридцать две секунды
+470  tokens/seconds/33.wav                  —  тридцать три секунды
+471  tokens/seconds/34.wav                  —  тридцать четыре секунды
+472  tokens/seconds/35.wav                  —  тридцать пять секунд
+473  tokens/seconds/36.wav                  —  тридцать шесть секунд
+474  tokens/seconds/37.wav                  —  тридцать семь секунд
+475  tokens/seconds/38.wav                  —  тридцать восемь секунд
+476  tokens/seconds/39.wav                  —  тридцать девять секунд
+477  tokens/seconds/40.wav                  —  сорок секунд
+478  tokens/seconds/41.wav                  —  сорок одна секунда
+479  tokens/seconds/42.wav                  —  сорок две секунды
+480  tokens/seconds/43.wav                  —  сорок три секунды
+481  tokens/seconds/44.wav                  —  сорок четыре секунды
+482  tokens/seconds/45.wav                  —  сорок пять секунд
+483  tokens/seconds/46.wav                  —  сорок шесть секунд
+484  tokens/seconds/47.wav                  —  сорок семь секунд
+485  tokens/seconds/48.wav                  —  сорок восемь секунд
+486  tokens/seconds/49.wav                  —  сорок девять секунд
+487  tokens/seconds/50.wav                  —  пятьдесят секунд
+488  tokens/seconds/51.wav                  —  пятьдесят одна секунда
+489  tokens/seconds/52.wav                  —  пятьдесят две секунды
+490  tokens/seconds/53.wav                  —  пятьдесят три секунды
+491  tokens/seconds/54.wav                  —  пятьдесят четыре секунды
+492  tokens/seconds/55.wav                  —  пятьдесят пять секунд
+493  tokens/seconds/56.wav                  —  пятьдесят шесть секунд
+494  tokens/seconds/57.wav                  —  пятьдесят семь секунд
+495  tokens/seconds/58.wav                  —  пятьдесят восемь секунд
+496  tokens/seconds/59.wav                  —  пятьдесят девять секунд
+
 == БУДИЛЬНИКИ ==
 Сборка: «Будильник четыре | семь | часов | тридцать | минут»; «Будильник два | включён на | семь | часов | тридцать | минут»; «Следующий будильник | завтра в | семь | часов».
 
@@ -427,4 +595,4 @@ Bluetooth читать «блютус», Wi-Fi — «вай-фай». «Найд
 338  phrases/recording.stopped.wav          —  Запись сохранена.
 339  phrases/recording.failed.wav           —  Не удалось сохранить запись.
 
-Всего файлов: 344
+Всего файлов: 496

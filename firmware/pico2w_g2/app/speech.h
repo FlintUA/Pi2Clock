@@ -9,7 +9,7 @@
 // gapless chain. First step: the Russian rule set is built in; templates from the pack come later
 // (VOICE.md, "Language packs").
 #define SPEECH_MAX_PARTS 24
-#define SPEECH_PART_LEN 32
+#define SPEECH_PART_LEN 48              // longest path in ru-RU.csv: 41 (0.13.11; was 32, cut 26 of them)
 
 typedef struct {
     unsigned n;
@@ -39,7 +39,11 @@ void speech_timer(speech_plan_t *p, unsigned index, speech_timer_state_t state, 
 typedef enum { SPEECH_EVENT_STARTED, SPEECH_EVENT_PAUSED, SPEECH_EVENT_RESUMED, SPEECH_EVENT_CANCELLED,
                SPEECH_EVENT_FINISHED } speech_timer_event_t;
 // duration_s: the duration set at the start (STARTED, FINISHED); appends to the plan.
-void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t event, uint32_t duration_s);
+// left_s: what is left (RESUMED says it: "… продолжен, осталось пять минут").
+void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t event, uint32_t duration_s,
+                        uint32_t left_s);
+// Whole recordings when the pack has them (0.13.10): has(path) answers for a path in the pack; NULL: pieces only.
+void speech_set_has(bool (*has)(const char *path));
 
 // One recorded file by its path in the pack, e.g. "phrases/sound.silent_mode_on.wav" (0.13.9).
 void speech_add(speech_plan_t *p, const char *path);

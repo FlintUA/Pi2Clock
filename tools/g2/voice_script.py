@@ -143,6 +143,40 @@ def ru_sections():
          ("phrases/timer.both_finished.wav", "Оба таймера завершены.", ""),
          ("phrases/timer.time_invalid.wav", "Неверное время таймера.", "")])
 
+    # 3a. Whole phrases instead of pieces (2026-12-10, user: record as much as possible in one piece,
+    # pieces never match in intonation). The firmware takes these when present and falls back to the pieces.
+    def form(n):
+        t, u = n % 100, n % 10
+        return 5 if 11 <= t <= 14 else 1 if u == 1 else 2 if 2 <= u <= 4 else 5
+
+    def fem(n):               # 1..59 feminine: одна, две, двадцать одна ...
+        u = n % 10
+        if n % 100 in (11, 12) or u not in (1, 2):
+            return cardinal(n)
+        return (TENS[n // 10] + " " if n > 20 else "") + ("одна" if u == 1 else "две")
+
+    HOUR = {1: "час", 2: "часа", 5: "часов"}
+    MIN = {1: "минута", 2: "минуты", 5: "минут"}
+    SEC = {1: "секунда", 2: "секунды", 5: "секунд"}
+    sec("ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ",
+        "Каждая фраза — одной записью, обычная законченная интонация. После «запущен» и «продолжен» часы "
+        "добавят длительность: «Первый таймер запущен. | Пять минут.»; «Первый таймер продолжен. | Осталось | "
+        "пять минут | тридцать секунд.»",
+        [("phrases/timer.%d.%s.wav" % (n, ev), "%s таймер %s." % (who, word), "")
+         for n, who in ((1, "Первый"), (2, "Второй"))
+         for ev, word in (("started", "запущен"), ("paused", "приостановлен"), ("resumed", "продолжен"),
+                          ("cancelled", "отменён"), ("finished", "завершён"))])
+    sec("ЧИСЛО ВМЕСТЕ СО СЛОВОМ: ЧАСЫ",
+        "Одной записью, с продолжением — дальше обычно идут минуты: «Семь часов… | двадцать две минуты.»",
+        [("tokens/hours/%02d.wav" % h, cardinal(h) + " " + HOUR[form(h)], "") for h in range(0, 24)])
+    sec("ЧИСЛО ВМЕСТЕ СО СЛОВОМ: МИНУТЫ",
+        "Одной записью, законченно — чаще всего ими кончается фраза: «Семь часов | двадцать две минуты.» "
+        "Для времени и для таймеров.",
+        [("tokens/minutes/%02d.wav" % m, fem(m) + " " + MIN[form(m)], "") for m in range(1, 60)])
+    sec("ЧИСЛО ВМЕСТЕ СО СЛОВОМ: СЕКУНДЫ",
+        "Одной записью, законченно — для таймеров: «Осталось | пять минут | тридцать секунд.»",
+        [("tokens/seconds/%02d.wav" % x, fem(x) + " " + SEC[form(x)], "") for x in range(1, 60)])
+
     # 4. Alarms
     sec("БУДИЛЬНИКИ",
         "Сборка: «Будильник четыре | семь | часов | тридцать | минут»; «Будильник два | включён на | "

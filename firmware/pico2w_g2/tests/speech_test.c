@@ -5,6 +5,8 @@
 #include "speech.h"
 
 static int failures;
+static bool all_files(const char *path) { (void)path; return true; }
+static bool only_minutes(const char *path) { return !strncmp(path, "tokens/minutes/", 15); }
 
 // Short names: "num/014 units/hour_5" for "tokens/num/014.wav tokens/units/hour_5.wav".
 static void expect(const speech_plan_t *p, const char *want, const char *what) {
@@ -92,21 +94,21 @@ int main(void) {
     if (p.n != 18) { printf("FAIL two timers: %u parts\n", p.n); ++failures; }
 
     // timer events (0.13.8)
-    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 5 * 60);
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 5 * 60, 0);
     expect(&p, "words/timer_1_on num/005 units/minute_5", "event started 5 min");
-    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_STARTED, 60 + 21);
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_STARTED, 60 + 21, 0);
     expect(&p, "words/timer_2_on num_f_acc/001 units/minute_1_acc num_f_acc/021 units/second_1_acc", "event started 1:21");
-    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 3600 + 11 * 60 + 2);
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 3600 + 11 * 60 + 2, 0);
     expect(&p, "words/timer_1_on num/001 units/hour_1 num/011 units/minute_5 num_f/002 units/second_2", "event started 1:11:02");
-    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_FINISHED, 15 * 60);
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_FINISHED, 15 * 60, 0);
     expect(&p, "words/timer_1_on num/015 units/minute_5 words/finished", "event finished");
-    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_PAUSED, 0);
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_PAUSED, 0, 0);
     expect(&p, "words/timer_2 words/paused_m", "event paused");
-    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_RESUMED, 0);
-    expect(&p, "words/timer_1 words/resumed_m", "event resumed");
-    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_CANCELLED, 0);
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_RESUMED, 0, 5 * 60 + 30);
+    expect(&p, "words/timer_1 words/resumed_m words/left_n num/005 units/minute_5 num/030 units/second_5", "event resumed");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_CANCELLED, 0, 0);
     expect(&p, "words/timer_2 words/cancelled_m", "event cancelled");
-    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 30);
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 30, 0);
     expect(&p, "words/timer_1_on num/030 units/second_5", "event started 30 s");
 
     // birthday (0.13.9)
@@ -122,6 +124,44 @@ int main(void) {
     expect(&p, "phrases/birthday.today", "birthday without year");
     speech_clear(&p); speech_birthday(&p, 111);
     expect(&p, "phrases/birthday.today words/turns num/100 num/011 units/year_5", "birthday 111");
+
+    // whole recordings when the pack has them (0.13.10)
+    speech_set_has(all_files);
+    time_case(7, 22, "hours/07 minutes/22");
+    time_case(15, 0, "hours/15 words/exactly");
+    time_case(0, 0, "phrases/clock.midnight");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 5 * 60, 0);
+    expect(&p, "phrases/timer.1.started minutes/05", "whole started");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_STARTED, 3600 + 21, 0);
+    expect(&p, "phrases/timer.2.started hours/01 seconds/21", "whole started 1:00:21");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_RESUMED, 600, 61);
+    expect(&p, "phrases/timer.1.resumed words/left_f minutes/01 seconds/01", "whole resumed 1:01");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_FINISHED, 600, 0);
+    expect(&p, "phrases/timer.2.finished", "whole finished");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_CANCELLED, 600, 0);
+    expect(&p, "phrases/timer.1.cancelled", "whole cancelled");
+    speech_clear(&p); speech_timer(&p, 0, SPEECH_TIMER_RUNNING, 2 * 3600 + 22 * 60);
+    expect(&p, "words/timer_1 words/left_n hours/02 minutes/22", "whole timer left");
+    speech_set_has(only_minutes);                       // partly recorded: pairs where present, pieces elsewhere
+    time_case(7, 22, "num/007 units/hour_5 minutes/22");
+    speech_set_has(NULL);
+
+    // every path of the recording list fits a plan part whole (0.13.11: 32 bytes cut
+    // "phrases/sound.silent_mode_on.wav" to ".wa", so quiet mode said nothing)
+    FILE *csv = fopen(RU_CSV, "r");
+    if (!csv) { printf("FAIL cannot open %s\n", RU_CSV); ++failures; }
+    else {
+        char line[512]; unsigned rows = 0;
+        while (fgets(line, sizeof line, csv)) {
+            char *a = strchr(line, ','), *b = a ? strchr(a + 1, ',') : NULL;
+            if (!b || (strncmp(a + 1, "phrases/", 8) && strncmp(a + 1, "tokens/", 7))) continue;
+            *b = 0; ++rows;
+            speech_clear(&p); speech_add(&p, a + 1);
+            if (strcmp(p.part[0], a + 1)) { printf("FAIL path cut: %s -> %s\n", a + 1, p.part[0]); ++failures; }
+        }
+        fclose(csv);
+        if (rows < 400) { printf("FAIL only %u paths in %s\n", rows, RU_CSV); ++failures; }
+    }
 
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     puts("speech: all cases passed");
