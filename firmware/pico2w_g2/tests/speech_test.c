@@ -146,6 +146,23 @@ int main(void) {
     time_case(7, 22, "num/007 units/hour_5 minutes/22");
     speech_set_has(NULL);
 
+    // every path of the recording list fits a plan part whole (0.13.11: 32 bytes cut
+    // "phrases/sound.silent_mode_on.wav" to ".wa", so quiet mode said nothing)
+    FILE *csv = fopen(RU_CSV, "r");
+    if (!csv) { printf("FAIL cannot open %s\n", RU_CSV); ++failures; }
+    else {
+        char line[512]; unsigned rows = 0;
+        while (fgets(line, sizeof line, csv)) {
+            char *a = strchr(line, ','), *b = a ? strchr(a + 1, ',') : NULL;
+            if (!b || (strncmp(a + 1, "phrases/", 8) && strncmp(a + 1, "tokens/", 7))) continue;
+            *b = 0; ++rows;
+            speech_clear(&p); speech_add(&p, a + 1);
+            if (strcmp(p.part[0], a + 1)) { printf("FAIL path cut: %s -> %s\n", a + 1, p.part[0]); ++failures; }
+        }
+        fclose(csv);
+        if (rows < 400) { printf("FAIL only %u paths in %s\n", rows, RU_CSV); ++failures; }
+    }
+
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     puts("speech: all cases passed");
     return 0;

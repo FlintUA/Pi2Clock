@@ -9,7 +9,7 @@
 // gapless chain. First step: the Russian rule set is built in; templates from the pack come later
 // (VOICE.md, "Language packs").
 #define SPEECH_MAX_PARTS 24
-#define SPEECH_PART_LEN 32
+#define SPEECH_PART_LEN 48              // longest path in ru-RU.csv: 41 (0.13.11; was 32, cut 26 of them)
 
 typedef struct {
     unsigned n;
