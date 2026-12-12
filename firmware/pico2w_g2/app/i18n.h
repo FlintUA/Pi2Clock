@@ -231,6 +231,8 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_MIC_CHECK_FMT,   "Speaker check, volume %u %%", "Проверка динамика, громк. %u %%", "Lautsprechertest, Lautst. %u %%") \
     X(T_MIC_RESULT,      "Above noise, dB; press: level", "Над шумом, дБ; нажать: уровень", "Über Rauschen, dB; drücken: Pegel") \
     X(T_VC_TITLE,        "Voice commands", "Голосовые команды", "Sprachbefehle") \
+    X(T_VC_TEACH,        "Voice commands: teach", "Голос. команды: обучение", "Sprachbefehle: Lernen") \
+    X(T_VC_ALREADY,      "Taught already; 2 forgets it", "Уже обучена; 2 стирает", "Schon gelernt; 2 löscht") \
     X(T_VC_PROBE,        "Voice commands: try", "Голос. команды: проба", "Sprachbefehle: Probe") \
     X(T_VC_HINT_TEACH,   "Hold the volume knob and say it", "Держите ручку громкости и скажите", "Lautstärkeknopf halten und sagen") \
     X(T_VC_HINT_PROBE,   "Try: hold the knob and speak", "Проба: держите ручку и скажите", "Probe: Knopf halten und sprechen") \

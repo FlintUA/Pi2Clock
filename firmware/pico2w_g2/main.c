@@ -3498,7 +3498,16 @@ static void vc_finish(void) {
 
 static void vc_service(uint64_t now) {
     if (vc.st == VC_IDLE) {
-        if (vc.down && now - vc.press_ms >= VC_HOLD_MS && (vc.in_screen || vc_any())) { vc.st = VC_WAIT; vc_begin(now); }
+        if (!vc.down || now - vc.press_ms < VC_HOLD_MS || !(vc.in_screen || vc_any())) return;
+        // 0.15.1 (test of 0.15.0: commands were taught again by accident while browsing the list): a taught
+        // command is taught again only after 2 has forgotten it.
+        if (vc.in_screen && !vc.probe && vc.take == 0 && vc_stored(vc.sel)) {
+            vc.down = false;
+            snprintf(vc.result, sizeof vc.result, "%s", T(T_VC_ALREADY)); vc.detail[0] = 0;
+            player_pattern(vc_beep_no, COUNT_OF(vc_beep_no), false, "voice beep");
+            return;
+        }
+        vc.st = VC_WAIT; vc_begin(now);
         return;
     }
     mic_service();
@@ -3564,7 +3573,7 @@ static void vcmd_screen_draw(void) {
     if (vc.st != VC_IDLE) snprintf(hint, sizeof hint, "%s", T(T_VC_SPEAK));
     else if (vc.result[0]) snprintf(hint, sizeof hint, "%s%s%s", vc.result, vc.detail[0] ? " · " : "", vc.detail);
     else snprintf(hint, sizeof hint, "%s", T(vc.probe ? T_VC_HINT_PROBE : T_VC_HINT_TEACH));
-    ui_demo(T(vc.probe ? T_VC_PROBE : T_VC_TITLE), n, vc.probe && vc.result[0] && vc.st == VC_IDLE ? vc.result : T(vc_name[vc.sel]),
+    ui_demo(T(vc.probe ? T_VC_PROBE : T_VC_TEACH), n, vc.probe && vc.result[0] && vc.st == VC_IDLE ? vc.result : T(vc_name[vc.sel]),
             hint, vc.st != VC_IDLE);
 }
 
