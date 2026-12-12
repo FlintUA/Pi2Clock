@@ -3355,6 +3355,7 @@ static void quiet_press(void) {
 #define VC_COUNT 8u
 #define VC_TAKES 3u
 #define VC_HOLD_MS 400u
+#define VC_LIMIT_MAX 13.8f                       // the largest distance accepted (0.15.2, from the probes)
 #define VC_MAGIC 0x43563247u                     // "G2VC"
 #define VC_OFFSET(c) (PICO_FLASH_SIZE_BYTES - (15u - (c)) * FLASH_SECTOR_SIZE)
 typedef struct {
@@ -3439,7 +3440,11 @@ static void vc_recognise(char *result, size_t rsize, char *detail, size_t dsize,
         if (d < best) { second = best; best = d; bc = (int)c; } else if (d < second) second = d;
     }
     float intra = bc >= 0 ? vc_stored((unsigned)bc)->intra : 0;
+    // 0.15.2: twice the spread (20-30 in the tests) let "стой" through as "Стоп" at 20.0, with no other
+    // command near enough in length to compare. Measured with the user's voice: right matches 10.6-13.2,
+    // foreign phrases 14.0-20.0, so at most 13.8.
     float limit = 2.0f * (intra > 6.0f ? intra : 6.0f);
+    if (limit > VC_LIMIT_MAX) limit = VC_LIMIT_MAX;
     bool ok = bc >= 0 && best <= limit && (second > 1e8f || best <= 0.88f * second);
     *cmd_out = ok ? bc : -1;
     snprintf(result, rsize, "%s", ok ? T(vc_name[bc]) : T(T_VC_UNKNOWN));

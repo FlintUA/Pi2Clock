@@ -234,7 +234,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 
 Commands (eight places): включи плеер (music play), стоп (music pause, it does not come back), следующий трек, который час, какое число, запусти таймер (timer 1), тихий режим (toggle), следующий будильник. The names are what the action does; the user may say any phrase for it.
 
-**SETTINGS → Голосовые команды:** the TIMER encoder chooses a command ("3/8 OK" when taught); holding the VOLUME knob records a take (three, then the command is saved with its "spread", the largest distance between the takes); 2-ALARM forgets the chosen command; 5-SETTINGS switches to the probe, where a held knob shows what was understood with the distance, the limit and the next command, and does nothing; 4 long leaves. A command is accepted when its distance is at most twice its spread (at least 6) and at most 0.88 of the next command's. Takes are kept in Flash, sectors -15..-8, so they survive a card change and a UF2 update.
+**SETTINGS → Голосовые команды:** the TIMER encoder chooses a command ("3/8 OK" when taught); holding the VOLUME knob records a take (three, then the command is saved with its "spread", the largest distance between the takes); 2-ALARM forgets the chosen command; 5-SETTINGS switches to the probe, where a held knob shows what was understood with the distance, the limit and the next command, and does nothing; 4 long leaves. A command is accepted when its distance is at most twice its spread (at least 6) and never above 13.8 (0.15.2, from the probes: right matches 10.6-13.2, foreign phrases 14.0-20.0), and at most 0.88 of the next command's. Takes are kept in Flash, sectors -15..-8, so they survive a card change and a UF2 update.
 
 ## Wi-Fi: home networks and Direct
 
