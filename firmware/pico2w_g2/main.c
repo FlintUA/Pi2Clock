@@ -1874,7 +1874,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_LED_NIGHT, [MI_LED_NIGHT_FROM] = T_M_LED_NIGHT_FROM, [MI_LED_NIGHT_TO] = T_M_LED_NIGHT_TO, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
-    [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME, [MI_VOICE] = T_M_VOICE,
+    [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME, [MI_VOICE] = T_M_VOICE, [MI_EXACT] = T_M_EXACT,
     [MI_BT] = T_M_BT, [MI_BT_SPEAKER] = T_BT_SPEAKER, [MI_BT_CONNECT] = T_BT_CONNECTION, [MI_BT_VOLUME] = T_BT_VOLUME,
     [MI_BT_R_MUSIC] = T_BT_R_MUSIC, [MI_BT_R_CHIME] = T_BT_R_CHIME, [MI_BT_R_ALARM] = T_QE_ALARM, [MI_BT_R_TIMER] = T_QE_TIMER,
     [MI_BT_FORGET] = T_BT_FORGET, [MI_NET_SELECT] = T_NET_SELECT, [MI_NET_INFO] = T_NET_INFO};
@@ -1932,6 +1932,7 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_HALF] = settings.chime_half ? 1 : 0;
     c->value[MI_CHIME_VOLUME] = (settings.chime_volume + 2) / 5;
     c->value[MI_VOICE] = settings.voice_msgs;
+    c->value[MI_EXACT] = settings.exact_hour;
     c->value[MI_BT_VOLUME] = settings.bt_volume;
     for (unsigned i = 0; i < 4u; ++i) c->value[MI_BT_R_MUSIC + i] = settings.bt_route[i];
     if (view.rtc_ok && !view.rtc_osf) {
@@ -2006,6 +2007,7 @@ static void menu_handle(menu_result_t r) {
         case MI_QA_ALARM: case MI_QA_TIMER: case MI_QA_CHIME: case MI_QA_HALF: case MI_QA_BIRTHDAY:
             settings.quiet_actions[r.item - MI_QA_ALARM] = (uint8_t)r.value; break;
         case MI_CHIME: settings.chime_mode = (uint8_t)r.value; break;
+        case MI_EXACT: settings.exact_hour = (uint8_t)r.value; speech_set_exact(r.value != 0); break;
         case MI_CHIME_MELODY: settings.chime_melody = (uint8_t)r.value; break;
         case MI_HALF: settings.chime_half = (uint8_t)r.value; break;
         case MI_CHIME_VOLUME: settings.chime_volume = (uint8_t)(r.value * 5); break;
@@ -2125,7 +2127,7 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_FLIP: case MI_SHIFT: return T(v ? T_ON : T_OFF);
     case MI_LED_BRIGHTNESS: case MI_LED_NIGHT: if (!v) return T(T_OFF); snprintf(buf, size, "%d / 20", v); return buf;
     case MI_BRIGHTNESS_NIGHT: snprintf(buf, size, "%d / 16", v); return buf;
-    case MI_QUIET_ON: case MI_CHIME_MELODY: case MI_HALF: return T(v ? T_ON : T_OFF);
+    case MI_QUIET_ON: case MI_CHIME_MELODY: case MI_HALF: case MI_EXACT: return T(v ? T_ON : T_OFF);
     case MI_QUIET_START: case MI_QUIET_END: case MI_LED_NIGHT_FROM: case MI_LED_NIGHT_TO: snprintf(buf, size, "%02d:%02d", v / 4, v % 4 * 15); return buf;
     case MI_CHIME: return T(v == 1 ? T_CHIME_STRIKES : v == 2 ? T_CHIME_BEEP : v == 3 ? T_CHIME_VOICE : T_OFF);
     case MI_CHIME_VOLUME: snprintf(buf, size, "%d %%", v * 5); return buf;
@@ -2829,7 +2831,7 @@ static const web_key_t web_keys[] = {
     {"quiet_on", MI_QUIET_ON}, {"quiet_start", MI_QUIET_START}, {"quiet_end", MI_QUIET_END},
     {"qa_alarm", MI_QA_ALARM}, {"qa_timer", MI_QA_TIMER}, {"qa_chime", MI_QA_CHIME}, {"qa_half", MI_QA_HALF},
     {"qa_birthday", MI_QA_BIRTHDAY}, {"chime", MI_CHIME}, {"chime_melody", MI_CHIME_MELODY}, {"half", MI_HALF},
-    {"chime_vol", MI_CHIME_VOLUME}, {"voice", MI_VOICE}, {"bt_vol", MI_BT_VOLUME}, {"r_music", MI_BT_R_MUSIC}, {"r_chime", MI_BT_R_CHIME},
+    {"chime_vol", MI_CHIME_VOLUME}, {"voice", MI_VOICE}, {"exact", MI_EXACT}, {"bt_vol", MI_BT_VOLUME}, {"r_music", MI_BT_R_MUSIC}, {"r_chime", MI_BT_R_CHIME},
     {"r_alarm", MI_BT_R_ALARM}, {"r_timer", MI_BT_R_TIMER},
 };
 static void web_publish_settings(uint64_t now) {
@@ -3263,7 +3265,7 @@ static void help(void) {
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm\n"
          "          say [HH MM] | say-date | say-alarm | say-timer   (speech, 0.13.0) | perf   (measurements, 0.13.4)");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
-    puts("          chime (settings) | chime-mode off|strikes|beep|voice | chime-test [0-23|half] | led-bright 0-20 |");
+    puts("          chime (settings) | chime-mode off|strikes|beep|voice | exact on|off | chime-test [0-23|half] | led-bright 0-20 |");
     puts("          wav PATH (play a WAV from the card) | quiet [on|off]");
     puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
     puts("          sd-load on|off (card traffic during a tone) | pad-drive spi|i2s 2|4|8|12 [fast]");
@@ -3566,6 +3568,9 @@ static void handle(char *line) {
             if (half || settings.chime_mode != CHIME_VOICE || !chime_say((uint8_t)h, true))
                 chime_start(half ? CHIME_HALF : CHIME_HOUR, (uint8_t)h, true);
         }
+    } else if (!strcmp(line, "exact") && arg && (!strcmp(arg, "on") || !strcmp(arg, "off"))) {   // as G1 (0.14.7)
+        settings.exact_hour = !strcmp(arg, "on"); speech_set_exact(settings.exact_hour != 0); settings_save(&settings);
+        printf("[SPEECH] word \"exactly\" %s\n", arg);
     } else if (!strcmp(line, "chime-mode") && arg) {  // chime-mode off|strikes|beep|voice (0.14.0)
         int m = !strcmp(arg, "off") ? CHIME_OFF : !strcmp(arg, "strikes") ? CHIME_STRIKES : !strcmp(arg, "beep") ? CHIME_BEEP :
                 !strcmp(arg, "voice") ? CHIME_VOICE : -1;
@@ -3743,6 +3748,7 @@ int main(void) {
 
     uint64_t next_frame = 0;
     speech_set_has(say_has);                                // whole recordings where the pack has them (0.13.10)
+    speech_set_exact(settings.exact_hour != 0);             // "ровно" after a whole hour (0.14.7)
     for (;;) {
         {                                                   // `perf`: the longest pass of this loop (0.13.4)
             uint64_t t = time_us_64();

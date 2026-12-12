@@ -83,6 +83,7 @@ void settings_defaults(g2_settings_t *s) {
     s->led_level = led_level_from_percent(s->led_brightness);              // 0.14.0
     s->led_level_night = led_level_from_percent(s->led_brightness_night);
     s->led_night_start = 22u * 60u; s->led_night_end = 7u * 60u;
+    s->exact_hour = 1;                          // 0.14.7: older records keep the word, as before
 }
 
 bool settings_load(g2_settings_t *s) {
@@ -148,6 +149,7 @@ bool settings_load(g2_settings_t *s) {
     if (s->wifi_first > 1u || !(s->wifi_first ? s->wifi2_ssid : s->wifi_ssid)[0]) s->wifi_first = 0;
     if (s->wifi_mode > 2u) s->wifi_mode = 0;
     if (s->voice_msgs > 2u) s->voice_msgs = 2;
+    s->exact_hour = s->exact_hour ? 1 : 0;
     if (s->led_level > LED_LEVELS) s->led_level = led_level_from_percent(20);
     if (s->led_level_night > LED_LEVELS) s->led_level_night = led_level_from_percent(10);
     if (s->led_night_start >= 1440u || s->led_night_end >= 1440u) { s->led_night_start = 22u * 60u; s->led_night_end = 7u * 60u; }

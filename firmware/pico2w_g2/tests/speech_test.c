@@ -145,6 +145,10 @@ int main(void) {
     speech_set_has(only_minutes);                       // partly recorded: pairs where present, pieces elsewhere
     time_case(7, 22, "num/007 units/hour_5 minutes/22");
     speech_set_has(NULL);
+    speech_set_exact(false);                            // 0.14.7: no "ровно"
+    time_case(15, 0, "num/015 units/hour_5");
+    time_case(0, 0, "phrases/clock.midnight");
+    speech_set_exact(true);
 
     // every path of the recording list fits a plan part whole (0.13.11: 32 bytes cut
     // "phrases/sound.silent_mode_on.wav" to ".wa", so quiet mode said nothing)

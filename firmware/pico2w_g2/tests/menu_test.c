@@ -108,6 +108,8 @@ int main(void) {
     menu_press(&m, &ctx);                                           // commit, back to the rows
     // the LEDs at the end of SIGNALS (0.14.3): brightness levels 0..20 (0.14.0), then their own night
     menu_rotate(&m, 5, &ctx);
+    assert(menu_selected(&m) == MI_EXACT);                         // 0.14.7: "ровно" before the LEDs
+    menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_LED_BRIGHTNESS);
     ctx.value[MI_LED_BRIGHTNESS] = 4;
     r = menu_press(&m, &ctx);
