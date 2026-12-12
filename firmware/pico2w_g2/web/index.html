@@ -380,8 +380,8 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
     <h2 class="gtitle" data-t>Sound and display</h2>
     <nav class="list">
       <a href="#/settings/sound"><span class="grow"><span class="label" data-t>Volume and outputs</span><span class="sub" id="si-sound"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
-      <a href="#/settings/announce"><span class="grow"><span class="label" data-t>Hourly chime and quiet mode</span><span class="sub" id="si-announce"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
-      <a href="#/settings/display"><span class="grow"><span class="label" data-t>Display and lights</span><span class="sub" id="si-display"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
+      <a href="#/settings/announce"><span class="grow"><span class="label" data-t>Signals and quiet mode</span><span class="sub" id="si-announce"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
+      <a href="#/settings/display"><span class="grow"><span class="label" data-t>Display</span><span class="sub" id="si-display"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
     </nav>
     <h2 class="gtitle" data-t>Calendar</h2>
     <nav class="list">
@@ -398,6 +398,17 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <a href="#/settings/check"><span class="grow"><span class="label" data-t>Check</span><span class="sub" data-t>Display, keys, LEDs, sound, card, sensors</span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
       <a href="#/settings/about"><span class="grow"><span class="label" data-t>About and status</span><span class="sub" id="si-about">Pi2Clock G2</span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
     </nav>
+    <h2 class="gtitle" data-t>Language</h2>
+    <div class="list">
+      <label class="col"><span class="label" data-t>Clock language</span><span class="sub" data-t>Menus and messages on the clock</span>
+        <select name="lang" form="settings-form"><option value="0" data-t>Russian</option><option value="1" data-t>German</option><option value="2" data-t>English</option></select></label>
+      <div class="col"><span class="label" data-t>Page language</span><span class="sub" data-t>Only in this browser</span>
+        <div class="seg" role="radiogroup" aria-label="Page language" data-ta>
+          <input type="radio" name="ui-lang" id="lang-en" value="en"><label for="lang-en" lang="en">English</label>
+          <input type="radio" name="ui-lang" id="lang-ru" value="ru"><label for="lang-ru" lang="ru">Русский</label>
+          <input type="radio" name="ui-lang" id="lang-de" value="de"><label for="lang-de" lang="de">Deutsch</label>
+        </div></div>
+    </div>
     <h2 class="gtitle" data-t>This browser</h2>
     <div class="list">
       <div class="col"><span class="label" data-t>Appearance</span>
@@ -406,14 +417,8 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
           <input type="radio" name="ui-theme" id="th-dark" value="dark"><label for="th-dark" data-t>Dark</label>
           <input type="radio" name="ui-theme" id="th-system" value="system"><label for="th-system" data-t>Automatic</label>
         </div></div>
-      <div class="col"><span class="label" data-t>Page language</span>
-        <div class="seg" role="radiogroup" aria-label="Page language" data-ta>
-          <input type="radio" name="ui-lang" id="lang-en" value="en"><label for="lang-en" lang="en">English</label>
-          <input type="radio" name="ui-lang" id="lang-ru" value="ru"><label for="lang-ru" lang="ru">Русский</label>
-          <input type="radio" name="ui-lang" id="lang-de" value="de"><label for="lang-de" lang="de">Deutsch</label>
-        </div></div>
     </div>
-    <p class="note" data-t>Saved only in this browser. The clock's own language is under Display and lights.</p>
+    <p class="note" data-t>Saved only in this browser.</p>
   </section>
 
   <form id="settings-form" onsubmit="return false">
@@ -440,7 +445,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
     </section>
     <section class="view" data-view="s-announce" hidden>
       <div class="vhead"><a class="back" href="#/settings"><svg class="i"><use href="#i-back"/></svg><span data-t>Settings</span></a></div>
-      <h1 data-t>Hourly chime and quiet mode</h1>
+      <h1 data-t>Signals and quiet mode</h1>
       <div class="list">
         <label class="col"><span class="label" data-t>On the hour</span><select name="chime"><option value="0" data-t>Off</option><option value="1" data-t>Clock chime</option><option value="2" data-t>Double beep</option><option value="3" data-t>Voice</option></select></label>
         <label class="toggle"><span data-t>Melody before the strikes</span><input name="chime_melody" type="checkbox"></label>
@@ -466,20 +471,6 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
         <label class="col"><span class="label" data-t>Half-hour signal</span><select name="qa_half" data-qa></select></label>
         <label class="col"><span class="label" data-t>Birthdays</span><select name="qa_birthday" data-qa></select></label>
       </div>
-    </section>
-    <section class="view" data-view="s-display" hidden>
-      <div class="vhead"><a class="back" href="#/settings"><svg class="i"><use href="#i-back"/></svg><span data-t>Settings</span></a></div>
-      <h1 data-t>Display and lights</h1>
-      <div class="list">
-        <label class="col"><span class="label" data-t>Clock face</span><select name="face"><option value="0" data-t>Classic</option><option value="1" data-t>Seven-segment</option><option value="2" data-t>Pixel</option><option value="3" data-t>Smooth</option></select></label>
-        <label class="col"><span class="label" data-t>Text font</span><select name="font"><option value="0" data-t>Pixel</option><option value="1" data-t>Smooth</option></select></label>
-        <label class="col"><span class="slider-title"><span data-t>Day brightness</span><output data-out="bright"></output></span>
-          <input name="bright" type="range" min="1" max="16" step="1" data-unit="/16"></label>
-        <label class="col"><span class="slider-title"><span data-t>Night brightness</span><output data-out="bright_night"></output></span>
-          <input name="bright_night" type="range" min="1" max="16" step="1" data-unit="/16"></label>
-        <label class="toggle"><span data-t>Rotate the picture 180°</span><input name="flip" type="checkbox"></label>
-        <label class="toggle"><span data-t>Burn-in protection (pixel shift)</span><input name="shift" type="checkbox"></label>
-      </div>
       <h2 class="gtitle" data-t>LEDs</h2>
       <div class="list">
         <label class="col"><span class="slider-title"><span data-t>Day brightness</span><output data-out="led"></output></span>
@@ -491,8 +482,20 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
           <label class="field-l"><span class="sub" data-t>Until</span><select name="led_to" data-quarter></select></label></div>
           <p class="hint" data-t>Its own hours, not quiet hours. The same time twice: no night.</p></div>
       </div>
-      <h2 class="gtitle" data-t>Clock language</h2>
-      <div class="list"><label class="col"><span class="label" data-t>Menus and messages on the clock</span><select name="lang"><option value="0" data-t>Russian</option><option value="1" data-t>German</option><option value="2" data-t>English</option></select></label></div>
+    </section>
+    <section class="view" data-view="s-display" hidden>
+      <div class="vhead"><a class="back" href="#/settings"><svg class="i"><use href="#i-back"/></svg><span data-t>Settings</span></a></div>
+      <h1 data-t>Display</h1>
+      <div class="list">
+        <label class="col"><span class="label" data-t>Clock face</span><select name="face"><option value="0" data-t>Classic</option><option value="1" data-t>Seven-segment</option><option value="2" data-t>Pixel</option><option value="3" data-t>Smooth</option></select></label>
+        <label class="col"><span class="label" data-t>Text font</span><select name="font"><option value="0" data-t>Pixel</option><option value="1" data-t>Smooth</option></select></label>
+        <label class="col"><span class="slider-title"><span data-t>Day brightness</span><output data-out="bright"></output></span>
+          <input name="bright" type="range" min="1" max="16" step="1" data-unit="/16"></label>
+        <label class="col"><span class="slider-title"><span data-t>Night brightness</span><output data-out="bright_night"></output></span>
+          <input name="bright_night" type="range" min="1" max="16" step="1" data-unit="/16"></label>
+        <label class="toggle"><span data-t>Rotate the picture 180°</span><input name="flip" type="checkbox"></label>
+        <label class="toggle"><span data-t>Burn-in protection (pixel shift)</span><input name="shift" type="checkbox"></label>
+      </div>
       <p class="note" data-t>Display night is the quiet-hours window, also when quiet hours are off.</p>
     </section>
   </form>
@@ -693,7 +696,7 @@ const UI_TEXT=[
   ["Discard","Отменить","Verwerfen"],
   ["Disconnect","Отключить","Trennen"],
   ["Display","Экран","Anzeige"],
-  ["Display and lights","Экран и подсветка","Anzeige und Licht"],
+  ["Display","Экран","Anzeige"],
   ["Display, keys, LEDs, sound, card, sensors","Экран, клавиши, светодиоды, звук, карта, датчики","Anzeige, Tasten, LEDs, Ton, Karte, Sensoren"],
   ["Double beep","Двойной сигнал","Doppelton"],
   ["Voice","Голос","Stimme"],
@@ -723,7 +726,7 @@ const UI_TEXT=[
   ["Home network","Домашняя сеть","Heimnetz"],
   ["Home networks","Домашние сети","Heimnetze"],
   ["Hourly chime","Бой часов","Stundenschlag"],
-  ["Hourly chime and quiet mode","Бой часов и тихий режим","Stundenschlag und Ruhemodus"],
+  ["Signals and quiet mode","Сигналы и тихий режим","Signale und Ruhemodus"],
   ["Hours","Часы","Stunden"],
   ["How speakers work","Как работают колонки","So funktionieren Lautsprecher"],
   ["In order","По порядку","Der Reihe nach"],
@@ -813,7 +816,9 @@ const UI_TEXT=[
   ["Sat–Sun","Сб–Вс","Sa–So"],
   ["Save","Сохранить","Speichern"],
   ["Saved","Сохранена","Gespeichert"],
-  ["Saved only in this browser. The clock's own language is under Display and lights.","Сохраняется только в этом браузере. Язык самих часов — в разделе «Экран и подсветка».","Nur in diesem Browser gespeichert. Die Sprache der Uhr steht unter Anzeige und Licht."],
+  ["Saved only in this browser.","Сохраняется только в этом браузере.","Nur in diesem Browser gespeichert."],
+  ["Language","Язык","Sprache"],
+  ["Only in this browser","Только в этом браузере","Nur in diesem Browser"],
   ["Search for speakers","Искать колонки","Lautsprecher suchen"],
   ["Searching for about ten seconds; new speakers appear below.","Поиск около десяти секунд; новые колонки появятся ниже.","Die Suche dauert etwa zehn Sekunden; neue Lautsprecher erscheinen unten."],
   ["Searching…","Поиск…","Suche…"],
@@ -1263,13 +1268,14 @@ function renderSay(){
 }
 /* settings: every field is named after its clock setting and saved on change ("set NAME VALUE") */
 const settingsForm=$("#settings-form");
+const settingsFields=()=>Array.from(settingsForm.elements).filter(e=>e.name);   // also form="settings-form" (clock language in the root)
 function outputText(input){
   const unit=input.dataset.unit || "", v=Number(input.value);
   return unit==="/20"&&!v?T("Off"):unit==="x5%"?v*5+" %":unit==="x10%"?v*10+" %":unit==="%"?v+" %":v+" / "+unit.slice(1);
 }
 function renderSettings(){
   if(!S)return;
-  for(const input of $$("[name]",settingsForm)){
+  for(const input of settingsFields()){
     if(!(input.name in S.v) || document.activeElement===input || input.dataset.dragging)continue;
     const value=S.v[input.name];
     if(input.type==="checkbox")input.checked=Boolean(value);else input.value=String(value);
@@ -1286,7 +1292,7 @@ function renderSettings(){
   setText("si-network",L && L.direct?T("Direct · 192.168.4.1"):T("Home"));
   setText("si-about",T("Version {v}",{v:S.version}));
 }
-for(const input of $$("[name]",settingsForm)){
+for(const input of settingsFields()){
   input.addEventListener("input",()=>{if(input.type==="range"){fill(input);input.dataset.dragging="1";const out=$(`output[data-out="${input.name}"]`);if(out)setText(out,outputText(input));}});
   input.addEventListener("change",()=>{
     delete input.dataset.dragging;

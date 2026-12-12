@@ -105,11 +105,9 @@ int main(void) {
     assert(r.item == MI_CHIME && r.value == 3);
     r = menu_rotate(&m, 1, &ctx);
     assert(r.item == MI_CHIME && r.value == 0);
-    menu_back(&m); menu_back(&m);
-    // LEDs > brightness levels 0..20 (0.14.0), then their own night
-    menu_rotate(&m, 1, &ctx);
-    assert(menu_selected(&m) == MI_LEDS);
-    menu_press(&m, &ctx);
+    menu_press(&m, &ctx);                                           // commit, back to the rows
+    // the LEDs at the end of SIGNALS (0.14.3): brightness levels 0..20 (0.14.0), then their own night
+    menu_rotate(&m, 5, &ctx);
     assert(menu_selected(&m) == MI_LED_BRIGHTNESS);
     ctx.value[MI_LED_BRIGHTNESS] = 4;
     r = menu_press(&m, &ctx);

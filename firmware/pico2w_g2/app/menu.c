@@ -49,8 +49,8 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_LED_NIGHT_TO] = {MK_RANGE, 0, 95},
 };
 
-static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_BT, MI_NETWORK, MI_ABOUT,
-                                        MI_TEST};
+// 0.14.3 (user): the LEDs moved into SIGNALS, they are signals too.
+static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_BT, MI_NETWORK, MI_ABOUT, MI_TEST};
 // "Звук" (0.9.9, was "Bluetooth"): where each sound goes first, then the speaker itself.
 static const menu_item_t bt_rows[] = {MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_SPEAKER, MI_BT_CONNECT,
                                       MI_BT_VOLUME, MI_BT_FORGET};
@@ -58,7 +58,8 @@ static const menu_item_t net_rows[] = {MI_NET_SELECT, MI_NET_INFO};
 static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS};
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
                                          MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
-static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME, MI_VOICE};
+static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME, MI_VOICE,
+                                          MI_LED_BRIGHTNESS, MI_LED_NIGHT, MI_LED_NIGHT_FROM, MI_LED_NIGHT_TO};
 static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS, MI_LED_NIGHT, MI_LED_NIGHT_FROM, MI_LED_NIGHT_TO};
 static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP, MI_SHIFT};
 static const menu_item_t time_rows[] = {MI_SYNC, MI_SET_TIME};
