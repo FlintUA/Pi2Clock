@@ -152,6 +152,8 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_I_CARD_OK,        "OK",                          "В порядке",                     "OK") \
     X(T_I_TRACKS,         "Music tracks",                "Музыкальных треков",            "Musiktitel") \
     X(T_I_SENSOR,         "Climate sensor",              "Датчик климата",                "Klimasensor") \
+    X(T_I_AUTHOR,         "Author",                      "Автор",                         "Autor") \
+    X(T_I_WEBSITE,        "Website",                     "Сайт",                          "Website") \
     X(T_I_YES,            "Yes",                         "Есть",                          "Ja") \
     X(T_I_NO,             "No",                          "Нет",                           "Nein") \
     X(T_M_LEDS,           "LEDs",                        "Светодиоды",                    "LEDs") \

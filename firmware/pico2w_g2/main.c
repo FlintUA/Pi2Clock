@@ -2110,6 +2110,8 @@ static unsigned menu_info_rows(menu_item_t page, ui_menu_row_t rows[MENU_MAX_ROW
         snprintf(tracks, sizeof tracks, "%u", sd_ok ? lib.ntrack : 0u);
         rows[n++] = (ui_menu_row_t){T(T_I_TRACKS), tracks};
         rows[n++] = (ui_menu_row_t){T(T_I_SENSOR), T(bme280_present() ? T_I_YES : T_I_NO)};
+        rows[n++] = (ui_menu_row_t){T(T_I_AUTHOR), "Kostiantyn Vynohradov"};   // 0.14.5 (user)
+        rows[n++] = (ui_menu_row_t){T(T_I_WEBSITE), "elektroniker.help"};
     }
     return n;
 }
