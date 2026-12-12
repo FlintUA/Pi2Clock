@@ -115,10 +115,15 @@ bool kws_end(kws_t *k, kws_feat_t *out) {
         i = e + 1u;
     }
     if (a < 0) return false;
-    a = a > 2 ? a - 2 : 0; b = b + 2 < (int)k->n ? b + 2 : (int)k->n - 1;  // keep the soft edges
+    // 0.15.6: the soft edges (the "с" of "Стоп", the "ч" of "час") are quieter than the threshold: extend
+    // while the frames stay above a lower one, at most 0.2 s on each side, then one frame more.
+    float soft = lo + 0.15f * (hi - lo);
+    for (int g = 0; g < 10 && a > 0 && k->e[a - 1] >= soft; ++g) --a;
+    for (int g = 0; g < 10 && b + 1 < (int)k->n && k->e[b + 1] >= soft; ++g) ++b;
+    a = a > 1 ? a - 1 : 0; b = b + 1 < (int)k->n ? b + 1 : (int)k->n - 1;
     k->kept_from = a; k->kept_to = b;
     unsigned n = (unsigned)(b - a + 1);
-    if (n < 12u) return false;                                  // under 0.25 s: not a command
+    if (n < 8u) return false;                                   // under 0.16 s: not a command ("стоп" can be short)
     if (n > KWS_MAX_FRAMES) n = KWS_MAX_FRAMES;
     float mean[KWS_COEF] = {0};
     for (unsigned i = 0; i < n; ++i) for (unsigned c = 0; c < KWS_COEF; ++c) mean[c] += k->m[a + i][c];

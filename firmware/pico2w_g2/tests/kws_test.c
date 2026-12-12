@@ -59,7 +59,7 @@ static int eval(const char *dir) {
         snprintf(p, sizeof p, "%s/cmd%u_0.wav", dir, c);
         if (!feat_of(p, &enrol[c][0])) break;
         for (unsigned t = 1; t < 3; ++t) { snprintf(p, sizeof p, "%s/cmd%u_%u.wav", dir, c, t); feat_of(p, &enrol[c][t]); }
-        for (unsigned t = 3; t < 3 + MAXT; ++t) { snprintf(p, sizeof p, "%s/cmd%u_%u.wav", dir, c, t); if (!feat_of(p, &test[c][t - 3])) break; ++ntest[c]; }
+        for (unsigned t = 3; t < 3 + MAXT; ++t) { snprintf(p, sizeof p, "%s/cmd%u_%u.wav", dir, c, t); if (!feat_of(p, &test[c][ntest[c]])) { FILE *f = fopen(p, "rb"); if (f) { fclose(f); printf("cmd%u take %u: no word (%u frames, %.0f..%.0f dB)\n", c, t, k.n, (double)k.lo_db, (double)k.hi_db); continue; } break; } ++ntest[c]; }
         ++ncmd;
     }
     for (unsigned c = 0; c < ncmd; ++c)
