@@ -1706,8 +1706,13 @@ static struct {
     uint64_t phase_ms;
     float floor_db, result[MIC_FREQS];
     unsigned done;
-    double acc; unsigned acc_n;      // RMS of the measuring window, in power
-} mt;
+    float win[16]; unsigned win_n;   // the 100 ms levels of the measuring window; the median is the result
+} mt;                                // (0.14.10: a power mean let one clap or click make the noise -38 dBFS)
+
+static float mic_median(float *v, unsigned n) {
+    for (unsigned i = 1; i < n; ++i) for (unsigned j = i; j > 0 && v[j - 1] > v[j]; --j) { float t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+    return n ? (n & 1u ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2.0f) : -120.0f;
+}
 
 static void mic_test_start(void) {
     memset(&mt, 0, sizeof mt);
@@ -1718,7 +1723,7 @@ static void mic_test_start(void) {
 
 static void mic_check_begin(uint64_t now) {
     player_stop();
-    mt.phase = 0; mt.settled = false; mt.phase_ms = now; mt.done = 0; mt.acc = 0; mt.acc_n = 0;
+    mt.phase = 0; mt.settled = false; mt.phase_ms = now; mt.done = 0; mt.win_n = 0;
     float r, p; mic_take(&r, &p, NULL);                          // drop what came before
     puts("[MIC] speaker check: room noise");
 }
@@ -1738,13 +1743,13 @@ static void mic_test_service(uint64_t now) {
                mic_right_slot() ? ", data in the right slot" : "", (unsigned long)mic_lost());
     }
     if (mt.phase < 0) return;
-    if (mt.phase > 0 && !mt.settled) {                         // a new tone: let it settle
-        if (now - mt.phase_ms >= 150u) { mt.settled = true; mt.phase_ms = now; mt.acc = 0; mt.acc_n = 0; }
+    if (!mt.settled) {                                          // a new tone or the start: let it settle
+        if (now - mt.phase_ms >= 200u) { mt.settled = true; mt.phase_ms = now; mt.win_n = 0; }
         return;
     }
-    mt.acc += pow(10.0, r / 10.0); ++mt.acc_n;
+    if (mt.win_n < 16u) mt.win[mt.win_n++] = r;
     if (now - mt.phase_ms < (mt.phase ? 600u : 1000u)) return;
-    float db = mt.acc_n ? (float)(10.0 * log10(mt.acc / mt.acc_n)) : -120.0f;
+    float db = mic_median(mt.win, mt.win_n);
     if (mt.phase == 0) { mt.floor_db = db; printf("[MIC] room noise %.1f dBFS\n", (double)db); }
     else {
         mt.result[mt.phase - 1] = db - mt.floor_db; mt.done = (unsigned)mt.phase;
