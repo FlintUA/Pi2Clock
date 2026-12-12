@@ -1,6 +1,6 @@
 # G1 controls and modes
 
-This is the reference for the clock's physical controls, LCD screens, settings menu, audio behaviour and USB commands in the current G1 firmware (release `g1-v1.1.0`). The browser page is described in [WEB_UI.md](WEB_UI.md), network and time in [NETWORK_TIME.md](NETWORK_TIME.md), and acceptance status per feature in [FEATURE_STATUS.md](FEATURE_STATUS.md). Pins: [HARDWARE_PICO2W.md](HARDWARE_PICO2W.md). The earlier MicroPython controls are kept in [history](../generations/g0-micropython/doc/MICROPYTHON_CONTROLS_AND_MODES.md).
+This is the reference for the clock's physical controls, LCD screens, settings menu, audio behaviour and USB commands in the current G1 firmware (release `g1-v1.1.0`). The browser page is described in [WEB_UI.md](WEB_UI.md), network and time in [NETWORK_TIME.md](NETWORK_TIME.md), and acceptance status per feature in [FEATURE_STATUS.md](FEATURE_STATUS.md). Pins: [HARDWARE_PICO2W.md](HARDWARE_PICO2W.md). The earlier MicroPython controls are kept in [history](../../../generations/g0-micropython/doc/MICROPYTHON_CONTROLS_AND_MODES.md).
 
 Two firmware profiles exist: the **web profile** (`-PhoneWeb`, the installed clock, adds the browser page and the Phone Control menu item) and the **ordinary profile** (no web server). Everything below applies to both unless noted.
 

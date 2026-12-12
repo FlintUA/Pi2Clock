@@ -7,7 +7,7 @@
 - An **event ID** (for example `timer.finished`) is a permanent identifier used by the firmware.
 - Placeholders `[N]`, `[ORD]`, `[TIME]`, `[HOUR]`, `[DURATION]`, `[DATE]`, `[WEEKDAY]`, `[DAY]`, `[MONTH]`, `[YEAR]`, `[NAME]`, `[TEMP]`, `[HUMIDITY]`, `[PRESSURE]`, `[PERCENT]`, `[VOICE]`, `[LEVEL]`, `[CONDITION]` are **variables** assembled by the speech engine from verified tokens. Brackets and variable names are never spoken.
 - **Languages (decision 2026-11-30):** four main languages — Russian (`ru-RU`), German (`de-DE`), Ukrainian (`uk-UA`) and English (`en-US`, decided 2026-11-30) — and **further languages as installable packs** without a firmware change (see [Language packs](#language-packs)). The original plan of six voices per language (`female_01..03`, `male_01..03`) stays the naming scheme; packs are recorded in this order: **RU male and female first, then DE male and female**, then UK and EN. Every pack declared installed must pass full validation. Voices are never mixed within one sentence.
-- **G2 uses new recordings only (decision 2026-11-30).** The G1 recordings stay on the G1 cards in their numbered folders ([doc/SD_CARD.md](../../SD_CARD.md)) and are not copied into G2 packs; the user re-records every message for G2 and adds the missing ones.
+- **G2 uses new recordings only (decision 2026-11-30).** The G1 recordings stay on the G1 cards in their numbered folders ([doc/SD_CARD.md](../g1/SD_CARD.md)) and are not copied into G2 packs; the user re-records every message for G2 and adds the missing ones.
 - Speech must never delay the timer or alarm event itself.
 
 ## Event catalogue

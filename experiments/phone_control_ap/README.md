@@ -1,6 +1,6 @@
 # Phone control: integrated firmware and Wi-Fi prototypes
 
-> **Release `g1-v1.1.0` (2026-11-23):** this is the development record of the phone-control stages (substages, prototypes, acceptance notes); statuses below refer to the date they were written. The current browser page is described in [WEB_UI.md](../../doc/WEB_UI.md), network modes in [NETWORK_TIME.md](../../doc/NETWORK_TIME.md), acceptance in [FEATURE_STATUS.md](../../doc/FEATURE_STATUS.md).
+> **Release `g1-v1.1.0` (2026-11-23):** this is the development record of the phone-control stages (substages, prototypes, acceptance notes); statuses below refer to the date they were written. The current browser page is described in [WEB_UI.md](../../doc/generations/g1/WEB_UI.md), network modes in [NETWORK_TIME.md](../../doc/generations/g1/NETWORK_TIME.md), acceptance in [FEATURE_STATUS.md](../../doc/generations/g1/FEATURE_STATUS.md).
 
 The browser interface was developed on `codex/phone-control` and has been part of `main` since 2026-11-20. The v1.0.0 release does not include it. The integrated profile runs the clock, Bluetooth, MP3 and optional NTP alongside local HTTP control. The standalone targets described below are earlier network experiments and replace the clock application when installed.
 
@@ -12,7 +12,7 @@ The browser interface was developed on `codex/phone-control` and has been part o
 4. For direct operation without a router or Internet, select **Start direct?**, join **SpeakingClock** with the displayed key and open `http://192.168.4.1/`. Direct and home are alternative modes. Returning home disconnects the direct network; reconnect the phone to the home network and use the home address.
 5. Pair the browser once in each mode where needed, or enable home trust for code-free control from the home subnet. Close physical settings before issuing control commands. Access rules and remaining checks are detailed below.
 
-Current page functions: live clock/timer/player/output status; one 00:00:01..23:59:59 timer with Set/Start/Cancel; Previous, combined Play/Pause and Next in one row, with Stop centered below; independent LOCAL/BT volume and day/night brightness sliders; language, audio preferences and light mode; five alarm and fifteen annual birthday editors. No rotation gesture or track seeking is provided. Playback mode and sleep controls are installed and generally user-accepted; see [player options](../../doc/WEB_PLAYER_OPTIONS.md). Automatic/quiet-hour/half-hour/exact-hour settings are installed and generally user-accepted ([details](../../doc/WEB_ANNOUNCEMENTS.md)); Manual date/time and NTP requests are installed with functional acceptance pending ([details](../../doc/WEB_CLOCK.md)); Bluetooth device management is installed as `1.0.0+35.g5c09045` ([details](../../doc/WEB_BLUETOOTH.md)). Spoken-information requests are available in Quick controls.
+Current page functions: live clock/timer/player/output status; one 00:00:01..23:59:59 timer with Set/Start/Cancel; Previous, combined Play/Pause and Next in one row, with Stop centered below; independent LOCAL/BT volume and day/night brightness sliders; language, audio preferences and light mode; five alarm and fifteen annual birthday editors. No rotation gesture or track seeking is provided. Playback mode and sleep controls are installed and generally user-accepted; see [player options](../../doc/generations/g1/WEB_PLAYER_OPTIONS.md). Automatic/quiet-hour/half-hour/exact-hour settings are installed and generally user-accepted ([details](../../doc/generations/g1/WEB_ANNOUNCEMENTS.md)); Manual date/time and NTP requests are installed with functional acceptance pending ([details](../../doc/generations/g1/WEB_CLOCK.md)); Bluetooth device management is installed as `1.0.0+35.g5c09045` ([details](../../doc/generations/g1/WEB_BLUETOOTH.md)). Spoken-information requests are available in Quick controls.
 
 ## Quick controls (substage 2; generally accepted)
 
@@ -24,7 +24,7 @@ Speech uses the existing manual routing/language/LOCAL fallback. It is refused w
 
 The page explains disabled actions, sends explicit on/off, rechecks fresh state on the clock and waits for a matching published snapshot before confirming applied controls. Retried speech requests retain their original ID/nonce and cannot enqueue twice. These operational actions do not dirty settings or write Flash.
 
-Approved installation on November 13 and read-only USB/HTTP/settings checks passed. The user subsequently confirmed general operation. Focused cases not individually reported remain: test sound from browser and physical button, independent levels, mute/unmute during LOCAL/BT music with no automatic restart, speech in both languages/routes, no-alarm/RTC/busy feedback and phone reconnect. Restore intended sound state and schedules. Browser speaker management is installed as `1.0.0+35.g5c09045`, with the reconnect-layout fix installed and accepted; see [Bluetooth workflow](../../doc/WEB_BLUETOOTH.md).
+Approved installation on November 13 and read-only USB/HTTP/settings checks passed. The user subsequently confirmed general operation. Focused cases not individually reported remain: test sound from browser and physical button, independent levels, mute/unmute during LOCAL/BT music with no automatic restart, speech in both languages/routes, no-alarm/RTC/busy feedback and phone reconnect. Restore intended sound state and schedules. Browser speaker management is installed as `1.0.0+35.g5c09045`, with the reconnect-layout fix installed and accepted; see [Bluetooth workflow](../../doc/generations/g1/WEB_BLUETOOTH.md).
 
 ## About in the integrated page
 
@@ -73,7 +73,7 @@ The outputs are `clock_phone_ap.uf2` and `clock_phone_sta.uf2`. These standalone
 
 Sequence 6 and earlier start in **Home Wi-Fi after every restart or power-on**, including after **Install and restart** from a Direct upload. Reconnect the phone to the home network and open the clock home address from Phone Control. The saved SpeakingClock password and browser permissions remain valid; Direct mode itself is not restored by these installed builds.
 
-Sequences 7 and 8 support requesting the original Home/Direct mode once after a browser OTA when the receiver also supports it. Sequence 8 is installed. Its phone Direct test was followed by power cycling before independent observation, so immediate Direct restoration still needs an observed test before power cycling. Ordinary power-on still starts Home. The bootstrap update from the sequence-6 sender also started Home as expected. See [version-specific behavior and pending tests](../../doc/OTA_WEB_UPDATE.md#network-mode-after-restart).
+Sequences 7 and 8 support requesting the original Home/Direct mode once after a browser OTA when the receiver also supports it. Sequence 8 is installed. Its phone Direct test was followed by power cycling before independent observation, so immediate Direct restoration still needs an observed test before power cycling. Ordinary power-on still starts Home. The bootstrap update from the sequence-6 sender also started Home as expected. See [version-specific behavior and pending tests](../../doc/generations/g1/OTA_WEB_UPDATE.md#network-mode-after-restart).
 
 ## Direct Wi-Fi hardware acceptance
 
@@ -255,7 +255,7 @@ The alarm track button now changes from Test to Stop while a track audition is a
 
 ### Current verification and source provenance
 
-On 2026-11-13, all seventeen host checks passed after a clean local Debug rebuild. This documentation review inspected uncommitted changes based on `697c062`; it did not create or install a new firmware image. Previous build/profile measurements in this guide describe their recorded stage and must not be presented as an exact identity or current peak-memory measurement of the installed device. See [latest hardware evidence](../../doc/HARDWARE_TEST_EVIDENCE.md#november-13-expansion-user-report).
+On 2026-11-13, all seventeen host checks passed after a clean local Debug rebuild. This documentation review inspected uncommitted changes based on `697c062`; it did not create or install a new firmware image. Previous build/profile measurements in this guide describe their recorded stage and must not be presented as an exact identity or current peak-memory measurement of the installed device. See [latest hardware evidence](../../doc/generations/g1/HARDWARE_TEST_EVIDENCE.md#november-13-expansion-user-report).
 
 ### Deferred next-alarm wording
 
@@ -305,23 +305,23 @@ Nineteen registered host tests and both firmware profiles pass. After explicit a
 
 ## Random timer and alarm music (user acceptance pending)
 
-Timer music can use a saved random flag independently of its message. Each alarm slot 1-5 now selects Signal / fixed Music / random Music. One actual numeric folder-08 file is selected per event, retained on snooze and output fallback, and redrawn for the next occurrence. A missing catalog falls back to signal. Mirror folder 08 on both cards. See [controls, file catalog, v16 compatibility and tests](../../doc/RANDOM_EVENT_MUSIC.md). Approved installation and read-only startup/catalog/settings checks passed on November 13 as `1.0.0+28.g36286e9`; hardware acceptance is pending.
+Timer music can use a saved random flag independently of its message. Each alarm slot 1-5 now selects Signal / fixed Music / random Music. One actual numeric folder-08 file is selected per event, retained on snooze and output fallback, and redrawn for the next occurrence. A missing catalog falls back to signal. Mirror folder 08 on both cards. See [controls, file catalog, v16 compatibility and tests](../../doc/generations/g1/RANDOM_EVENT_MUSIC.md). Approved installation and read-only startup/catalog/settings checks passed on November 13 as `1.0.0+28.g36286e9`; hardware acceptance is pending.
 
 ## Optional five-second timer warning (user acceptance pending)
 
-A separate saved checkbox enables single beeps at 5, 4, 3, 2 and 1 seconds. Default OFF; Sound OFF suppresses it. Warning audio uses 19/001.mp3 and timer routing, does not queue late ticks or delay zero, and leaves message/music choices independent. The physical Timer sound editor adds the warning page before its existing fields. See [timing, busy skips, v17 compatibility and tests](../../doc/TIMER_PREWARNING.md). Software checks pass. Approved installation and read-only USB/HTTP/settings checks passed on November 13 as `1.0.0+29.g90b047a`; actual cadence and v17 persistence await hardware acceptance.
+A separate saved checkbox enables single beeps at 5, 4, 3, 2 and 1 seconds. Default OFF; Sound OFF suppresses it. Warning audio uses 19/001.mp3 and timer routing, does not queue late ticks or delay zero, and leaves message/music choices independent. The physical Timer sound editor adds the warning page before its existing fields. See [timing, busy skips, v17 compatibility and tests](../../doc/generations/g1/TIMER_PREWARNING.md). Software checks pass. Approved installation and read-only USB/HTTP/settings checks passed on November 13 as `1.0.0+29.g90b047a`; actual cadence and v17 persistence await hardware acceptance.
 
 ## Automatic settings and mobile checkbox fix (installation pending)
 
-Simple Settings controls now apply automatically; Apply remains for complete alarm/birthday records. Nonshrinking checkboxes and wrapping labels fix the narrow-screen/larger-text issue. LOCAL timer-warning playback waits for natural BUSY completion with a longer bounded startup allowance, without changing audio files or saved volumes. See [behavior, evidence and pending device checks](../../doc/WEB_SCALAR_SETTINGS.md).
+Simple Settings controls now apply automatically; Apply remains for complete alarm/birthday records. Nonshrinking checkboxes and wrapping labels fix the narrow-screen/larger-text issue. LOCAL timer-warning playback waits for natural BUSY completion with a longer bounded startup allowance, without changing audio files or saved volumes. See [behavior, evidence and pending device checks](../../doc/generations/g1/WEB_SCALAR_SETTINGS.md).
 
 ## Browser network mode stage 1
 
-State/address display and confirmed/cancellable HOME/Direct requests are installed as `1.0.0+37.ga1f576b`. The current connection is expected to end; the page retains explicit phone Wi-Fi/address instructions and does not redirect automatically. See [stage scope and acceptance](../../doc/WEB_NETWORK_MODES.md). Wi-Fi credentials and browser-access management are not edited in this stage. The user accepted Direct and home transitions on November 15, 2026; explicit/busy cancellation and four-client checks remain separate.
+State/address display and confirmed/cancellable HOME/Direct requests are installed as `1.0.0+37.ga1f576b`. The current connection is expected to end; the page retains explicit phone Wi-Fi/address instructions and does not redirect automatically. See [stage scope and acceptance](../../doc/generations/g1/WEB_NETWORK_MODES.md). Wi-Fi credentials and browser-access management are not edited in this stage. The user accepted Direct and home transitions on November 15, 2026; explicit/busy cancellation and four-client checks remain separate.
 
 ## Browser permission administration
 
-Version `1.0.0+40.g9b20f8b` lists the four saved Home/Direct permissions, marks the current browser and supports confirmed selective removal with stale-list protection. Existing keys/storage and home-trust policy are retained. Forgetting a saved permission does not block trusted Home access. See [behavior, protocol and acceptance](../../doc/WEB_BROWSER_ACCESS.md).
+Version `1.0.0+40.g9b20f8b` lists the four saved Home/Direct permissions, marks the current browser and supports confirmed selective removal with stale-list protection. Existing keys/storage and home-trust policy are retained. Forgetting a saved permission does not block trusted Home access. See [behavior, protocol and acceptance](../../doc/generations/g1/WEB_BROWSER_ACCESS.md).
 
 The user reported general function with flickering while the native permission picker was open. A separate candidate avoids unchanged option replacement and defers actual list changes until the picker loses focus; Android visual acceptance of that fix is pending.
 
@@ -329,4 +329,4 @@ The first option-node fix was installed as +41, but Android flicker persisted. T
 
 ## Home Wi-Fi setup (installation pending)
 
-The +42 permission-picker background hold is installed and user-accepted. The next candidate adds Direct-only Test and save with a five-second cancellation period, bounded new-join/IP validation and old-credential/Direct recovery on failure. It preserves the Direct key/browser keys, pauses trust during testing, disables home trust on changed accepted credentials, and uses the existing autosave. See [workflow, limits and tests](../../doc/WEB_WIFI_SETUP.md).
+The +42 permission-picker background hold is installed and user-accepted. The next candidate adds Direct-only Test and save with a five-second cancellation period, bounded new-join/IP validation and old-credential/Direct recovery on failure. It preserves the Direct key/browser keys, pauses trust during testing, disables home trust on changed accepted credentials, and uses the existing autosave. See [workflow, limits and tests](../../doc/generations/g1/WEB_WIFI_SETUP.md).

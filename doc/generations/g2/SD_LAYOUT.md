@@ -1,6 +1,6 @@
 # G2 microSD layout, offline and network data
 
-> **Status (2026-11-23): specification for the new G2 card.** Firmware 0.7.0 reads this layout with long names: see [What the firmware reads](#what-the-firmware-reads-g2-070); music and voice packs not yet read are marked as planned. The G1 cards are described in [doc/SD_CARD.md](../../SD_CARD.md). Not compatible with the numbered folders 01–19 of the G1 DFPlayer cards. The skeleton in [`sound/g2_sdcard`](../../../sound/g2_sdcard/) contains only folders and example JSON, no audio. Translated and structured from the user's `Pi2Clock_G2_SD_LAYOUT.md` ([original](sources/docs/Pi2Clock_G2_SD_LAYOUT.md)); review notes are marked **Review**.
+> **Status (2026-11-23): specification for the new G2 card.** Firmware 0.7.0 reads this layout with long names: see [What the firmware reads](#what-the-firmware-reads-g2-070); music and voice packs not yet read are marked as planned. The G1 cards are described in [doc/SD_CARD.md](../g1/SD_CARD.md). Not compatible with the numbered folders 01–19 of the G1 DFPlayer cards. The skeleton in [`sound/g2_sdcard`](../../../sound/g2_sdcard/) contains only folders and example JSON, no audio. Translated and structured from the user's `Pi2Clock_G2_SD_LAYOUT.md` ([original](sources/docs/Pi2Clock_G2_SD_LAYOUT.md)); review notes are marked **Review**.
 
 ## What the firmware reads (G2 0.7.0)
 
@@ -127,7 +127,7 @@ Example template `timer.finished` (RU): `timer_1_on + num/014 + minute_5 + finis
 | `ui/click.wav` | `07/016` | Short click for touch feedback (later, optional) |
 | `ui/beep2.wav` | `19/002` | Two short beeps (spare) |
 
-`07/015` and `07/016` exist only on the user's working G1 card, not in the repository copy ([doc/SD_CARD.md](../../SD_CARD.md)). Converted from the repository copy the set is about 28 MB, most of it the long strike files. Since 0.7.0 the birthday melody is `alerts/birthday.wav`; the interim `birthday.mp3` in the card root is no longer read.
+`07/015` and `07/016` exist only on the user's working G1 card, not in the repository copy ([doc/SD_CARD.md](../g1/SD_CARD.md)). Converted from the repository copy the set is about 28 MB, most of it the long strike files. Since 0.7.0 the birthday melody is `alerts/birthday.wav`; the interim `birthday.mp3` in the card root is no longer read.
 
 ## 6. What the card must hold for offline operation
 

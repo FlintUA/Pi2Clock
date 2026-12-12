@@ -217,7 +217,7 @@ The board gets the full wiring now; the firmware does nothing with the microphon
 
 ### 4.9 Touch-key backlight on GP6
 
-The G1 LCD backlight output (GP6, active-high PWM through a transistor or MOSFET switch, LED with current-limiting resistor; see [G1 pin map](../../HARDWARE_PICO2W.md)) is kept unchanged and now lights the five touch keys: white LEDs with their own resistors behind the panel, all on one switched channel. Firmware keeps the G1 behaviour — OFF / ON / AUTO with day and night levels — for the keys. Individually controlled key LEDs would need a driver or expander and are not planned.
+The G1 LCD backlight output (GP6, active-high PWM through a transistor or MOSFET switch, LED with current-limiting resistor; see [G1 pin map](../g1/HARDWARE_PICO2W.md)) is kept unchanged and now lights the five touch keys: white LEDs with their own resistors behind the panel, all on one switched channel. Firmware keeps the G1 behaviour — OFF / ON / AUTO with day and night levels — for the keys. Individually controlled key LEDs would need a driver or expander and are not planned.
 
 ### 4.10 External alert output on GP5
 

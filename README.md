@@ -1,85 +1,73 @@
 # Pi2Clock — speaking clock on Raspberry Pi Pico 2 W
 
-Pi2Clock is an open-source speaking clock and DIY kit: an LCD1602 clock with a DS1302 real-time clock, two rotary encoders and five buttons that announces the time in Russian or German, runs a countdown timer, five alarms, annual birthday reminders and a music player, and can play through its own speaker or a Bluetooth speaker. It can be controlled from a phone or tablet browser over the home Wi-Fi or a direct Wi-Fi connection, and updated over the air.
+Pi2Clock is an open-source speaking clock and DIY kit. The current generation, **G2**, has a 3.12" OLED display, its own I2S amplifier and speaker, one microSD card for music and voice, touch keys, two rotary encoders and four signal LEDs. It speaks the time, runs two timers, ten alarms and birthday reminders, plays music on its own speaker or a Bluetooth speaker, and can be controlled from a phone or tablet browser.
 
-## Generations
+Author: Kostiantyn Vynohradov · [elektroniker.help](https://elektroniker.help)
 
-| Generation | Hardware | Firmware | State |
-| --- | --- | --- | --- |
-| [G0](doc/generations/G0.md) | Raspberry Pi Pico, DFPlayer Mini | MicroPython 1.x–3.10.0 | Archived in [generations/g0-micropython](generations/g0-micropython/) |
-| [G1](doc/generations/G1.md) | Pico 2 W, DFPlayer Mini with its card + SPI microSD for Bluetooth | C / Pico SDK, [firmware/pico2w_c](firmware/pico2w_c/) | **Current**, the assembled clock |
-| [G2](doc/generations/G2.md) | Pico 2 W, MAX98357A I2S amplifier, one SD card, no DFPlayer | — | Planned |
+> **Status (2026-12-12):** G2 runs on the bench prototype with firmware 0.14.x; there is no G2 release yet. The previous generation, G1, is finished and in daily use ([G1](doc/generations/g1/README.md), release `g1-v1.1.0`).
 
-See the [generation overview](doc/generations/README.md) for the comparison, identity rules and repository layout.
+## What G2 does
 
-## G1 features
+- **Clock:** large time with seconds, date, weekday and ISO week; four clock faces; indoor temperature, humidity and pressure (BME280); menus in Russian, German or English. Time kept in a DS3231, synchronised by NTP with Europe/Berlin daylight saving.
+- **Speech** from recorded voice packs on the card (Russian now, German planned): the time, the date, the next alarm, the time left on a timer; spoken confirmations of timer actions, quiet mode, Bluetooth and Wi-Fi changes; a birthday greeting; optionally the hour itself instead of the chime ("Семнадцать часов ровно"). Messages are recorded whole where intonation matters, with pieces as a fallback.
+- **Two timers**, **ten alarms** (signal, a chosen track or a random one, snooze, fade-in, own volume) and **fifteen birthdays**.
+- **Music player** for collections on the card (MP3 and WAV, long file names), shuffle and repeat, sleep timer.
+- **Hourly signal:** strikes, double beep or the spoken hour; half-hour signal; quiet hours and quiet mode with a sound / light / nothing choice per event.
+- **Light signals** on four WS2812 LEDs for timers, alarms, birthdays and errors, also as a silent alternative to sound; brightness in 20 levels from barely visible to full, with its own night.
+- **Bluetooth speakers** (Classic A2DP, up to four saved) with a choice of output per event.
+- **Wi-Fi:** two home networks or the clock's own network (Direct), set up from a phone.
+- **Phone page** in the browser (English, Russian, German; light and dark): timers, player, alarms, birthdays, speech, every setting.
 
-- Spoken time, date and nearest alarm (RU/DE); hourly speech or chime, half-hour beep, quiet hours.
-- One countdown timer from 1 second to 23:59:59 with configurable completion message, signal, fixed or random music and an optional five-second warning.
-- Five alarms with weekday schedules, signal / fixed music / random music and three-minute snooze; fifteen annual birthdays with optional birth year.
-- Music player for folder 08 with normal, shuffle and repeat-one order, Previous/Next history, pause and a sleep timer.
-- Two sound outputs: the built-in DFPlayer speaker and a Classic Bluetooth A2DP speaker (up to four remembered), with automatic fallback; separate volumes and per-event output preferences. Bluetooth music pauses for hourly speech and alarms and resumes at the same position; the speaker's own Play/Pause buttons control the player.
-- Wi-Fi with two saved home networks or a Direct access point, NTP time with Europe/Berlin daylight saving.
-- Phone and tablet control in the browser: one vertical page in English, Russian or German with light and dark themes, paired browser permissions, and A/B over-the-air updates (the page disconnects and reconnects a Bluetooth speaker around an update).
-- LCD light with Off/On/Auto and day/night brightness; settings stored in Flash with backward-compatible migrations.
-
-The current release is [g1-v1.1.0](doc/releases/g1-v1.1.0.md) (2026-11-23). What is accepted on the clock and what remains open: [feature status](doc/FEATURE_STATUS.md); plans: [roadmap](doc/ROADMAP.md).
+Controls and screens: [UI concept](doc/generations/g2/UI_CONCEPT.md). Changes per version: [CHANGELOG](CHANGELOG.md).
 
 ## Hardware
 
-Parts, audio paths and Flash layout: [G1 hardware](doc/generations/G1.md#hardware). Pin assignment: [Pico 2 W pin map](doc/HARDWARE_PICO2W.md). Audio assets: [sound/_sdcard](sound/_sdcard/), copied to the root of **both** the DFPlayer card and the Pico SPI card.
+Raspberry Pi Pico 2 W; SSD1322 OLED 256×64 (3.12"); MAX98357A I2S amplifier with an 8 Ω 3 W speaker; microSD on SPI (shared with the OLED); DS3231 real-time clock; two rotary encoders with push buttons; five TTP223 touch keys (directly or through an MCP23017); four WS2812 LEDs; BME280 and INMP441 in the Full variant. Modules, pin map, wiring, power and checks before soldering: [G2 hardware](doc/generations/g2/HARDWARE.md).
 
-## Building and installing (Windows)
+## The SD card
 
-Requirements under `%USERPROFILE%\.pico-sdk`: Pico SDK 2.3.1, pico-examples, CMake 4.3.4, Arm GNU toolchain, Ninja, pioasm and picotool. The MP3 decoder is fetched separately:
+One FAT32 card with a `PI2CLOCK/` folder: music collections, signal sounds and voice packs. Layout: [SD card](doc/generations/g2/SD_LAYOUT.md); empty skeleton: [sound/g2_sdcard](sound/g2_sdcard/). Speech, recording lists and voice packs: [voice](doc/generations/g2/VOICE.md); a pack is built from numbered recordings with [tools/g2/make_voice_pack.py](tools/g2/make_voice_pack.py).
+
+## Building and flashing (Windows)
+
+Requirements under `%USERPROFILE%\.pico-sdk`: Pico SDK 2.3.1, pico-examples, CMake, Arm GNU toolchain, Ninja, pioasm and picotool; Python 3 (the phone page is embedded at build time). The MP3 decoder is fetched separately:
 
 ```powershell
 git clone https://github.com/Lefucjusz/Helix-MP3-Decoder.git third_party/Helix-MP3-Decoder
 git -C third_party/Helix-MP3-Decoder checkout e4f5adadb5126708144e55a862f59e318cbffb51
+powershell -ExecutionPolicy Bypass -File .\build-g2.ps1
 ```
 
-Use a short path without non-ASCII characters for build directories, for example `C:\pico_clock_compile`.
+The result is `C:\pico_clock_compile\g2-firmware\pi2clock_g2.uf2`. Flash it with BOOTSEL (hold the button, connect USB, release, copy the UF2) or with picotool. G2 has no over-the-air update yet. USB commands and source layout: [G2 firmware](firmware/pico2w_g2/README.md).
 
-| Goal | Command |
-| --- | --- |
-| Build a release from its tag | `git switch --detach g1-v1.1.0`, then the commands below (the version is taken from the tag) |
-| Build the web profile (USB install) | `.\build-clock-bt.ps1 -Mp3 -PhoneWeb -BuildDirectory C:\pico_clock_compile\phone-clock` |
-| Install a reviewed build over USB | `.\update-pico.ps1 -Port COM8 -Uf2 C:\pico_clock_compile\phone-clock\speaking_clock_c.uf2` |
-| Build an OTA image and package | `.\build-clock-bt.ps1 -Mp3 -PhoneWeb -OtaAb -OtaTrial -OtaSequence N …`, then `python tools\ota_web_package.py --build <dir> …` ([details](doc/OTA_WEB_UPDATE.md)) |
-| Provision Wi-Fi over USB | `.\configure-wifi.ps1 -Port COM8` |
-
-Run the PowerShell scripts with `powershell -ExecutionPolicy Bypass -File`. Building never flashes the board. Keep `speaking_clock_c.build-id.txt` next to its UF2; the updater uses it to verify the installed build. The plain `update-pico.ps1 -Build -Bluetooth -Mp3` configures the ordinary profile without the browser page. USB command `version` prints the firmware version and build ID.
-
-Host tests run on Windows and Linux and in GitHub Actions:
+Host tests (also in GitHub Actions):
 
 ```powershell
-cmake -S firmware/pico2w_c/tests -B build/host-tests
-cmake --build build/host-tests --config Debug
-ctest --test-dir build/host-tests -C Debug --output-on-failure
+cmake -S firmware/pico2w_g2/tests -B build/g2-host-tests
+cmake --build build/g2-host-tests --config Debug
+ctest --test-dir build/g2-host-tests -C Debug --output-on-failure
 ```
-
-## Bluetooth quick start
-
-1. Put the speaker in pairing mode and choose *Scan devices* under SETTINGS → Bluetooth (or the browser's Bluetooth page, or USB `bt-scan`).
-2. Select the speaker and confirm *Connect*. The clock saves it once the audio stream is active; close the menu and wait for the automatic save before switching off.
-3. After a restart the clock reconnects to the saved speaker directly. *Disconnect* or a new scan keeps the speaker off until you connect one again.
-
-Classic A2DP speakers with SBC and SSP pairing are supported; BLE-only, HFP, legacy PIN pairing and Google Cast are not. Details: [controls](doc/CONTROLS_AND_MODES.md#bluetooth-speakers) and [browser Bluetooth](doc/WEB_BLUETOOTH.md).
 
 ## Repository layout
 
-| Path | Purpose |
+| Path | Content |
 | --- | --- |
-| [firmware/pico2w_c](firmware/pico2w_c/) | G1 firmware, host tests, OTA partition table |
-| [experiments/bluetooth_a2dp_nest](experiments/bluetooth_a2dp_nest/) | A2DP source generator used by the G1 build, and the original A2DP experiment |
-| [experiments/phone_control_ap](experiments/phone_control_ap/) | Phone-control prototypes and acceptance records |
-| [sound/_sdcard](sound/_sdcard/) | Numbered MP3 assets for both SD cards |
-| [tools](tools/) | Log capture and OTA packaging |
-| [doc](doc/) | Current documentation; [generations](doc/generations/) and [history](doc/history/) |
-| [generations/g0-micropython](generations/g0-micropython/) | Archived G0 MicroPython code and documents |
+| [firmware/pico2w_g2](firmware/pico2w_g2/) | G2 firmware, host tests, phone page |
+| [firmware/common](firmware/common/) | Modules shared by G1 and G2: time and NTP, SD and FAT, alarms, birthdays, Bluetooth A2DP source |
+| [doc/generations/g2](doc/generations/g2/) | G2 documentation: hardware, SD card, voice, UI, plans |
+| [tools/g2](tools/g2/) | Recording lists, voice packs, sound conversion |
+| [sound/g2_sdcard](sound/g2_sdcard/) | Skeleton of the G2 card |
+| [doc](doc/README.md) | Documentation index, conventions, release notes, history |
 
-Documentation is written in English; see the [documentation index](doc/README.md) and the [conventions](doc/DOCUMENTATION.md). Key documents: [controls and modes](doc/CONTROLS_AND_MODES.md), [phone interface](doc/WEB_UI.md), [network and time](doc/NETWORK_TIME.md), [OTA web update](doc/OTA_WEB_UPDATE.md), [feature status](doc/FEATURE_STATUS.md), [changelog](CHANGELOG.md).
+## Earlier generations
+
+| Generation | What it is | State |
+| --- | --- | --- |
+| [G1](doc/generations/g1/README.md) | Pico 2 W, LCD1602, DFPlayer Mini, two SD cards, browser control, A/B updates over the air; C firmware in [firmware/pico2w_c](firmware/pico2w_c/) | Finished, release [g1-v1.1.0](doc/releases/g1-v1.1.0.md); maintained |
+| [G0](doc/generations/G0.md) | Raspberry Pi Pico, DFPlayer Mini, MicroPython | Archived in [generations/g0-micropython](generations/g0-micropython/) |
+
+How the generations differ and how firmware identity works: [generations](doc/generations/README.md).
 
 ## Licenses
 
-Project: [GPL-3.0](LICENSE). External Helix sources are not included; the wrapper and core retain their GPL/RPSL/RCSL terms. Firmware distribution must also account for the Pico SDK and BTstack licenses.
+Project: [GPL-3.0](LICENSE). External Helix sources are not included; the wrapper and core retain their GPL/RPSL/RCSL terms. Firmware distribution must also account for the Pico SDK and BTstack licenses. Documentation is written in English ([conventions](doc/DOCUMENTATION.md)).

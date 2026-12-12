@@ -6,7 +6,7 @@ The main project is C / Pico SDK firmware for **Pico 2 W (RP2350)**. MicroPython
 
 The development firmware identifies this DFPlayer/two-card device as **Pi2Clock G1**. G2 is reserved for the future I2S/one-card device. Hardware generation, tag-derived firmware version and ordered OTA sequence are independent: see [firmware identity and package compatibility](../FIRMWARE_IDENTITY.md).
 
-Current stable release: **[1.0.0](https://github.com/FlintUA/Pi2Clock/releases/tag/v1.0.0)**. See the [release notes](../releases/v1.0.0.md), [current roadmap](../ROADMAP.md) and [verification instructions](../TESTING.md).
+Current stable release: **[1.0.0](https://github.com/FlintUA/Pi2Clock/releases/tag/v1.0.0)**. See the [release notes](../releases/v1.0.0.md), [current roadmap](../generations/g1/ROADMAP.md) and [verification instructions](../generations/g1/TESTING.md).
 
 This checkout's `codex/phone-control` branch adds experimental browser control. It has not replaced the stable release. The optional web profile supports direct Wi-Fi or the home network, live status, one 1..86,399-second timer, combined Play/Pause transport controls, settings, five alarms and fifteen annual birthdays with optional birth years. It is designed for four simultaneous browser clients; this requires hardware acceptance. See [phone setup, controls and acceptance](../../experiments/phone_control_ap/README.md). The ordinary profile does not serve the web interface.
 
@@ -14,34 +14,34 @@ Firmware versions are derived automatically from local Git release tags. The LCD
 
 The clock uses an I2C LCD1602, DS1302 RTC, DFPlayer Mini, two rotary encoders and five additional buttons. For Bluetooth playback, Pico reads MP3 files from a separate SPI1 microSD card, decodes them with Helix and sends SBC audio to a Bluetooth Classic A2DP speaker.
 
-The normal LCD clock screen shows `MUTE` at the upper right when sound is switched off and `BT`/`SPK` at the lower right for the current volume-owner output (Manual preference when idle, LOCAL fallback without A2DP). See [screen and controls](../CONTROLS_AND_MODES.md#clock-screen).
+The normal LCD clock screen shows `MUTE` at the upper right when sound is switched off and `BT`/`SPK` at the lower right for the current volume-owner output (Manual preference when idle, LOCAL fallback without A2DP). See [screen and controls](../generations/g1/CONTROLS_AND_MODES.md#clock-screen).
 
 ## Features and validation
 
 - One countdown timer (1..86,399 seconds on this development branch), five alarms with selectable weekdays and three-minute snooze, Russian and German speech, and quiet hours.
 - Menus for time, date, language and audio outputs, with hardware blinking cursor focus in editors; USB diagnostics.
 - Local DFPlayer and Bluetooth playback for speech, timer, alarms and music, with local fallback.
-- Music player with normal/shuffle/repeat-one modes, Next/Previous history, position-preserving pause and a 15/30/60/90-minute sleep timer. Pause and sleep selection were user-tested. Full timed expiry remains a follow-up check. Installed development sequence 12 adds [Bluetooth music continuation after hourly voice/alarms](../BT_MUSIC_INTERRUPTION.md); startup/settings checks passed and interruption hardware acceptance is pending. [Controls](../CONTROLS_AND_MODES.md#music-player)
+- Music player with normal/shuffle/repeat-one modes, Next/Previous history, position-preserving pause and a 15/30/60/90-minute sleep timer. Pause and sleep selection were user-tested. Full timed expiry remains a follow-up check. Installed development sequence 12 adds [Bluetooth music continuation after hourly voice/alarms](../generations/g1/BT_MUSIC_INTERRUPTION.md); startup/settings checks passed and interruption hardware acceptance is pending. [Controls](../generations/g1/CONTROLS_AND_MODES.md#music-player)
 - Idle-clock MINUS short/hold requests spoken date/next alarm; a nonblocking startup screen shows the firmware version. The user confirmed this functionality after build 02b4a51 was installed.
 - One volume encoder controls the active output. DFPlayer and Bluetooth volume levels are stored separately.
 - Bluetooth discovery, selection by name/MAC, automatic SSP pairing, up to four known devices and direct connection to the saved MAC.
 - Optional Wi-Fi/NTP correction with Europe/Berlin CET/CEST and offline RTC fallback.
 - Fifteen annual birthday dates with menu/USB/browser editing and the existing melody on this development branch. The user broadly accepted the latest changes on 2026-11-13; individual expanded-slot persistence and timed-delivery checks remain in the acceptance checklist. One-time reminders are excluded.
-- Stable v1.0.0 uses Flash settings v11. This development branch reads v1-v14 and writes v11-v14 according to the saved fields: v12 adds remembered browser access, direct Wi-Fi password and home trust; v13 adds known birth years for the first five slots; v14 adds ten birthday slots. Sector boundaries are unchanged. Both profiles on this branch preserve these fields. Alarm music tracks up to 255 are supported. BTstack stores pairing keys separately. See [migration and rollback](../NETWORK_TIME.md#settings-compatibility-and-rollback).
-- External LCD illumination on GP6 supports OFF, ON and AUTO with independent day and night brightness. See [settings](../CONTROLS_AND_MODES.md#settings-menu).
+- Stable v1.0.0 uses Flash settings v11. This development branch reads v1-v14 and writes v11-v14 according to the saved fields: v12 adds remembered browser access, direct Wi-Fi password and home trust; v13 adds known birth years for the first five slots; v14 adds ten birthday slots. Sector boundaries are unchanged. Both profiles on this branch preserve these fields. Alarm music tracks up to 255 are supported. BTstack stores pairing keys separately. See [migration and rollback](../generations/g1/NETWORK_TIME.md#settings-compatibility-and-rollback).
+- External LCD illumination on GP6 supports OFF, ON and AUTO with independent day and night brightness. See [settings](../generations/g1/CONTROLS_AND_MODES.md#settings-menu).
 - Read-only FAT32 and MP3 access on the SPI microSD card.
 
-The current browser timer uses three scrolling hours/minutes/seconds wheels with smooth digit scaling and keyboard support. Player controls are Previous / combined Play-Pause / Next, with Stop below; the later user-selected row layout replaces the earlier circular proposal. The alarm editor offers Test/Stop to audition one selected music track without saving its draft. See [current implementation status](ROADMAP_2026-11-22.md#current-expansion-status-2026-11-13) and the [expansion specification](../WEB_CONTROL_SPEC.md).
+The current browser timer uses three scrolling hours/minutes/seconds wheels with smooth digit scaling and keyboard support. Player controls are Previous / combined Play-Pause / Next, with Stop below; the later user-selected row layout replaces the earlier circular proposal. The alarm editor offers Test/Stop to audition one selected music track without saving its draft. See [current implementation status](ROADMAP_2026-11-22.md#current-expansion-status-2026-11-13) and the [expansion specification](../generations/g1/WEB_CONTROL_SPEC.md).
 
-The generally accepted status substage adds device-supplied date/weekday, global sound, active/deferred/nearest alarm and snoozes, Bluetooth name/state and home/direct Wi-Fi/NTP. Quick-control substage 2 adds explicit sound on/off and time/date/nearest-alarm speech; software checks pass and approved installation/startup checks passed on November 13; the user subsequently confirmed general operation, with next-alarm wording deferred for the planned audio refresh. Live alarm Stop, Snooze 3 min and Cancel snoozed repeats are implemented as substage 3, installed with approval on November 13 as `1.0.0+25.g97fd951`; hardware acceptance is pending. Browser Bluetooth device management is installed as `1.0.0+35.g5c09045` ([workflow](../WEB_BLUETOOTH.md)). Selecting a preferred Bluetooth audio output does not connect a speaker.
+The generally accepted status substage adds device-supplied date/weekday, global sound, active/deferred/nearest alarm and snoozes, Bluetooth name/state and home/direct Wi-Fi/NTP. Quick-control substage 2 adds explicit sound on/off and time/date/nearest-alarm speech; software checks pass and approved installation/startup checks passed on November 13; the user subsequently confirmed general operation, with next-alarm wording deferred for the planned audio refresh. Live alarm Stop, Snooze 3 min and Cancel snoozed repeats are implemented as substage 3, installed with approval on November 13 as `1.0.0+25.g97fd951`; hardware acceptance is pending. Browser Bluetooth device management is installed as `1.0.0+35.g5c09045` ([workflow](../generations/g1/WEB_BLUETOOTH.md)). Selecting a preferred Bluetooth audio output does not connect a speaker.
 
-Hardware tests confirm the relocated timer encoder, volume button, SPI SD/FAT32, MP3 reads and Bluetooth playback. Registry v7 tests cover discovery, saving, Portable reconnection after power loss, deletion with autosave and Portable <-> Nest switching without scanning, followed by speech on both speakers. Switching initially returned status 0x56, then recovered through an automatic retry after five seconds. See [test evidence](../HARDWARE_TEST_EVIDENCE.md).
+Hardware tests confirm the relocated timer encoder, volume button, SPI SD/FAT32, MP3 reads and Bluetooth playback. Registry v7 tests cover discovery, saving, Portable reconnection after power loss, deletion with autosave and Portable <-> Nest switching without scanning, followed by speech on both speakers. Switching initially returned status 0x56, then recovered through an automatic retry after five seconds. See [test evidence](../generations/g1/HARDWARE_TEST_EVIDENCE.md).
 
 Disconnect or starting a scan persists OFF until an explicit Connect while retaining saved speakers and pairing. The initial switch retry remains in place.
 
 ## Current wiring
 
-Use the [Pico 2 W pin map](../HARDWARE_PICO2W.md). It takes precedence over the old schematic image and MicroPython mappings.
+Use the [Pico 2 W pin map](../generations/g1/HARDWARE_PICO2W.md). It takes precedence over the old schematic image and MicroPython mappings.
 
 The timer encoder moved from DT=GP11 / CLK=GP10 to **GP12 / GP13**. SD SPI1 uses GP8-GP11. Encoder buttons are GP20 for volume and GP19 for the timer. The Pico and DFPlayer cards are independent.
 
@@ -106,7 +106,7 @@ Wi-Fi is included by default. Provision credentials locally using:
 powershell -ExecutionPolicy Bypass -File .\configure-wifi.ps1 -Port COM8
 ```
 
-See [network setup and time correction](../NETWORK_TIME.md). Use `-NoWifi` with the build/updater script for a Bluetooth-only fallback build.
+See [network setup and time correction](../generations/g1/NETWORK_TIME.md). Use `-NoWifi` with the build/updater script for a Bluetooth-only fallback build.
 
 ## Bluetooth
 
@@ -127,10 +127,10 @@ Supported: Classic A2DP Sink/SBC. BLE-only, HFP and Google Cast are not supporte
 | Path | Purpose |
 | --- | --- |
 | [firmware/pico2w_c](../../firmware/pico2w_c/) | Current C firmware and diagnostics |
-| [doc/HARDWARE_PICO2W.md](../HARDWARE_PICO2W.md) | Current wiring |
-| [doc/CONTROLS_AND_MODES.md](../CONTROLS_AND_MODES.md) | Current C firmware controls |
-| [doc/NETWORK_TIME.md](../NETWORK_TIME.md) | Wi-Fi/NTP and Europe/Berlin |
-| [doc/ROADMAP.md](../ROADMAP.md) | Prioritized current backlog |
+| [doc/HARDWARE_PICO2W.md](../generations/g1/HARDWARE_PICO2W.md) | Current wiring |
+| [doc/CONTROLS_AND_MODES.md](../generations/g1/CONTROLS_AND_MODES.md) | Current C firmware controls |
+| [doc/NETWORK_TIME.md](../generations/g1/NETWORK_TIME.md) | Wi-Fi/NTP and Europe/Berlin |
+| [doc/ROADMAP.md](../generations/g1/ROADMAP.md) | Prioritized current backlog |
 | [doc/history](./) | Previous READMEs and development history |
 | [source/v3](../../generations/g0-micropython/source/v3/) | Historical MicroPython firmware |
 | [experiments/bluetooth_a2dp_nest](../../experiments/bluetooth_a2dp_nest/) | BTstack A2DP integration generator |
@@ -159,28 +159,28 @@ The development branch adds an independent completion-message checkbox and None 
 
 ## Random timer and alarm music (user acceptance pending)
 
-Timer music can use a saved random flag independently of its message. Each alarm slot 1-5 now selects Signal / fixed Music / random Music. One actual numeric folder-08 file is selected per event, retained on snooze and output fallback, and redrawn for the next occurrence. A missing catalog falls back to signal. Mirror folder 08 on both cards. See [controls, file catalog, v16 compatibility and tests](../RANDOM_EVENT_MUSIC.md). Approved installation and read-only startup/catalog/settings checks passed on November 13 as `1.0.0+28.g36286e9`; hardware acceptance is pending.
+Timer music can use a saved random flag independently of its message. Each alarm slot 1-5 now selects Signal / fixed Music / random Music. One actual numeric folder-08 file is selected per event, retained on snooze and output fallback, and redrawn for the next occurrence. A missing catalog falls back to signal. Mirror folder 08 on both cards. See [controls, file catalog, v16 compatibility and tests](../generations/g1/RANDOM_EVENT_MUSIC.md). Approved installation and read-only startup/catalog/settings checks passed on November 13 as `1.0.0+28.g36286e9`; hardware acceptance is pending.
 
 ## Optional five-second timer warning (user acceptance pending)
 
-A separate saved checkbox enables single beeps at 5, 4, 3, 2 and 1 seconds. Default OFF; Sound OFF suppresses it. Warning audio uses 19/001.mp3 and timer routing, does not queue late ticks or delay zero, and leaves message/music choices independent. The physical Timer sound editor adds the warning page before its existing fields. See [timing, busy skips, v17 compatibility and tests](../TIMER_PREWARNING.md). Software checks pass. Approved installation and read-only USB/HTTP/settings checks passed on November 13 as `1.0.0+29.g90b047a`; actual cadence and v17 persistence await hardware acceptance.
+A separate saved checkbox enables single beeps at 5, 4, 3, 2 and 1 seconds. Default OFF; Sound OFF suppresses it. Warning audio uses 19/001.mp3 and timer routing, does not queue late ticks or delay zero, and leaves message/music choices independent. The physical Timer sound editor adds the warning page before its existing fields. See [timing, busy skips, v17 compatibility and tests](../generations/g1/TIMER_PREWARNING.md). Software checks pass. Approved installation and read-only USB/HTTP/settings checks passed on November 13 as `1.0.0+29.g90b047a`; actual cadence and v17 persistence await hardware acceptance.
 
 ## Automatic settings and mobile checkbox fix (installation pending)
 
-Simple Settings controls now apply automatically; Apply remains for complete alarm/birthday records. Nonshrinking checkboxes and wrapping labels fix the narrow-screen/larger-text issue. LOCAL timer-warning playback waits for natural BUSY completion with a longer bounded startup allowance, without changing audio files or saved volumes. See [behavior, evidence and pending device checks](../WEB_SCALAR_SETTINGS.md).
+Simple Settings controls now apply automatically; Apply remains for complete alarm/birthday records. Nonshrinking checkboxes and wrapping labels fix the narrow-screen/larger-text issue. LOCAL timer-warning playback waits for natural BUSY completion with a longer bounded startup allowance, without changing audio files or saved volumes. See [behavior, evidence and pending device checks](../generations/g1/WEB_SCALAR_SETTINGS.md).
 
-Browser playback mode and sleep presets are installed and generally user-accepted as of November 14. See [player options](../WEB_PLAYER_OPTIONS.md).
+Browser playback mode and sleep presets are installed and generally user-accepted as of November 14. See [player options](../generations/g1/WEB_PLAYER_OPTIONS.md).
 
-Automatic-announcement and quiet-hour browser controls are installed and generally user-accepted as of November 14. See [announcement options](../WEB_ANNOUNCEMENTS.md).
+Automatic-announcement and quiet-hour browser controls are installed and generally user-accepted as of November 14. See [announcement options](../generations/g1/WEB_ANNOUNCEMENTS.md).
 
-Date/time setting and explicit NTP requests are installed as `1.0.0+33.gc2dbec4`; functional acceptance remains pending. See [clock controls](../WEB_CLOCK.md).
+Date/time setting and explicit NTP requests are installed as `1.0.0+33.gc2dbec4`; functional acceptance remains pending. See [clock controls](../generations/g1/WEB_CLOCK.md).
 
-Browser Bluetooth speaker management is installed as `1.0.0+35.g5c09045`; focused Bluetooth radio/persistence acceptance remains separately tracked; the reconnect-layout fix is accepted. See [Bluetooth controls](../WEB_BLUETOOTH.md).
+Browser Bluetooth speaker management is installed as `1.0.0+35.g5c09045`; focused Bluetooth radio/persistence acceptance remains separately tracked; the reconnect-layout fix is accepted. See [Bluetooth controls](../generations/g1/WEB_BLUETOOTH.md).
 
-The installed browser Bluetooth workflow has an installed, user-accepted reconnect-layout fix; see [reported page jump and fix](../WEB_RECONNECT.md). The UI fix is installed as `1.0.0+36.ge21b139`.
+The installed browser Bluetooth workflow has an installed, user-accepted reconnect-layout fix; see [reported page jump and fix](../generations/g1/WEB_RECONNECT.md). The UI fix is installed as `1.0.0+36.ge21b139`.
 
-Network stage 1 adds network state and confirmed/cancellable HOME/Direct switching. Version `1.0.0+37.ga1f576b` is installed; the user accepted both transitions on November 15, 2026. Browser permission listing/selective removal is installed as `1.0.0+40.g9b20f8b`; the background-render hold in +42 resolved Android flicker according to user testing ([details](../WEB_BROWSER_ACCESS.md)). Browser single-network setup is installed and generally user-accepted in +43; Main/Backup profiles and search are installed in +44 with general user feedback; the compact Connection UI is installed in +45; explicit Connect/Edit for saved networks is the next uninstalled candidate ([details](../WEB_WIFI_SETUP.md)). See [network mode controls](../WEB_NETWORK_MODES.md).
+Network stage 1 adds network state and confirmed/cancellable HOME/Direct switching. Version `1.0.0+37.ga1f576b` is installed; the user accepted both transitions on November 15, 2026. Browser permission listing/selective removal is installed as `1.0.0+40.g9b20f8b`; the background-render hold in +42 resolved Android flicker according to user testing ([details](../generations/g1/WEB_BROWSER_ACCESS.md)). Browser single-network setup is installed and generally user-accepted in +43; Main/Backup profiles and search are installed in +44 with general user feedback; the compact Connection UI is installed in +45; explicit Connect/Edit for saved networks is the next uninstalled candidate ([details](../generations/g1/WEB_WIFI_SETUP.md)). See [network mode controls](../generations/g1/WEB_NETWORK_MODES.md).
 
 ## OTA development gate
 
-An opt-in [A/B boot foundation](../OTA_FOUNDATION.md) is available as a software-tested candidate. It requires a separately approved USB migration and physical boot/rollback testing. Wi-Fi firmware upload is not implemented yet. Do not install its partition/application artifacts with the ordinary single-image updater.
+An opt-in [A/B boot foundation](../generations/g1/OTA_FOUNDATION.md) is available as a software-tested candidate. It requires a separately approved USB migration and physical boot/rollback testing. Wi-Fi firmware upload is not implemented yet. Do not install its partition/application artifacts with the ordinary single-image updater.

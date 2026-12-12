@@ -1,6 +1,6 @@
 # Testing
 
-How the G1 firmware is tested: host tests, firmware builds, version checks and the acceptance steps for a release. What has been accepted on the clock is listed in [FEATURE_STATUS.md](FEATURE_STATUS.md); recorded device evidence is in [HARDWARE_TEST_EVIDENCE.md](HARDWARE_TEST_EVIDENCE.md). The stage-by-stage verification notes up to 2026-11-22 are archived in [history](history/TESTING_2026-11-22.md).
+How the G1 firmware is tested: host tests, firmware builds, version checks and the acceptance steps for a release. What has been accepted on the clock is listed in [FEATURE_STATUS.md](FEATURE_STATUS.md); recorded device evidence is in [HARDWARE_TEST_EVIDENCE.md](HARDWARE_TEST_EVIDENCE.md). The stage-by-stage verification notes up to 2026-11-22 are archived in [history](../../history/TESTING_2026-11-22.md).
 
 ## Host tests
 

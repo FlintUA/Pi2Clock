@@ -296,7 +296,7 @@ The five TTP223 give one-touch access to important actions; they do not replace 
 | 4 | Settings / mode |
 | 5 | Back / cancel / home |
 
-**Review:** [HARDWARE.md](HARDWARE.md#45-five-ttp223-touch-sensors--not-like-mechanical-buttons) keeps the G1 roles ALARM, MODE, MINUS, SETTINGS/PLUS, TIMER_MODE on GP21–GP28. The concept asks to keep the familiar meanings of the five G1 buttons as far as possible and to inventory old combinations such as ALARM hold for the music player ([G1 controls](../../CONTROLS_AND_MODES.md)). The final mapping is decided on the prototype.
+**Review:** [HARDWARE.md](HARDWARE.md#45-five-ttp223-touch-sensors--not-like-mechanical-buttons) keeps the G1 roles ALARM, MODE, MINUS, SETTINGS/PLUS, TIMER_MODE on GP21–GP28. The concept asks to keep the familiar meanings of the five G1 buttons as far as possible and to inventory old combinations such as ALARM hold for the music player ([G1 controls](../g1/CONTROLS_AND_MODES.md)). The final mapping is decided on the prototype.
 
 Required TTP223 tests: through PLA/PETG of the chosen panel thickness (start with 1–2 mm); short and long touches without false repeats; wet fingers and interference from supply, audio and WS2812; optional light confirmation.
 

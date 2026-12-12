@@ -102,7 +102,7 @@ The VM figures use Ubuntu's GCC 13.2 with `__int64_t_defined` predefined, becaus
 ## Verification
 
 - The host suite registers 37 checks; all pass. `phone_sliders`, `phone_timer_wheels` and `phone_ota` run the production control layer against the new markup. Two test adjustments were needed: `phone_ota` now provides `T` to its script slice, and `phone_sliders` checks that both record editors keep an explicit Save action instead of the former button labels. The new `phone_ui_text` check fails if any visible string lacks a Russian or German translation, if placeholders differ, or if remote text could be inserted as HTML.
-- With the local API stand-in [`tools/phone_web_mock.py`](../tools/phone_web_mock.py) in Chrome at 320, 360, 393 and 820 px, light and dark, English, Russian and German: no script errors and no horizontal overflow. Interactions checked: preset and Start/Cancel of the timer, quick alarm switch, Play, volume proxy, ringing alarm Snooze and Cancel, timer completion stop, footer Sound, speaker Disconnect/Connect, language switch, custom-day alarm Save and connection loss. The stand-in models the API only; this is not device evidence.
+- With the local API stand-in [`tools/phone_web_mock.py`](../../../tools/phone_web_mock.py) in Chrome at 320, 360, 393 and 820 px, light and dark, English, Russian and German: no script errors and no horizontal overflow. Interactions checked: preset and Start/Cancel of the timer, quick alarm switch, Play, volume proxy, ringing alarm Snooze and Cancel, timer completion stop, footer Sound, speaker Disconnect/Connect, language switch, custom-day alarm Save and connection loss. The stand-in models the API only; this is not device evidence.
 
 ## Open checks
 
