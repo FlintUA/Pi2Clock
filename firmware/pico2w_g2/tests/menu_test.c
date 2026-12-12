@@ -124,6 +124,9 @@ int main(void) {
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_LED_NIGHT_TO);
     menu_back(&m);
+    // Voice commands (0.15.0): an action row after SIGNALS
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_VCMD && menu_info(MI_VCMD)->kind == MK_ACTION);
 
     // Sound (0.9.1 "Bluetooth", 0.9.9 routes first): eight rows, routes are two-way choices,
     // the speaker list is an action

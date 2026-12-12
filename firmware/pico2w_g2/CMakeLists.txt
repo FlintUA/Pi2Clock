@@ -23,6 +23,7 @@ add_executable(pi2clock_g2
     app/menu.c
     app/chimes.c
     app/speech.c
+    app/kws.c
     app/library.c
     app/quiet.c
     app/i18n.c

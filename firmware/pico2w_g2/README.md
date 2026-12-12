@@ -37,6 +37,7 @@ Result: `C:\pico_clock_compile\g2-firmware\pi2clock_g2.uf2`. Needs `third_party\
 | `chime-mode off\|strikes\|beep\|voice` | hourly chime mode, saved (0.14.0) |
 | `exact on\|off` | the word "ровно" after a whole hour, saved (0.14.7) |
 | `demo [N]` | Check → Голос и сигналы: list the scenes, or play scene N (0.14.8) |
+| VOLUME knob held | voice command (0.15.0); teach in SETTINGS → Голосовые команды |
 | `mic [check\|off]` | Check → Микрофон: level every second in the log; `check` runs the speaker check; `off` closes it (0.14.9) |
 | `timer 1\|2 start\|pause\|reset\|set SECONDS` | Timer control for testing |
 | `alarm`, `alarm N on\|off`, `alarm N HH:MM [daily\|weekdays\|weekends\|1..7] [signal\|music T\|random]` | List; switch; set (switches it on), for example `alarm 1 06:45 weekdays music 3`, days as digits `135` = Mon, Wed, Fri |

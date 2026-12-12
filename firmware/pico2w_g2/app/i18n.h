@@ -230,6 +230,27 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_MIC_NOISE,       "Measuring the room's noise...", "Измеряю шум комнаты...", "Messe das Raumrauschen...") \
     X(T_MIC_CHECK_FMT,   "Speaker check, volume %u %%", "Проверка динамика, громк. %u %%", "Lautsprechertest, Lautst. %u %%") \
     X(T_MIC_RESULT,      "Above noise, dB; press: level", "Над шумом, дБ; нажать: уровень", "Über Rauschen, dB; drücken: Pegel") \
+    X(T_VC_TITLE,        "Voice commands", "Голосовые команды", "Sprachbefehle") \
+    X(T_VC_PROBE,        "Voice commands: try", "Голос. команды: проба", "Sprachbefehle: Probe") \
+    X(T_VC_HINT_TEACH,   "Hold the volume knob and say it", "Держите ручку громкости и скажите", "Lautstärkeknopf halten und sagen") \
+    X(T_VC_HINT_PROBE,   "Try: hold the knob and speak", "Проба: держите ручку и скажите", "Probe: Knopf halten und sprechen") \
+    X(T_VC_SPEAK,        "Speak now...", "Говорите...", "Jetzt sprechen...") \
+    X(T_VC_TAKE_FMT,     "Take %u of %u", "Записано %u из %u", "Aufnahme %u von %u") \
+    X(T_VC_SAVED,        "Saved", "Сохранено", "Gespeichert") \
+    X(T_VC_SAVE_FAILED,  "Not saved", "Не сохранилось", "Nicht gespeichert") \
+    X(T_VC_INTRA_FMT,    "Spread %.1f", "Разброс %.1f", "Streuung %.1f") \
+    X(T_VC_DETAIL_FMT,   "D %.1f of %.1f, next %.1f", "Расст. %.1f из %.1f, 2-я %.1f", "Abst. %.1f von %.1f, 2. %.1f") \
+    X(T_VC_UNKNOWN,      "Not understood", "Не понял", "Nicht verstanden") \
+    X(T_VC_NOTHING,      "Nothing heard", "Ничего не слышно", "Nichts gehört") \
+    X(T_VC_FORGOTTEN,    "Command forgotten", "Команда удалена", "Befehl gelöscht") \
+    X(T_VC_PLAY,         "Play music", "Включи плеер", "Musik an") \
+    X(T_VC_STOP,         "Stop", "Стоп", "Stopp") \
+    X(T_VC_NEXT,         "Next track", "Следующий трек", "Nächster Titel") \
+    X(T_VC_TIME,         "What time is it", "Который час", "Wie spät ist es") \
+    X(T_VC_DATE,         "What's the date", "Какое число", "Welches Datum") \
+    X(T_VC_TIMER,        "Start the timer", "Запусти таймер", "Timer starten") \
+    X(T_VC_QUIET,        "Quiet mode", "Тихий режим", "Ruhemodus") \
+    X(T_VC_ALARM,        "Next alarm", "Следующий будильник", "Nächster Wecker") \
     X(T_T_VOICE,         "Voice and signals", "Голос и сигналы", "Stimme und Signale") \
     X(T_D_HINT,          "Turn: choose, press: play", "Крутить: выбор, нажать: играть", "Drehen: wählen, drücken: spielen") \
     X(T_D_TIME,          "Time now", "Время сейчас", "Uhrzeit jetzt") \

@@ -10,6 +10,7 @@
 #include "hardware/sync.h"
 
 // Flash map at the end of the 4 MiB chip, the same as G1 (4 KiB sectors):
+//   -15..-8: voice commands taught by the user, one sector per command (main.c, 0.15.0)
 //   -6, -5: G2 settings A/B slots (the newer valid record wins, writes alternate)
 //   -4:     unused by G2 (G1 keeps its legacy record there)
 //   -3, -2: Pico SDK BTstack flash banks, reserved for Bluetooth

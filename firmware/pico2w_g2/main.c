@@ -45,6 +45,9 @@
 #include "speech.h"
 #include "led_level.h"
 #include "mic.h"
+#include "kws.h"
+#include "pico/flash.h"
+#include "hardware/flash.h"
 #include <math.h>
 #include "quiet.h"
 #ifdef G2_ENABLE_BT
@@ -703,6 +706,7 @@ static void play_alarm_sound(unsigned choice) {
 }
 
 static void music_interrupt(const char *why);
+static bool vc_busy(void);                        // a voice command listens (0.15.0)
 static void ring_begin(uint64_t now) {
     unsigned i = (unsigned)alarms.ringing;
     music_interrupt("alarm");                       // 0.9.7: the music goes on where it was afterwards
@@ -1092,7 +1096,8 @@ static void music_service(uint64_t now) {
     if (!mp.on) return;
     if (screen == SCREEN_COLLECTIONS && now >= coll_until_ms) screen = SCREEN_PLAYER;
     if (music_sleep_expired(&mp.sleep, now)) { puts("[MUSIC] sleep timer: stop"); music_close(); return; }
-    if (mr.play && !audio_reserved() && !alert_owner && finished_index() < 0 && !chime.on && !say_active() && !player_active()) {
+    if (mr.play && !audio_reserved() && !alert_owner && finished_index() < 0 && !chime.on && !say_active() && !player_active() &&
+        !vc_busy()) {
         printf("[MUSIC-RESUME] after %s: track %u continues\n", mr.why, mp.track + 1u);
         if (!music_play_current()) puts("[MUSIC-RESUME] track cannot be opened: paused");
         return;
@@ -1619,7 +1624,11 @@ static bool say_timers(void) {
 
 // ---- Check (0.8.4): hardware tests for assembly and service, SETTINGS → Проверка ------------------
 // Every test runs until 4-MINUS is held (so the key test can show a short 4); the clock keeps running.
-typedef enum { TEST_DISPLAY, TEST_KEYS, TEST_LEDS, TEST_SOUND, TEST_CARD, TEST_SENSORS, TEST_VOICE, TEST_MIC } test_kind_t;
+typedef enum { TEST_DISPLAY, TEST_KEYS, TEST_LEDS, TEST_SOUND, TEST_CARD, TEST_SENSORS, TEST_VOICE, TEST_MIC, TEST_VCMD } test_kind_t;
+static void vcmd_screen_start(void);              // SETTINGS → Голосовые команды runs as a Check page (0.15.0)
+static void vcmd_screen_input(const input_event_t *e);
+static void vcmd_screen_stop(void);
+static void vcmd_screen_draw(void);
 static struct {
     test_kind_t kind;
     unsigned step;
@@ -1804,6 +1813,7 @@ static void test_start(test_kind_t k) {
     if (k == TEST_SOUND) test_sound_step();
     if (k == TEST_CARD) test_card_measure();
     if (k == TEST_MIC) mic_test_start();
+    if (k == TEST_VCMD) vcmd_screen_start();
     snprintf(test.key_text, sizeof test.key_text, "-");
     printf("[CHECK] test %d started\n", (int)k);
 }
@@ -1813,6 +1823,7 @@ static void test_stop(void) {
     if (test.kind == TEST_SOUND) player_stop();
     if (test.kind == TEST_VOICE) demo_stop();
     if (test.kind == TEST_MIC) { player_stop(); mic_stop(); audio_out_stop(); }   // also the silent clock of the microphone
+    if (test.kind == TEST_VCMD) vcmd_screen_stop();
     led_test = false;
     screen = SCREEN_MENU;
     printf("[CHECK] test %d ended\n", (int)test.kind);
@@ -1833,6 +1844,7 @@ static void test_input(const input_event_t *e) {
     if (test.kind == TEST_KEYS) return;
     if (test.kind == TEST_VOICE) { demo_input(e); return; }
     if (test.kind == TEST_MIC) { mic_test_input(e); return; }
+    if (test.kind == TEST_VCMD) { vcmd_screen_input(e); return; }
     if (test.kind == TEST_CARD || test.kind == TEST_SENSORS) {   // 7-8 rows: the encoder scrolls, a press measures again
         if (e->type == INPUT_TURN && e->key == KEY_TIMER_ENC) {
             int st = (int)test.step + (e->steps < 0 ? -1 : 1);
@@ -2029,6 +2041,7 @@ static void test_draw(uint64_t now) {
         return;
     }
     if (test.kind == TEST_MIC) { mic_test_draw(); return; }
+    if (test.kind == TEST_VCMD) { vcmd_screen_draw(); return; }
     if (test.kind == TEST_VOICE) {
         char n[12];
         snprintf(n, sizeof n, "%u / %u", test.step + 1u, (unsigned)DS_COUNT);
@@ -2125,7 +2138,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
     [MI_FLIP] = T_M_FLIP, [MI_SHIFT] = T_M_SHIFT, [MI_TEST] = T_M_TEST, [MI_T_DISPLAY] = T_M_DISPLAY,
     [MI_T_KEYS] = T_T_KEYS, [MI_T_LEDS] = T_M_LEDS, [MI_T_SOUND] = T_T_SOUND, [MI_T_CARD] = T_I_CARD, [MI_T_SENSORS] = T_T_SENSORS, [MI_T_VOICE] = T_T_VOICE, [MI_T_MIC] = T_T_MIC, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
-    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_LED_NIGHT, [MI_LED_NIGHT_FROM] = T_M_LED_NIGHT_FROM, [MI_LED_NIGHT_TO] = T_M_LED_NIGHT_TO, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
+    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_LED_NIGHT, [MI_LED_NIGHT_FROM] = T_M_LED_NIGHT_FROM, [MI_LED_NIGHT_TO] = T_M_LED_NIGHT_TO, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS, [MI_VCMD] = T_VC_TITLE,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
     [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME, [MI_VOICE] = T_M_VOICE, [MI_EXACT] = T_M_EXACT,
@@ -2277,6 +2290,7 @@ static void menu_handle(menu_result_t r) {
         feedback(true);
         break;
     case MENU_R_ACTION:
+        if (r.item == MI_VCMD) { test_start(TEST_VCMD); break; }
         if (r.item >= MI_T_DISPLAY && r.item <= MI_T_MIC) { test_start((test_kind_t)(r.item - MI_T_DISPLAY)); break; }
         if (r.item == MI_BT_SPEAKER) { bt_list_open(); break; }
         if (r.item == MI_NET_SELECT) { net_list_open(); break; }
@@ -3333,6 +3347,227 @@ static void quiet_press(void) {
     say_phrase(on ? "phrases/sound.silent_mode_on.wav" : "phrases/sound.silent_mode_off.wav", "quiet mode", true);
 }
 
+// ---- Voice commands by example (0.15.0, user: "включи плеер" said by the user, recognised on the clock) ----
+// Hold the VOLUME knob: after 0.4 s a short beep, say the command, release. Music pauses meanwhile (the
+// microphone would hear the speaker) and goes on afterwards unless the command changes it. The user
+// teaches each command three times in SETTINGS → Голосовые команды; the takes are kept in Flash (one
+// 4 KB sector per command, sectors -15..-8 from the end). A short knob press stays quiet mode.
+#define VC_COUNT 8u
+#define VC_TAKES 3u
+#define VC_HOLD_MS 400u
+#define VC_MAGIC 0x43563247u                     // "G2VC"
+#define VC_OFFSET(c) (PICO_FLASH_SIZE_BYTES - (15u - (c)) * FLASH_SECTOR_SIZE)
+typedef struct {
+    uint32_t magic, hash;
+    uint8_t cmd, takes, pad[2];
+    float intra;                                 // largest distance between the user's own takes
+    kws_feat_t take[VC_TAKES];
+    uint8_t fill[3840 - 16 - VC_TAKES * sizeof(kws_feat_t)];   // whole Flash pages: programmed as it is
+} vc_store_t;
+_Static_assert(sizeof(vc_store_t) <= FLASH_SECTOR_SIZE && sizeof(vc_store_t) % FLASH_PAGE_SIZE == 0, "whole pages of one sector");
+static const ui_text_t vc_name[VC_COUNT] = {T_VC_PLAY, T_VC_STOP, T_VC_NEXT, T_VC_TIME, T_VC_DATE, T_VC_TIMER, T_VC_QUIET, T_VC_ALARM};
+static const char *const vc_action[VC_COUNT] = {"music play", "music pause", "music next", "say time", "say date",
+                                                "timer 1 start", "quiet toggle", "say alarm"};
+static const player_note_t vc_beep_go[] = {{1800, 60}};
+static const player_note_t vc_beep_ok[] = {{1400, 50}, {0, 30}, {2100, 70}};
+static const player_note_t vc_beep_no[] = {{500, 110}, {0, 70}, {380, 160}};
+
+static struct {
+    enum { VC_IDLE, VC_WAIT, VC_BEEP, VC_LISTEN } st;
+    bool down;                                   // the knob is held
+    uint64_t press_ms, beep_ms, listen_ms;
+    bool in_screen;                              // started from SETTINGS → Голосовые команды
+    bool probe;                                  // there: recognise without acting
+    unsigned sel, take;                          // there: the command taught, the next take
+    char result[48], detail[48];
+} vc;
+static kws_t vc_k;
+static kws_feat_t vc_f;
+static vc_store_t vc_pending;
+static uint32_t vc_hash(const vc_store_t *s) {
+    const uint8_t *p = (const uint8_t *)&s->cmd;
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < sizeof *s - offsetof(vc_store_t, cmd); ++i) { h ^= p[i]; h *= 16777619u; }
+    return h;
+}
+static const vc_store_t *vc_stored(unsigned c) {
+    const vc_store_t *s = (const vc_store_t *)(XIP_BASE + VC_OFFSET(c));
+    return s->magic == VC_MAGIC && s->cmd == c && s->takes >= 1 && s->takes <= VC_TAKES && s->hash == vc_hash(s) ? s : NULL;
+}
+static bool vc_any(void) { for (unsigned c = 0; c < VC_COUNT; ++c) if (vc_stored(c)) return true; return false; }
+static bool vc_busy(void) { return vc.st != VC_IDLE; }
+
+static uint32_t vc_target;
+static const void *vc_src;
+static void vc_write(void *arg) {
+    (void)arg;
+    flash_range_erase(vc_target, FLASH_SECTOR_SIZE);
+    if (vc_src) flash_range_program(vc_target, (const uint8_t *)vc_src, sizeof(vc_store_t));
+}
+static bool vc_save(unsigned c, const vc_store_t *s) {      // NULL: forget the command
+    vc_target = VC_OFFSET(c); vc_src = s;
+    int rc = flash_safe_execute(vc_write, NULL, 500);
+    bool ok = rc == PICO_OK && (!s || vc_stored(c));
+    printf("[VOICE-CMD] %s %u (%s): %s\n", s ? "saved" : "forgot", c + 1u, T(vc_name[c]), ok ? "ok" : "FAILED");
+    return ok;
+}
+
+// Listening: the microphone at 44.1 kHz, the music paused (it goes on by itself after vc_busy()).
+static void vc_begin(uint64_t now) {
+    music_interrupt("voice command");
+    if (chime.on) chime_stop();
+    player_stop();
+    mic_start();
+    player_pattern(vc_beep_go, COUNT_OF(vc_beep_go), false, "voice beep");
+    vc.st = VC_BEEP; vc.beep_ms = now;
+    printf("[VOICE-CMD] listening%s\n", vc.in_screen ? (vc.probe ? " (probe)" : " (teaching)") : "");
+}
+
+static void vc_end_listen(void) {
+    mic_capture(false);
+    mic_stop();
+    if (!player_active()) audio_out_stop();      // the silent clock of the microphone
+}
+
+static void vc_recognise(char *result, size_t rsize, char *detail, size_t dsize, int *cmd_out) {
+    float best = 1e9f, second = 1e9f; int bc = -1;
+    for (unsigned c = 0; c < VC_COUNT; ++c) {
+        const vc_store_t *s = vc_stored(c);
+        if (!s) continue;
+        float d = 1e9f;
+        for (unsigned t = 0; t < s->takes; ++t) { float x = kws_distance(&vc_f, &s->take[t]); if (x < d) d = x; }
+        if (d < best) { second = best; best = d; bc = (int)c; } else if (d < second) second = d;
+    }
+    float intra = bc >= 0 ? vc_stored((unsigned)bc)->intra : 0;
+    float limit = 2.0f * (intra > 6.0f ? intra : 6.0f);
+    bool ok = bc >= 0 && best <= limit && (second > 1e8f || best <= 0.88f * second);
+    *cmd_out = ok ? bc : -1;
+    snprintf(result, rsize, "%s", ok ? T(vc_name[bc]) : T(T_VC_UNKNOWN));
+    if (bc >= 0) snprintf(detail, dsize, T(T_VC_DETAIL_FMT), (double)best, (double)limit, second < 1e8f ? (double)second : 0.0);
+    else snprintf(detail, dsize, "-");
+    printf("[VOICE-CMD] %u frames: nearest %d %s at %.2f (limit %.2f), next %.2f -> %s\n", vc_f.n, bc + 1,
+           bc >= 0 ? T(vc_name[bc]) : "-", (double)best, (double)limit, (double)second, ok ? "accepted" : "not understood");
+}
+
+static void web_command_run_inner(char *c, uint32_t id);
+static void vc_finish(void) {
+    bool got = kws_end(&vc_k, &vc_f);
+    vc_end_listen();
+    vc.st = VC_IDLE;
+    if (!got) {
+        printf("[VOICE-CMD] no word heard (%u frames, lost %lu)\n", vc_k.n, (unsigned long)mic_capture_lost());
+        snprintf(vc.result, sizeof vc.result, "%s", T(T_VC_NOTHING)); vc.detail[0] = 0;
+        player_pattern(vc_beep_no, COUNT_OF(vc_beep_no), false, "voice beep");
+        return;
+    }
+    if (vc.in_screen && !vc.probe) {                         // teaching: one more take
+        unsigned c = vc.sel;
+        if (vc.take == 0) { memset(&vc_pending, 0, sizeof vc_pending); vc_pending.magic = VC_MAGIC; vc_pending.cmd = (uint8_t)c; }
+        vc_pending.take[vc.take] = vc_f;
+        printf("[VOICE-CMD] %u (%s): take %u, %u frames\n", c + 1u, T(vc_name[c]), vc.take + 1u, vc_f.n);
+        if (++vc.take < VC_TAKES) {
+            snprintf(vc.result, sizeof vc.result, T(T_VC_TAKE_FMT), vc.take, VC_TAKES);
+            vc.detail[0] = 0;
+            player_pattern(vc_beep_ok, COUNT_OF(vc_beep_ok), false, "voice beep");
+            return;
+        }
+        float intra = 0;
+        for (unsigned a = 0; a < VC_TAKES; ++a)
+            for (unsigned b = a + 1; b < VC_TAKES; ++b) { float d = kws_distance(&vc_pending.take[a], &vc_pending.take[b]); if (d > intra) intra = d; }
+        vc_pending.takes = VC_TAKES; vc_pending.intra = intra; vc_pending.hash = vc_hash(&vc_pending);
+        vc.take = 0;
+        bool ok = vc_save(c, &vc_pending);
+        snprintf(vc.result, sizeof vc.result, "%s", T(ok ? T_VC_SAVED : T_VC_SAVE_FAILED));
+        snprintf(vc.detail, sizeof vc.detail, T(T_VC_INTRA_FMT), (double)intra);
+        player_pattern(ok ? vc_beep_ok : vc_beep_no, ok ? COUNT_OF(vc_beep_ok) : COUNT_OF(vc_beep_no), false, "voice beep");
+        return;
+    }
+    int cmd;
+    vc_recognise(vc.result, sizeof vc.result, vc.detail, sizeof vc.detail, &cmd);
+    if (cmd < 0) { player_pattern(vc_beep_no, COUNT_OF(vc_beep_no), false, "voice beep"); return; }
+    if (vc.in_screen) { player_pattern(vc_beep_ok, COUNT_OF(vc_beep_ok), false, "voice beep"); return; }   // probe: nothing done
+    // act: the music stays as the command wants it
+    if (cmd == 1) mr.play = false;                             // stop: it does not come back
+    if (cmd == 0 && mr.pending && mr.play) return;              // play: it comes back by itself
+    if (cmd == 2) mr.pending = mr.play = false;
+    char c[24];
+    snprintf(c, sizeof c, "%s", vc_action[cmd]);
+    if (cmd == 1 || cmd == 2 || cmd == 5 || cmd == 6) player_pattern(vc_beep_ok, COUNT_OF(vc_beep_ok), false, "voice beep");
+    web_command_run_inner(c, 0);
+}
+
+static void vc_service(uint64_t now) {
+    if (vc.st == VC_IDLE) {
+        if (vc.down && now - vc.press_ms >= VC_HOLD_MS && (vc.in_screen || vc_any())) { vc.st = VC_WAIT; vc_begin(now); }
+        return;
+    }
+    mic_service();
+    if (vc.st == VC_BEEP) {                                     // the beep must not be in the recording
+        if (player_active() && now - vc.beep_ms < 400u) return;
+        player_stop();
+        mic_service();
+        kws_begin(&vc_k);
+        mic_capture(true);
+        vc.st = VC_LISTEN; vc.listen_ms = now;
+        return;
+    }
+    static int16_t chunk[512];
+    unsigned n;
+    while ((n = mic_read(chunk, COUNT_OF(chunk))) > 0) kws_push(&vc_k, chunk, n);
+    if (!vc.down || vc_k.n >= KWS_MAX_IN || now - vc.listen_ms > 4000u) vc_finish();
+}
+
+// The VOLUME knob: true when the event belongs to a voice command (the release after listening).
+static bool vc_key(const input_event_t *e, bool in_screen) {
+    if (e->key != KEY_VOLUME_ENC || e->type == INPUT_TURN) return false;
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    if (e->type == INPUT_PRESS) {
+        bool allowed = in_screen || screen == SCREEN_HOME || screen == SCREEN_TIMERS || screen == SCREEN_PLAYER || screen == SCREEN_COLLECTIONS;
+        vc.down = allowed; vc.press_ms = now; vc.in_screen = in_screen;
+        return false;
+    }
+    vc.down = false;                                            // release
+    if (vc.st == VC_IDLE) return false;                         // a short press: as before (quiet mode)
+    if (vc.st == VC_BEEP) { vc_end_listen(); player_stop(); vc.st = VC_IDLE; }   // released during the beep
+    return true;                                                // vc_service finishes the listening
+}
+
+// SETTINGS → Голосовые команды: the TIMER encoder chooses a command, holding the VOLUME knob teaches it
+// (three takes) or, in the probe, shows what was understood; 5 switches teaching/probe; 2 forgets the
+// chosen command; 4 long leaves.
+static void vcmd_screen_start(void) {
+    memset(vc.result, 0, sizeof vc.result); vc.detail[0] = 0;
+    vc.sel = 0; vc.take = 0; vc.probe = false;
+    kws_init();
+}
+static void vcmd_screen_input(const input_event_t *e) {
+    if (vc_key(e, true)) return;
+    if (vc.st != VC_IDLE) return;
+    if (e->type == INPUT_TURN && e->key == KEY_TIMER_ENC) {
+        vc.sel = (vc.sel + VC_COUNT + (e->steps < 0 ? VC_COUNT - 1u : 1u)) % VC_COUNT;
+        vc.take = 0; vc.result[0] = 0; vc.detail[0] = 0;
+    } else if (e->type == INPUT_RELEASE && e->key == KEY_SETTINGS) {
+        vc.probe = !vc.probe; vc.take = 0; vc.result[0] = 0; vc.detail[0] = 0;
+    } else if (e->type == INPUT_RELEASE && e->key == KEY_ALARM && !vc.probe) {
+        if (vc_stored(vc.sel)) vc_save(vc.sel, NULL);
+        vc.take = 0; snprintf(vc.result, sizeof vc.result, "%s", T(T_VC_FORGOTTEN)); vc.detail[0] = 0;
+    }
+}
+static void vcmd_screen_stop(void) {
+    if (vc.st != VC_IDLE) { vc_end_listen(); vc.st = VC_IDLE; }
+    vc.down = false; vc.in_screen = false;
+}
+static void vcmd_screen_draw(void) {
+    char n[24], hint[112];
+    const vc_store_t *s = vc_stored(vc.sel);
+    snprintf(n, sizeof n, "%u/%u%s", vc.sel + 1u, VC_COUNT, s ? " OK" : "");
+    if (vc.st != VC_IDLE) snprintf(hint, sizeof hint, "%s", T(T_VC_SPEAK));
+    else if (vc.result[0]) snprintf(hint, sizeof hint, "%s%s%s", vc.result, vc.detail[0] ? " · " : "", vc.detail);
+    else snprintf(hint, sizeof hint, "%s", T(vc.probe ? T_VC_HINT_PROBE : T_VC_HINT_TEACH));
+    ui_demo(T(vc.probe ? T_VC_PROBE : T_VC_TITLE), n, vc.probe && vc.result[0] && vc.st == VC_IDLE ? vc.result : T(vc_name[vc.sel]),
+            hint, vc.st != VC_IDLE);
+}
+
 static void handle_input(const input_event_t *e) {
     last_input_ms = to_ms_since_boot(get_absolute_time());
     if (e->type == INPUT_TURN) printf("[INPUT] %s %+d\n", inputs_key_name(e->key), e->steps);
@@ -3375,6 +3610,7 @@ static void handle_input(const input_event_t *e) {
         return;
     }
     if (e->type == INPUT_RELEASE && swallow_release == (int)e->key) { swallow_release = -1; return; }
+    if (vc_key(e, false)) return;                 // VOLUME knob held: a voice command (0.15.0)
     if (e->type == INPUT_PRESS) return;           // actions happen on release (short/long known)
     bool hold = e->type == INPUT_RELEASE && e->held_ms >= INPUT_LONG_PRESS_MS;
 
@@ -4047,6 +4283,7 @@ int main(void) {
         PERF_PART(PS_CHIME, chime_service(now));
         PERF_PART(PS_SAY, say_service());
         PERF_PART(PS_TEST, test_service(now));
+        vc_service(now);
         PERF_PART(PS_BT, bt_service(now));
         PERF_PART(PS_NET, net_service(now));
         PERF_PART(PS_WEB_CMD, web_command());
