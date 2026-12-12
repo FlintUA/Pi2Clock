@@ -59,7 +59,7 @@ static int eval(const char *dir) {
         snprintf(p, sizeof p, "%s/cmd%u_0.wav", dir, c);
         if (!feat_of(p, &enrol[c][0])) break;
         for (unsigned t = 1; t < 3; ++t) { snprintf(p, sizeof p, "%s/cmd%u_%u.wav", dir, c, t); feat_of(p, &enrol[c][t]); }
-        for (unsigned t = 3; t < 3 + MAXT; ++t) { snprintf(p, sizeof p, "%s/cmd%u_%u.wav", dir, c, t); if (!feat_of(p, &test[c][t - 3])) break; ++ntest[c]; }
+        for (unsigned t = 3; t < 3 + MAXT; ++t) { snprintf(p, sizeof p, "%s/cmd%u_%u.wav", dir, c, t); if (!feat_of(p, &test[c][ntest[c]])) { FILE *f = fopen(p, "rb"); if (f) { fclose(f); printf("cmd%u take %u: no word (%u frames, %.0f..%.0f dB)\n", c, t, k.n, (double)k.lo_db, (double)k.hi_db); continue; } break; } ++ntest[c]; }
         ++ncmd;
     }
     for (unsigned c = 0; c < ncmd; ++c)
@@ -103,6 +103,25 @@ int main(int argc, char **argv) {
     CHECK(same < 0.01f, "a word matches itself");
     CHECK(slow < other, "the same word said slower is nearer than another word");
     CHECK(!word(&d, 300, 900, 0.0f, 200), "only noise is not a word");
+    // 0.15.5: clicks before and after the word in a 2.5 s window are not part of it
+    {
+        static int16_t w[KWS_RATE * 5 / 2];
+        unsigned n = sizeof w / sizeof w[0];
+        srand(2);
+        float ph = 0;
+        for (unsigned i = 0; i < n; ++i) {
+            float x = 200.0f * ((float)rand() / RAND_MAX - 0.5f);
+            unsigned s0 = KWS_RATE * 8u / 10u, len = KWS_RATE * 6u / 10u;
+            if (i >= s0 && i < s0 + len) { float t = (float)(i - s0) / len; ph += 2.0f * 3.14159265f * (300.0f + 600.0f * t) / KWS_RATE; x += 6000.0f * sinf(3.14159265f * t) * sinf(ph); }
+            if (i % (KWS_RATE / 3u) < 40u && (i < s0 - 2000u || i > s0 + len + 2000u)) x += (i & 1u) ? 9000.0f : -9000.0f;   // a click every 0.33 s
+            w[i] = (int16_t)x;
+        }
+        kws_feat_t f;
+        kws_begin(&k); kws_push(&k, w, n);
+        CHECK(kws_end(&k, &f), "word between clicks extracted");
+        printf("word between clicks: %u frames (kept %d..%d), word alone %u\n", f.n, k.kept_from, k.kept_to, a.n);
+        CHECK(f.n >= 25 && f.n <= 40, "clicks not kept: %u frames", f.n);
+    }
     if (argc > 1) eval(argv[1]);
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     puts("kws: all cases passed");

@@ -3035,6 +3035,7 @@ static void web_publish(uint64_t now) {
     player_out_why_t out_why = player_out_why(&out_rate);
     static uint64_t next_ms;
     static char json[WD_CLOCK_JSON];
+    const char *vc_json(void);
     if (!radio_ok || (now && now < next_ms)) return;
     if (!now) now = to_ms_since_boot(get_absolute_time());     // 0: at once (after a command)
     next_ms = now + 1000u;
@@ -3074,14 +3075,15 @@ static void web_publish(uint64_t now) {
     n += snprintf(json + n, sizeof json - (size_t)n,
                   "],\"music\":{\"on\":%s,\"playing\":%s,\"title\":%s,\"coll\":%s,\"pos\":%u,\"count\":%u,\"out\":\"%s\","
                   "\"sleep\":%u,\"sleep_preset\":%u},\"vol\":%u,\"bt\":{\"st\":%u,\"name\":%s,\"vol\":%u},\"bt_scan\":%s,"
-                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d,\"say\":%s,\"voice\":%s,\"cmd\":[%lu,%d],\"audio\":{\"out\":\"%s\",\"why\":\"%s\",\"rate\":%lu},\"fw\":\"%s %s %s\"}",
+                  "\"direct\":%s,\"ntp\":%s,\"up\":%lu,\"rev\":%lu,\"check\":%d,\"demo\":%d,%s\"say\":%s,\"voice\":%s,\"cmd\":[%lu,%d],\"audio\":{\"out\":\"%s\",\"why\":\"%s\",\"rate\":%lu},\"fw\":\"%s %s %s\"}",
                   mp.on ? "true" : "false", playing ? "true" : "false", title, coll, mp.play.pos + 1u, mp.play.count,
                   music_playing_now() ? (player_on_bt() ? "speaker" : "clock") : "",
                   mp.on ? music_sleep_minutes(&mp.sleep, now) : 0u,
                   mp.on && mp.sleep.preset < 5u ? (const unsigned[]){0u, 15u, 30u, 60u, 90u}[mp.sleep.preset] : 0u,   // minutes (0.12.2)
                   settings.volume, bts, bt, settings.bt_volume, bt_scan ? "true" : "false",
                   net.direct ? "true" : "false", ref.synced ? "true" : "false", (unsigned long)((now - boot_ms) / 1000u),
-                  (unsigned long)web_rev, screen == SCREEN_TEST ? (int)test.kind + 1 : 0, say.on ? "true" : "false", web_voice(now) ? "true" : "false",
+                  (unsigned long)web_rev, screen == SCREEN_TEST ? (int)test.kind + 1 : 0,
+                  screen == SCREEN_TEST && test.kind == TEST_VOICE && demo_scene >= 0 ? demo_scene + 1 : 0, vc_json(), say.on ? "true" : "false", web_voice(now) ? "true" : "false",
                   (unsigned long)web_cmd_id, web_cmd_result,
                   !player_active() ? "" : player_on_bt() ? "speaker" : "clock",
                   !player_active() ? "" : (const char *const[]){"route", "speaker", "no_speaker", "stalled", "rate"}[out_why],
@@ -3206,6 +3208,7 @@ static void web_command_run(char *c, uint32_t id) {
     uint32_t us = (uint32_t)(time_us_64() - t0);
     if (us > perf_cmd_max_us) { perf_cmd_max_us = us; snprintf(perf_cmd_slowest, sizeof perf_cmd_slowest, "%s", text); }
 }
+static bool vc_page(const char *c);
 static void web_command_run_inner(char *c, uint32_t id) {
     uint32_t saves0, failed0, max_us;
     settings_save_stats(&saves0, &failed0, &max_us);
@@ -3290,6 +3293,13 @@ static void web_command_run_inner(char *c, uint32_t id) {
             settings_save(&settings);
             if (mp.on) { music_select(iv); if (!audio_reserved()) music_play_current(); }
         } else ok = false;
+    } else if (!strncmp(c, "vc ", 3)) {                         // voice commands from the page (0.15.4)
+        ok = vc_page(c);
+    } else if (sscanf(c, "demo %u", &n) == 1) {                // Голос и сигналы from the page (0.15.3)
+        if (n < 1 || n > DS_COUNT) ok = false;
+        else { if (screen != SCREEN_TEST || test.kind != TEST_VOICE) test_start(TEST_VOICE); demo_play(n - 1u); }
+    } else if (!strcmp(c, "demo stop")) {
+        if (screen == SCREEN_TEST && test.kind == TEST_VOICE) demo_stop();
     } else if (sscanf(c, "check %15s", what) == 1) {            // the clock's Check tests from the page (0.12.1)
         static const char *const kinds[] = {"display", "keys", "leds", "sound", "card", "sensors", "voice", "mic"};
         int k = -1;
@@ -3381,7 +3391,12 @@ static struct {
     bool probe;                                  // there: recognise without acting
     unsigned sel, take;                          // there: the command taught, the next take
     char result[48], detail[48];
+    bool timed;                                  // started from the page: listens 2.5 s, no knob (0.15.4)
 } vc;
+// The last outcome for the page (0.15.4), as numbers: the page words it in its own language.
+typedef enum { VCR_NONE, VCR_NOTHING, VCR_TAKE, VCR_SAVED, VCR_SAVE_FAILED, VCR_PROBE, VCR_ALREADY, VCR_FORGOT, VCR_USED } vc_res_t;
+static struct { uint32_t seq; uint8_t kind, take; int8_t cmd; bool ok; float d, lim, next, spread; } vc_last;
+static void vc_note(vc_res_t kind) { vc_last.kind = (uint8_t)kind; ++vc_last.seq; }
 static kws_t vc_k;
 static kws_feat_t vc_f;
 static vc_store_t vc_pending;
@@ -3447,6 +3462,7 @@ static void vc_recognise(char *result, size_t rsize, char *detail, size_t dsize,
     if (limit > VC_LIMIT_MAX) limit = VC_LIMIT_MAX;
     bool ok = bc >= 0 && best <= limit && (second > 1e8f || best <= 0.88f * second);
     *cmd_out = ok ? bc : -1;
+    vc_last.cmd = (int8_t)bc; vc_last.ok = ok; vc_last.d = bc >= 0 ? best : 0; vc_last.lim = limit; vc_last.next = second < 1e8f ? second : 0;
     snprintf(result, rsize, "%s", ok ? T(vc_name[bc]) : T(T_VC_UNKNOWN));
     if (bc >= 0) snprintf(detail, dsize, T(T_VC_DETAIL_FMT), (double)best, (double)limit, second < 1e8f ? (double)second : 0.0);
     else snprintf(detail, dsize, "-");
@@ -3458,10 +3474,13 @@ static void web_command_run_inner(char *c, uint32_t id);
 static void vc_finish(void) {
     bool got = kws_end(&vc_k, &vc_f);
     vc_end_listen();
+    printf("[VOICE-CMD] heard %u frames, kept %d..%d, level %.0f..%.0f dB, lost %lu\n", vc_k.n, vc_k.kept_from, vc_k.kept_to,
+           (double)vc_k.lo_db, (double)vc_k.hi_db, (unsigned long)mic_capture_lost());
     vc.st = VC_IDLE;
     if (!got) {
         printf("[VOICE-CMD] no word heard (%u frames, lost %lu)\n", vc_k.n, (unsigned long)mic_capture_lost());
         snprintf(vc.result, sizeof vc.result, "%s", T(T_VC_NOTHING)); vc.detail[0] = 0;
+        vc_note(VCR_NOTHING);
         player_pattern(vc_beep_no, COUNT_OF(vc_beep_no), false, "voice beep");
         return;
     }
@@ -3471,6 +3490,7 @@ static void vc_finish(void) {
         vc_pending.take[vc.take] = vc_f;
         printf("[VOICE-CMD] %u (%s): take %u, %u frames\n", c + 1u, T(vc_name[c]), vc.take + 1u, vc_f.n);
         if (++vc.take < VC_TAKES) {
+            vc_last.cmd = (int8_t)c; vc_last.take = (uint8_t)vc.take; vc_note(VCR_TAKE);
             snprintf(vc.result, sizeof vc.result, T(T_VC_TAKE_FMT), vc.take, VC_TAKES);
             vc.detail[0] = 0;
             player_pattern(vc_beep_ok, COUNT_OF(vc_beep_ok), false, "voice beep");
@@ -3484,11 +3504,13 @@ static void vc_finish(void) {
         bool ok = vc_save(c, &vc_pending);
         snprintf(vc.result, sizeof vc.result, "%s", T(ok ? T_VC_SAVED : T_VC_SAVE_FAILED));
         snprintf(vc.detail, sizeof vc.detail, T(T_VC_INTRA_FMT), (double)intra);
+        vc_last.cmd = (int8_t)c; vc_last.spread = intra; vc_note(ok ? VCR_SAVED : VCR_SAVE_FAILED);
         player_pattern(ok ? vc_beep_ok : vc_beep_no, ok ? COUNT_OF(vc_beep_ok) : COUNT_OF(vc_beep_no), false, "voice beep");
         return;
     }
     int cmd;
     vc_recognise(vc.result, sizeof vc.result, vc.detail, sizeof vc.detail, &cmd);
+    vc_note(vc.in_screen ? VCR_PROBE : VCR_USED);
     if (cmd < 0) { player_pattern(vc_beep_no, COUNT_OF(vc_beep_no), false, "voice beep"); return; }
     if (vc.in_screen) { player_pattern(vc_beep_ok, COUNT_OF(vc_beep_ok), false, "voice beep"); return; }   // probe: nothing done
     // act: the music stays as the command wants it
@@ -3509,6 +3531,7 @@ static void vc_service(uint64_t now) {
         if (vc.in_screen && !vc.probe && vc.take == 0 && vc_stored(vc.sel)) {
             vc.down = false;
             snprintf(vc.result, sizeof vc.result, "%s", T(T_VC_ALREADY)); vc.detail[0] = 0;
+            vc_last.cmd = (int8_t)vc.sel; vc_note(VCR_ALREADY);
             player_pattern(vc_beep_no, COUNT_OF(vc_beep_no), false, "voice beep");
             return;
         }
@@ -3528,7 +3551,8 @@ static void vc_service(uint64_t now) {
     static int16_t chunk[512];
     unsigned n;
     while ((n = mic_read(chunk, COUNT_OF(chunk))) > 0) kws_push(&vc_k, chunk, n);
-    if (!vc.down || vc_k.n >= KWS_MAX_IN || now - vc.listen_ms > 4000u) vc_finish();
+    bool released = vc.timed ? now - vc.listen_ms >= 2500u : !vc.down;
+    if (released || vc_k.n >= KWS_MAX_IN || now - vc.listen_ms > 4000u) { vc_finish(); vc.timed = false; }
 }
 
 // The VOLUME knob: true when the event belongs to a voice command (the release after listening).
@@ -3565,11 +3589,58 @@ static void vcmd_screen_input(const input_event_t *e) {
     } else if (e->type == INPUT_RELEASE && e->key == KEY_ALARM && !vc.probe) {
         if (vc_stored(vc.sel)) vc_save(vc.sel, NULL);
         vc.take = 0; snprintf(vc.result, sizeof vc.result, "%s", T(T_VC_FORGOTTEN)); vc.detail[0] = 0;
+        vc_last.cmd = (int8_t)vc.sel; vc_note(VCR_FORGOT);
     }
 }
 static void vcmd_screen_stop(void) {
     if (vc.st != VC_IDLE) { vc_end_listen(); vc.st = VC_IDLE; }
-    vc.down = false; vc.in_screen = false;
+    vc.down = false; vc.in_screen = false; vc.timed = false;
+}
+
+// For /api/clock (0.15.4): what is taught (spread x10, -1 not taught), whether it listens, the last outcome.
+const char *vc_json(void) {
+    static char j[360];
+    int n = snprintf(j, sizeof j, "\"vc\":{\"busy\":%s,\"sel\":%u,\"take\":%u,\"probe\":%s,\"list\":[",
+                     vc.st != VC_IDLE ? "true" : "false", vc.sel + 1u, vc.take, vc.probe ? "true" : "false");
+    for (unsigned c = 0; c < VC_COUNT; ++c) {
+        const vc_store_t *s = vc_stored(c);
+        n += snprintf(j + n, sizeof j - (size_t)n, "%s%d", c ? "," : "", s ? (int)(s->intra * 10.0f + 0.5f) : -1);
+    }
+    snprintf(j + n, sizeof j - (size_t)n,
+             "],\"last\":{\"seq\":%lu,\"kind\":%u,\"cmd\":%d,\"ok\":%s,\"take\":%u,\"d\":%.2f,\"lim\":%.2f,\"next\":%.2f,\"spread\":%.1f}},",
+             (unsigned long)vc_last.seq, vc_last.kind, vc_last.cmd + 1, vc_last.ok ? "true" : "false", vc_last.take,
+             (double)vc_last.d, (double)vc_last.lim, (double)vc_last.next, (double)vc_last.spread);
+    return j;
+}
+
+// From the page (0.15.4): "vc teach N", "vc probe", "vc forget N". The clock opens its voice-command
+// screen, so the listening shows there ("Говорите..."); it listens 2.5 s after the beep, no knob.
+static bool vc_page(const char *c) {
+    unsigned n = 0;
+    bool teach = sscanf(c, "vc teach %u", &n) == 1, forget = sscanf(c, "vc forget %u", &n) == 1, probe = !strcmp(c, "vc probe");
+    if (!teach && !forget && !probe) return false;
+    if ((teach || forget) && (n < 1 || n > VC_COUNT)) return false;
+    if (vc.st != VC_IDLE) return false;                       // already listening
+    if (screen != SCREEN_TEST || test.kind != TEST_VCMD) test_start(TEST_VCMD);
+    vc.in_screen = true;
+    if (forget) {
+        vc.sel = n - 1u; vc.probe = false;
+        if (vc_stored(vc.sel)) vc_save(vc.sel, NULL);
+        vc.take = 0; snprintf(vc.result, sizeof vc.result, "%s", T(T_VC_FORGOTTEN)); vc.detail[0] = 0;
+        vc_last.cmd = (int8_t)vc.sel; vc_note(VCR_FORGOT);
+        return true;
+    }
+    if (teach) {
+        if (vc.sel != n - 1u || vc.probe) vc.take = 0;        // another command: its takes start again
+        vc.sel = n - 1u; vc.probe = false;
+        if (vc.take == 0 && vc_stored(vc.sel)) { vc_last.cmd = (int8_t)vc.sel; vc_note(VCR_ALREADY); return true; }
+    } else {
+        if (!vc_any()) return false;
+        vc.probe = true;
+    }
+    vc.timed = true;
+    vc.st = VC_WAIT; vc_begin(to_ms_since_boot(get_absolute_time()));
+    return true;
 }
 static void vcmd_screen_draw(void) {
     char n[24], hint[112];

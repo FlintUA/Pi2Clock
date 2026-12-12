@@ -77,6 +77,7 @@ button.ghost,a.ghost{border-color:transparent;background:transparent;color:var(-
 .btn.small,button.small{min-height:40px;padding:0 14px;font-size:var(--t-s)}
 button:disabled{opacity:.45;cursor:not-allowed}
 .row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vc-log{margin:6px 0 0;padding-left:20px;font-size:var(--t-s)}.vc-log li{margin:3px 0}#vc-list .col{gap:6px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .stack{display:grid;gap:10px}
 .mt{margin-top:12px}
@@ -118,7 +119,7 @@ form button.t-edit[aria-expanded=true]{background:var(--surface-2)}
 .t-ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
 form .presets button{min-height:44px;padding:0;font-size:var(--t-s)}
-form .presets button[aria-pressed=true]{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
+.demo button[aria-pressed=true],form .presets button[aria-pressed=true]{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
 .timer-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 12px}
 .timer-column{text-align:center}
 .timer-column>span{display:block;font-size:var(--t-xs);font-weight:650;color:var(--muted);margin-bottom:4px}
@@ -382,6 +383,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <a href="#/settings/sound"><span class="grow"><span class="label" data-t>Volume and outputs</span><span class="sub" id="si-sound"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
       <a href="#/settings/announce"><span class="grow"><span class="label" data-t>Signals and quiet mode</span><span class="sub" id="si-announce"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
       <a href="#/settings/display"><span class="grow"><span class="label" data-t>Display</span><span class="sub" id="si-display"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
+      <a href="#/settings/voice"><span class="grow"><span class="label" data-t>Voice commands</span><span class="sub" id="si-voice"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
     </nav>
     <h2 class="gtitle" data-t>Calendar</h2>
     <nav class="list">
@@ -569,7 +571,67 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <div class="row2"><button type="button" class="btn primary" data-cmd="check next" id="check-next" data-t>Next step</button>
         <button type="button" class="btn" data-cmd="check stop" id="check-stop" data-t>End check</button></div>
       <p class="hint" data-t>The test runs on the clock's screen, LEDs and speaker, as Settings → Check on the clock. Next step changes the picture, colour or sound; on the clock the TIMER knob does the same and a long press of 4-MINUS ends it.</p>
+    </div>
+    <div class="col">
+      <h2 class="gtitle" data-t>Voice and signals</h2>
+      <p class="hint" data-t>Every message and signal on demand, as Settings → Check → Voice and signals on the clock: the clock shows the caption, its LEDs the light signal. Nothing is changed; it sounds also in quiet mode.</p>
+      <span class="label" data-t>Time</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 1" data-t>Time now</button>
+        <button type="button" class="btn" data-cmd="demo 2" data-t>Hour with &quot;exactly&quot;</button>
+        <button type="button" class="btn" data-cmd="demo 3" data-t>Hour without &quot;exactly&quot;</button>
+        <button type="button" class="btn" data-cmd="demo 4" data-t>Midnight</button>
+        <button type="button" class="btn" data-cmd="demo 5" data-t>Today's date</button>
+        <button type="button" class="btn" data-cmd="demo 6" data-t>Next alarm</button>
+      </div>
+      <span class="label" data-t>Every hour</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 7" data-t>Chime: 5 strikes</button>
+        <button type="button" class="btn" data-cmd="demo 8" data-t>Double beep</button>
+        <button type="button" class="btn" data-cmd="demo 9" data-t>Half-hour signal</button>
+      </div>
+      <span class="label" data-t>Timer</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 10" data-t>Timer started</button>
+        <button type="button" class="btn" data-cmd="demo 11" data-t>Timer paused</button>
+        <button type="button" class="btn" data-cmd="demo 12" data-t>Timer resumed</button>
+        <button type="button" class="btn" data-cmd="demo 13" data-t>Timer cancelled</button>
+        <button type="button" class="btn" data-cmd="demo 14" data-t>Timer finished</button>
+        <button type="button" class="btn" data-cmd="demo 15" data-t>Timer signal</button>
+      </div>
+      <span class="label" data-t>Alarm and birthday</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 16" data-t>Alarm ringing</button>
+        <button type="button" class="btn" data-cmd="demo 17" data-t>Alarm snoozed</button>
+        <button type="button" class="btn" data-cmd="demo 18" data-t>Birthday</button>
+      </div>
+      <span class="label" data-t>Confirmations</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 19" data-t>Quiet mode on</button>
+        <button type="button" class="btn" data-cmd="demo 20" data-t>Quiet mode off</button>
+        <button type="button" class="btn" data-cmd="demo 21" data-t>Speaker connected</button>
+        <button type="button" class="btn" data-cmd="demo 22" data-t>Speaker disconnected</button>
+        <button type="button" class="btn" data-cmd="demo 23" data-t>Wi-Fi connected</button>
+        <button type="button" class="btn" data-cmd="demo 24" data-t>Access point on</button>
+        <button type="button" class="btn" data-cmd="demo 25" data-t>Wi-Fi unavailable</button>
+      </div>
+      <div class="row2"><button type="button" class="btn" data-cmd="demo stop" id="demo-stop" data-t>Stop</button>
+        <button type="button" class="btn" data-cmd="check stop" data-t>End check</button></div>
     </div></div>
+  </section>
+
+  <section class="view" data-view="s-voice" hidden>
+    <div class="vhead"><a class="back" href="#/settings"><svg class="i"><use href="#i-back"/></svg><span data-t>Settings</span></a></div>
+    <h1 data-t>Voice commands</h1>
+    <p id="vc-state" class="label" role="status"></p>
+    <div class="list" id="vc-list"></div>
+    <h2 class="gtitle" data-t>Try</h2>
+    <div class="list"><div class="col">
+      <button type="button" class="btn primary" id="vc-probe" data-t>Try a command</button>
+      <ol class="vc-log" id="vc-log"></ol>
+      <p class="hint" data-t>The clock beeps and listens 2.5 s: say the command towards the clock. Nothing is done here, it only shows what was understood: the distance, the limit and the next command. A distance under the limit, and clearly below the next command, is understood.</p>
+    </div></div>
+    <p class="note" data-t>Each command is taught three times in your own voice: Record, then after the beep say it towards the clock, three times. On the clock: hold the volume knob, wait for the beep, speak, release. Only results leave the clock, never sound. To teach a command again, forget it first.</p>
   </section>
 
   <section class="view" data-view="s-about" hidden>
@@ -831,6 +893,62 @@ const UI_TEXT=[
   ["Searching…","Поиск…","Suche…"],
   ["Seconds","Секунды","Sekunden"],
   ["Sensors","Датчики","Sensoren"],
+  ["Try","Проба","Probe"],
+  ["Try a command","Проверить команду","Befehl probieren"],
+  ["The clock beeps and listens 2.5 s: say the command towards the clock. Nothing is done here, it only shows what was understood: the distance, the limit and the next command. A distance under the limit, and clearly below the next command, is understood.","Часы пискнут и слушают 2,5 с: скажите команду в сторону часов. Здесь ничего не выполняется, только показывается, что понято: расстояние, порог и следующая команда. Понято, если расстояние ниже порога и заметно меньше, чем у следующей команды.","Die Uhr piept und hört 2,5 s zu: den Befehl zur Uhr hin sagen. Hier wird nichts ausgeführt, nur gezeigt, was verstanden wurde: Abstand, Grenze und nächster Befehl. Verstanden ist, was unter der Grenze und deutlich unter dem nächsten Befehl liegt."],
+  ["Each command is taught three times in your own voice: Record, then after the beep say it towards the clock, three times. On the clock: hold the volume knob, wait for the beep, speak, release. Only results leave the clock, never sound. To teach a command again, forget it first.","Каждую команду учат три раза своим голосом: «Записать», после писка сказать её в сторону часов, и так три раза. На часах: зажать ручку громкости, дождаться писка, сказать, отпустить. Из часов уходят только результаты, звук — никогда. Чтобы переучить команду, сначала сотрите её.","Jeder Befehl wird dreimal mit der eigenen Stimme gelernt: Aufnehmen, nach dem Piep zur Uhr hin sagen, dreimal. An der Uhr: Lautstärkeknopf halten, Piep abwarten, sprechen, loslassen. Nur Ergebnisse verlassen die Uhr, nie Ton. Um einen Befehl neu zu lernen, ihn erst löschen."],
+  ["Play music","Включи плеер","Musik an"],
+  ["Next track","Следующий трек","Nächster Titel"],
+  ["What time is it","Который час","Wie spät ist es"],
+  ["What's the date","Какое число","Welches Datum"],
+  ["Start the timer","Запусти таймер","Timer starten"],
+  ["Nothing heard","Ничего не слышно","Nichts gehört"],
+  ["{c}: take {k} of 3","{c}: запись {k} из 3","{c}: Aufnahme {k} von 3"],
+  ["{c}: saved, spread {s}","{c}: сохранено, разброс {s}","{c}: gespeichert, Streuung {s}"],
+  ["{c}: not saved","{c}: не сохранилось","{c}: nicht gespeichert"],
+  ["{c} is taught already; forget it first","{c} уже обучена; сначала сотрите","{c} ist schon gelernt; erst löschen"],
+  ["{c}: forgotten","{c}: стёрта","{c}: gelöscht"],
+  ["Not understood","Не понял","Nicht verstanden"],
+  ["distance {d} of {l}","расстояние {d} из {l}","Abstand {d} von {l}"],
+  ["next {n}","следующая {n}","nächster {n}"],
+  ["nearest: {c}","ближе всего: {c}","am nächsten: {c}"],
+  ["on the clock","на часах","an der Uhr"],
+  ["{n} of 8 taught","Обучено {n} из 8","{n} von 8 gelernt"],
+  ["None taught","Ни одной не обучено","Keiner gelernt"],
+  ["The clock listens: speak now","Часы слушают — говорите","Die Uhr hört zu: jetzt sprechen"],
+  ["Taught, spread {s}","Обучена, разброс {s}","Gelernt, Streuung {s}"],
+  ["Take {k} of 3 recorded","Записано {k} из 3","{k} von 3 aufgenommen"],
+  ["Not taught","Не обучена","Nicht gelernt"],
+  ["Record take {k}","Записать {k}-й раз","Aufnahme {k}"],
+  ["Record","Записать","Aufnehmen"],
+  ["Every hour","Каждый час","Jede Stunde"],
+  ["Alarm and birthday","Будильник и день рождения","Wecker und Geburtstag"],
+  ["Confirmations","Подтверждения","Bestätigungen"],
+  ["Time now","Время сейчас","Uhrzeit jetzt"],
+  ["Hour with \"exactly\"","Час с «ровно»","Stunde mit „genau“"],
+  ["Hour without \"exactly\"","Час без «ровно»","Stunde ohne „genau“"],
+  ["Midnight","Полночь","Mitternacht"],
+  ["Chime: 5 strikes","Бой: 5 ударов","Schlag: 5 Schläge"],
+  ["Timer started","Таймер запущен","Timer gestartet"],
+  ["Timer paused","Таймер на паузе","Timer pausiert"],
+  ["Timer resumed","Таймер продолжен","Timer fortgesetzt"],
+  ["Timer cancelled","Таймер отменён","Timer abgebrochen"],
+  ["Timer finished","Таймер завершён","Timer abgelaufen"],
+  ["Timer signal","Сигнал таймера","Timersignal"],
+  ["Alarm ringing","Звонок будильника","Wecker klingelt"],
+  ["Alarm snoozed","Будильник отложен","Wecker verschoben"],
+  ["Birthday","День рождения","Geburtstag"],
+  ["Quiet mode on","Тихий режим вкл.","Ruhemodus an"],
+  ["Quiet mode off","Тихий режим выкл.","Ruhemodus aus"],
+  ["Speaker connected","Колонка подключена","Lautsprecher verbunden"],
+  ["Speaker disconnected","Колонка отключена","Lautsprecher getrennt"],
+  ["Wi-Fi connected","Wi-Fi подключён","WLAN verbunden"],
+  ["Access point on","Точка доступа вкл.","Zugangspunkt an"],
+  ["Wi-Fi unavailable","Wi-Fi недоступен","WLAN nicht verfügbar"],
+  ["Voice and signals","Голос и сигналы","Stimme und Signale"],
+  ["Every message and signal on demand, as Settings → Check → Voice and signals on the clock: the clock shows the caption, its LEDs the light signal. Nothing is changed; it sounds also in quiet mode.","Любое сообщение и сигнал по запросу, как «Проверка → Голос и сигналы» на часах: часы показывают подпись, светодиоды — световой сигнал. Ничего не меняется; звучит и в тихом режиме.","Jede Meldung und jedes Signal auf Abruf, wie Einstellungen → Prüfung → Stimme und Signale an der Uhr: die Uhr zeigt die Beschriftung, die LEDs das Lichtsignal. Nichts wird geändert; es klingt auch im Ruhemodus."],
+  ["Microphone","Микрофон","Mikrofon"],
+  ["Voice commands","Голосовые команды","Sprachbefehle"],
   ["Sent to the clock","Отправлено на часы","An die Uhr gesendet"],
   ["Set date and time","Установить дату и время","Datum und Uhrzeit stellen"],
   ["Set {t}","Установить {t}","{t} einstellen"],
@@ -1072,7 +1190,7 @@ darkQuery.addEventListener?.("change",()=>{if(theme==="system")applyTheme();});
 
 /* ---------- views: hash routes keep Back inside the page (as G1) ---------- */
 const settingViews={sound:"s-sound",announce:"s-announce",display:"s-display",birthdays:"s-birthdays",time:"s-time",
-  bluetooth:"s-bluetooth",network:"s-network",check:"s-check",about:"s-about"};
+  bluetooth:"s-bluetooth",network:"s-network",check:"s-check",about:"s-about",voice:"s-voice"};
 let editSlot=0;
 function route(){
   const parts=(location.hash || "#/").slice(2).split("/");
@@ -1111,13 +1229,15 @@ const rendered=new Map();   // key -> signature, so lists are rebuilt only when 
 function changed(key,value){const signature=JSON.stringify(value);if(rendered.get(key)===signature)return false;rendered.set(key,signature);return true;}
 function render(){
   renderWindow();renderUrgent();renderTimer();renderAlarms();renderPlayer();renderFooter();
-  renderSettings();renderBirthdays();renderSpeakers();renderNetwork();renderAbout();renderCheck();
+  renderSettings();renderBirthdays();renderSpeakers();renderNetwork();renderAbout();renderCheck();renderVoice();
 }
 function renderCheck(){
   if(view!=="s-check" || !L)return;
-  const names=[T("Display"),T("Keys"),T("LEDs"),T("Sound"),T("Card"),T("Sensors")];
-  setText("check-state",L.check?T("Running on the clock: {t}",{t:names[L.check-1]}):T("No check running"));
-  $("#check-next").disabled=!L.check;$("#check-stop").disabled=!L.check;
+  const names=[T("Display"),T("Keys"),T("LEDs"),T("Sound"),T("Card"),T("Sensors"),T("Voice and signals"),T("Microphone"),T("Voice commands")];
+  setText("check-state",L.check?T("Running on the clock: {t}",{t:names[L.check-1]||"?"}):T("No check running"));
+  $("#check-next").disabled=!L.check||L.check>=7;$("#check-stop").disabled=!L.check;
+  for(const b of $$(".demo button"))b.setAttribute("aria-pressed",String(b.dataset.cmd==="demo "+(L.demo||0)));   // the scene sounding (0.15.3)
+  $("#demo-stop").disabled=!L.demo;
 }
 function renderWindow(){
   setText("net-text",!L?"":L.direct?T("Direct"):T("Home"));
@@ -1509,6 +1629,52 @@ $("#wifi-add").addEventListener("click",async()=>{
     if(r.ok){$("#wifi-password").value="";say(T("The clock tries the network now."));setTimeout(()=>loadWifi().then(render),800);}
     else say(T("Not accepted: {e}",{e:r.error}));}catch{say(T("The clock does not answer."));}
 });
+
+
+/* voice commands (0.15.4): taught on the clock or here, the sound never leaves the clock */
+const VC_NAMES=["Play music","Stop","Next track","What time is it","What's the date","Start the timer","Quiet mode","Next alarm"];
+let vcSeq=-1;const vcLog=[];
+function vcName(n){return n>=1 && n<=8?T(VC_NAMES[n-1]):"-";}
+function vcNote(v){
+  if(!v || !v.last || v.last.seq===vcSeq)return;
+  const first=vcSeq<0;vcSeq=v.last.seq;if(first)return;
+  const l=v.last;let text="";
+  if(l.kind===1)text=T("Nothing heard");
+  else if(l.kind===2)text=T("{c}: take {k} of 3",{c:vcName(l.cmd),k:l.take});
+  else if(l.kind===3)text=T("{c}: saved, spread {s}",{c:vcName(l.cmd),s:l.spread.toFixed(1)});
+  else if(l.kind===4)text=T("{c}: not saved",{c:vcName(l.cmd)});
+  else if(l.kind===6)text=T("{c} is taught already; forget it first",{c:vcName(l.cmd)});
+  else if(l.kind===7)text=T("{c}: forgotten",{c:vcName(l.cmd)});
+  else if(l.kind===5 || l.kind===8){
+    text=(l.ok?vcName(l.cmd):T("Not understood"))+" · "+T("distance {d} of {l}",{d:l.d.toFixed(1),l:l.lim.toFixed(1)})+
+      (l.next?" · "+T("next {n}",{n:l.next.toFixed(1)}):"")+(l.ok?"":" ("+T("nearest: {c}",{c:vcName(l.cmd)})+")")+(l.kind===8?" · "+T("on the clock"):"");
+    vcLog.unshift(text);vcLog.length=Math.min(vcLog.length,5);
+  }
+  if(text)say(text);
+}
+function renderVoice(){
+  const v=L && L.vc;
+  if(v){const n=v.list.filter(x=>x>=0).length;setText("si-voice",n?T("{n} of 8 taught",{n}):T("None taught"));vcNote(v);}
+  if(view!=="s-voice" || !v)return;
+  setText("vc-state",v.busy?T("The clock listens: speak now"):"");
+  const list=$("#vc-list");
+  if(list.children.length!==8){list.textContent="";
+    for(let i=0;i<8;i++){const row=document.createElement("div");row.className="col";
+      row.innerHTML='<span class="label"></span><span class="sub"></span><div class="row2"><button type="button" class="btn" data-a="rec"></button><button type="button" class="btn" data-a="forget"></button></div>';
+      row.querySelector('[data-a="rec"]').addEventListener("click",()=>cmd("vc teach "+(i+1),true));
+      row.querySelector('[data-a="forget"]').addEventListener("click",()=>{if(confirm(T("Forget {name}?",{name:vcName(i+1)})))cmd("vc forget "+(i+1),true);});
+      list.appendChild(row);}}
+  [...list.children].forEach((row,i)=>{
+    const spread=v.list[i], taught=spread>=0, busy=v.busy, mine=!taught && v.sel===i+1 && !v.probe && v.take>0;
+    row.querySelector(".label").textContent=vcName(i+1);
+    row.querySelector(".sub").textContent=taught?T("Taught, spread {s}",{s:(spread/10).toFixed(1)}):mine?T("Take {k} of 3 recorded",{k:v.take}):T("Not taught");
+    const rec=row.querySelector('[data-a="rec"]');rec.textContent=mine?T("Record take {k}",{k:v.take+1}):T("Record");rec.disabled=busy||taught;
+    const f=row.querySelector('[data-a="forget"]');f.textContent=T("Forget");f.disabled=busy||!taught;
+  });
+  $("#vc-probe").disabled=v.busy||!v.list.some(x=>x>=0);
+  const log=$("#vc-log");log.textContent="";for(const t of vcLog){const li=document.createElement("li");li.textContent=t;log.appendChild(li);}
+}
+$("#vc-probe").addEventListener("click",()=>cmd("vc probe",true));
 
 /* about */
 function renderAbout(){
