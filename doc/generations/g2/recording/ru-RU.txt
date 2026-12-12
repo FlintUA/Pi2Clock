@@ -496,8 +496,8 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 245  phrases/sound.disabled.wav             —  Звук выключен.
 246  phrases/sound.night_mode_on.wav        —  Ночной режим включён.
 247  phrases/sound.night_mode_off.wav       —  Ночной режим выключен.
-248  phrases/sound.silent_mode_on.wav       —  Тихий режим включён.
-249  phrases/sound.silent_mode_off.wav      —  Тихий режим выключен.
+248  phrases/sound.silent_mode_on.wav       —  Тихий режим активирован.
+249  phrases/sound.silent_mode_off.wav      —  Тихий режим деактивирован.
 250  phrases/system.ready.wav               —  Часы готовы к работе.
 251  phrases/system.first_setup.wav         —  Первоначальная настройка часов.
 252  phrases/system.language_selected.wav   —  Выбран русский язык.

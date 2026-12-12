@@ -220,7 +220,7 @@ def ru_sections():
         [("phrases/%s.wav" % e, t, n) for e, t, n in [
             ("sound.enabled", "Звук включён.", ""), ("sound.disabled", "Звук выключен.", ""),
             ("sound.night_mode_on", "Ночной режим включён.", ""), ("sound.night_mode_off", "Ночной режим выключен.", ""),
-            ("sound.silent_mode_on", "Тихий режим включён.", ""), ("sound.silent_mode_off", "Тихий режим выключен.", ""),
+            ("sound.silent_mode_on", "Тихий режим активирован.", ""), ("sound.silent_mode_off", "Тихий режим деактивирован.", ""),
             ("system.ready", "Часы готовы к работе.", ""), ("system.first_setup", "Первоначальная настройка часов.", ""),
             ("system.language_selected", "Выбран русский язык.", ""), ("system.settings_saved", "Настройки сохранены.", ""),
             ("system.cancelled", "Отменено.", ""), ("system.error", "Ошибка.", ""),

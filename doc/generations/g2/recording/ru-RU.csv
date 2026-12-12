@@ -408,8 +408,8 @@ no,path,text,note,section
 245,phrases/sound.disabled.wav,Звук выключен.,,ЗВУК И СИСТЕМА
 246,phrases/sound.night_mode_on.wav,Ночной режим включён.,,ЗВУК И СИСТЕМА
 247,phrases/sound.night_mode_off.wav,Ночной режим выключен.,,ЗВУК И СИСТЕМА
-248,phrases/sound.silent_mode_on.wav,Тихий режим включён.,,ЗВУК И СИСТЕМА
-249,phrases/sound.silent_mode_off.wav,Тихий режим выключен.,,ЗВУК И СИСТЕМА
+248,phrases/sound.silent_mode_on.wav,Тихий режим активирован.,,ЗВУК И СИСТЕМА
+249,phrases/sound.silent_mode_off.wav,Тихий режим деактивирован.,,ЗВУК И СИСТЕМА
 250,phrases/system.ready.wav,Часы готовы к работе.,,ЗВУК И СИСТЕМА
 251,phrases/system.first_setup.wav,Первоначальная настройка часов.,,ЗВУК И СИСТЕМА
 252,phrases/system.language_selected.wav,Выбран русский язык.,,ЗВУК И СИСТЕМА
