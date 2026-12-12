@@ -445,8 +445,9 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
         <label class="col"><span class="label" data-t>On the hour</span><select name="chime"><option value="0" data-t>Off</option><option value="1" data-t>Clock chime</option><option value="2" data-t>Double beep</option><option value="3" data-t>Voice</option></select></label>
         <label class="toggle"><span data-t>Melody before the strikes</span><input name="chime_melody" type="checkbox"></label>
         <label class="toggle"><span data-t>Signal on the half-hour</span><input name="half" type="checkbox"></label>
-        <label class="col"><span class="slider-title"><span data-t>Chime volume</span><output data-out="chime_vol"></output></span>
-          <input name="chime_vol" type="range" min="0" max="20" step="1" data-unit="x5%"></label>
+        <label class="col"><span class="slider-title"><span data-t>Signal volume</span><output data-out="chime_vol"></output></span>
+          <input name="chime_vol" type="range" min="0" max="20" step="1" data-unit="x5%">
+          <p class="hint" data-t>Hourly chime, half-hour signal and the hour spoken.</p></label>
         <label class="col"><span class="label" data-t>Voice messages</span><select name="voice"><option value="2" data-t>All: every timer action</option><option value="1" data-t>Important: timer finished</option><option value="0" data-t>Off</option></select></label>
       </div>
       <h2 class="gtitle" data-t>Quiet hours</h2>
@@ -653,7 +654,8 @@ const UI_TEXT=[
   ["Change","Изменить","Ändern"],
   ["Changes discarded","Изменения отменены","Änderungen verworfen"],
   ["Check","Проверка","Prüfung"],
-  ["Chime volume","Громкость боя","Lautstärke des Stundenschlags"],
+  ["Signal volume","Громкость сигналов","Signallautstärke"],
+  ["Hourly chime, half-hour signal and the hour spoken.","Бой, сигнал в полчаса и час голосом.","Stundenschlag, Halbstundensignal und die gesprochene Stunde."],
   ["Choose a duration","Выберите длительность","Dauer wählen"],
   ["Choose a track","Выберите трек","Titel wählen"],
   ["Choose at least one day","Выберите хотя бы один день","Mindestens einen Tag wählen"],
