@@ -25,6 +25,8 @@ typedef struct {                   // the extractor of one utterance (about 8 KB
     unsigned n;
     float e[KWS_MAX_IN];           // log energy per frame
     float m[KWS_MAX_IN][KWS_COEF];
+    int kept_from, kept_to;        // the frames kept by kws_end (for the log), -1 none
+    float lo_db, hi_db;
 } kws_t;
 
 void kws_init(void);                                   // tables (once)

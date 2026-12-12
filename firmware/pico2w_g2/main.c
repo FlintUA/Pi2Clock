@@ -3474,6 +3474,8 @@ static void web_command_run_inner(char *c, uint32_t id);
 static void vc_finish(void) {
     bool got = kws_end(&vc_k, &vc_f);
     vc_end_listen();
+    printf("[VOICE-CMD] heard %u frames, kept %d..%d, level %.0f..%.0f dB, lost %lu\n", vc_k.n, vc_k.kept_from, vc_k.kept_to,
+           (double)vc_k.lo_db, (double)vc_k.hi_db, (unsigned long)mic_capture_lost());
     vc.st = VC_IDLE;
     if (!got) {
         printf("[VOICE-CMD] no word heard (%u frames, lost %lu)\n", vc_k.n, (unsigned long)mic_capture_lost());

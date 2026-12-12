@@ -99,10 +99,24 @@ bool kws_end(kws_t *k, kws_feat_t *out) {
     if (hi - lo < 12.0f) return false;                          // no word: only noise
     float thr = lo + 0.35f * (hi - lo);
     if (thr < hi - 40.0f) thr = hi - 40.0f;
-    int a = -1, b = -1;
-    for (unsigned i = 0; i < k->n; ++i) if (k->e[i] >= thr) { if (a < 0) a = (int)i; b = (int)i; }
+    k->lo_db = lo; k->hi_db = hi; k->kept_from = k->kept_to = -1;
+    // 0.15.5: the loudest stretch of speech, not everything from the first to the last loud frame. Taken
+    // from the page, the 2.5 s window often kept all 100 frames: short loud bits (clicks, the radio,
+    // a breath) before or after the word were counted as speech. Stretches less than 0.2 s apart are one
+    // phrase ("следующий | трек"); a stretch of one or two frames alone is not speech.
+    int a = -1, b = -1; float best = 0;
+    for (unsigned i = 0; i < k->n;) {
+        if (k->e[i] < thr) { ++i; continue; }
+        unsigned s = i, e = i, gap = 0; float sum = 0;
+        for (unsigned j = i; j < k->n && gap <= 10u; ++j) {
+            if (k->e[j] >= thr) { e = j; gap = 0; sum += k->e[j] - thr; } else ++gap;
+        }
+        if (e - s + 1u >= 3u && sum > best) { best = sum; a = (int)s; b = (int)e; }
+        i = e + 1u;
+    }
     if (a < 0) return false;
     a = a > 2 ? a - 2 : 0; b = b + 2 < (int)k->n ? b + 2 : (int)k->n - 1;  // keep the soft edges
+    k->kept_from = a; k->kept_to = b;
     unsigned n = (unsigned)(b - a + 1);
     if (n < 12u) return false;                                  // under 0.25 s: not a command
     if (n > KWS_MAX_FRAMES) n = KWS_MAX_FRAMES;
