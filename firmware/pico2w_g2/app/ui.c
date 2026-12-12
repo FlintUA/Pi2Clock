@@ -578,22 +578,20 @@ static void fit_text(char *out, unsigned size, const char *text, int max_w) {
     memcpy(out, text, n); memcpy(out + n, "..", 3);
 }
 
-// The caption at double size, for the camera: drawn small at the top, read back from the frame buffer
-// and drawn again with 2x2 pixels (single size if it would not fit).
+// The caption at double size, for the camera: drawn small in the top rows, then read back from the frame
+// buffer into rows y.. with 2x2 pixels (no copy: the two areas do not overlap; y must be at least 13).
+// Single size if it would not fit.
 static void text_x2(int y, const char *text, uint8_t grey) {
     int w = text_width_small(text);
+    fb_clear(0);
     if (w * 2 > OLED_W - 4) { centered(y + 6, text, grey); return; }
-    static uint8_t band[13][OLED_W];
-    fb_clear(0);
     fb_text_small(0, 0, text, 15);
-    for (int r = 0; r < 13; ++r) for (int x = 0; x < w; ++x) {
-        uint8_t b = oled_fb[r * (OLED_W / 2) + x / 2];
-        band[r][x] = x & 1 ? b & 15 : b >> 4;
-    }
-    fb_clear(0);
     int x0 = (OLED_W - 2 * w) / 2;
-    for (int r = 0; r < 13; ++r) for (int x = 0; x < w; ++x)
-        if (band[r][x]) fb_rect(x0 + 2 * x, y + 2 * r, 2, 2, (uint8_t)(band[r][x] * grey / 15));
+    for (int r = 0; r < 13; ++r) for (int x = 0; x < w; ++x) {
+        uint8_t b = oled_fb[r * (OLED_W / 2) + x / 2], v = x & 1 ? b & 15 : b >> 4;
+        if (v) fb_rect(x0 + 2 * x, y + 2 * r, 2, 2, (uint8_t)(v * grey / 15));
+    }
+    fb_rect(0, 0, OLED_W, 13, 0);
 }
 
 void ui_demo(const char *title, const char *counter, const char *caption, const char *hint, bool playing) {
