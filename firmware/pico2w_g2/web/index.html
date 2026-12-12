@@ -393,21 +393,12 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <a href="#/settings/bluetooth"><span class="grow"><span class="label" data-t>Bluetooth speakers</span><span class="sub" id="si-bluetooth"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
       <a href="#/settings/network"><span class="grow"><span class="label" data-t>Wi-Fi and Direct</span><span class="sub" id="si-network"></span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
     </nav>
-    <h2 class="gtitle" data-t>System</h2>
-    <nav class="list">
-      <a href="#/settings/check"><span class="grow"><span class="label" data-t>Check</span><span class="sub" data-t>Display, keys, LEDs, sound, card, sensors</span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
-      <a href="#/settings/about"><span class="grow"><span class="label" data-t>About and status</span><span class="sub" id="si-about">Pi2Clock G2</span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
-    </nav>
     <h2 class="gtitle" data-t>Language</h2>
     <div class="list">
       <label class="col"><span class="label" data-t>Clock language</span><span class="sub" data-t>Menus and messages on the clock</span>
-        <select name="lang" form="settings-form"><option value="0" data-t>Russian</option><option value="1" data-t>German</option><option value="2" data-t>English</option></select></label>
-      <div class="col"><span class="label" data-t>Page language</span><span class="sub" data-t>Only in this browser</span>
-        <div class="seg" role="radiogroup" aria-label="Page language" data-ta>
-          <input type="radio" name="ui-lang" id="lang-en" value="en"><label for="lang-en" lang="en">English</label>
-          <input type="radio" name="ui-lang" id="lang-ru" value="ru"><label for="lang-ru" lang="ru">Русский</label>
-          <input type="radio" name="ui-lang" id="lang-de" value="de"><label for="lang-de" lang="de">Deutsch</label>
-        </div></div>
+        <select name="lang" form="settings-form"><option value="0" lang="ru">Русский</option><option value="1" lang="de">Deutsch</option><option value="2" lang="en">English</option></select></label>
+      <label class="col"><span class="label" data-t>Page language</span><span class="sub" data-t>Only in this browser</span>
+        <select id="ui-lang"><option value="ru" lang="ru">Русский</option><option value="de" lang="de">Deutsch</option><option value="en" lang="en">English</option></select></label>
     </div>
     <h2 class="gtitle" data-t>This browser</h2>
     <div class="list">
@@ -419,6 +410,11 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
         </div></div>
     </div>
     <p class="note" data-t>Saved only in this browser.</p>
+    <h2 class="gtitle" data-t>System</h2>
+    <nav class="list">
+      <a href="#/settings/check"><span class="grow"><span class="label" data-t>Check</span><span class="sub" data-t>Display, keys, LEDs, sound, card, sensors</span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
+      <a href="#/settings/about"><span class="grow"><span class="label" data-t>About and status</span><span class="sub" id="si-about">Pi2Clock G2</span></span><svg class="i s chev"><use href="#i-chev"/></svg></a>
+    </nav>
   </section>
 
   <form id="settings-form" onsubmit="return false">
@@ -1062,7 +1058,7 @@ function applyStatic(){
 function setLanguage(value){
   language=["en","ru","de"].includes(value)?value:"en";
   applyStatic();fillStaticOptions();
-  for(const radio of $$('[name="ui-lang"]'))radio.checked=radio.value===language;
+  $("#ui-lang").value=language;
   rendered.clear();render();
 }
 const darkQuery=matchMedia("(prefers-color-scheme: dark)");
@@ -1556,7 +1552,7 @@ $("#f-speaker").addEventListener("click",()=>{rendered.delete("speakers");render
 $("#f-settings").addEventListener("click",()=>{location.hash=view==="settings"?"#/":"#/settings";});
 for(const dialog of $$("dialog"))dialog.addEventListener("click",event=>{if(event.target===dialog || event.target.closest("[data-close]"))dialog.close();});
 for(const radio of $$('[name="ui-theme"]'))radio.addEventListener("change",()=>{theme=radio.value;store.set("theme",theme);applyTheme();});
-for(const radio of $$('[name="ui-lang"]'))radio.addEventListener("change",()=>{store.set("lang",radio.value);setLanguage(radio.value);});
+$("#ui-lang").addEventListener("change",e=>{store.set("lang",e.target.value);setLanguage(e.target.value);});   // a list, like the clock's language (0.14.6)
 feedback.addEventListener("click",()=>feedback.classList.toggle("full"));
 
 theme=store.get("theme") || "system";if(!["light","dark","system"].includes(theme))theme="system";applyTheme();
