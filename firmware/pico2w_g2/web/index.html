@@ -118,7 +118,7 @@ form button.t-edit[aria-expanded=true]{background:var(--surface-2)}
 .t-ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
 form .presets button{min-height:44px;padding:0;font-size:var(--t-s)}
-form .presets button[aria-pressed=true]{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
+.demo button[aria-pressed=true],form .presets button[aria-pressed=true]{background:var(--accent-fill);border-color:var(--accent-fill);color:var(--accent-ink)}
 .timer-picker{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 12px}
 .timer-column{text-align:center}
 .timer-column>span{display:block;font-size:var(--t-xs);font-weight:650;color:var(--muted);margin-bottom:4px}
@@ -569,6 +569,52 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <div class="row2"><button type="button" class="btn primary" data-cmd="check next" id="check-next" data-t>Next step</button>
         <button type="button" class="btn" data-cmd="check stop" id="check-stop" data-t>End check</button></div>
       <p class="hint" data-t>The test runs on the clock's screen, LEDs and speaker, as Settings → Check on the clock. Next step changes the picture, colour or sound; on the clock the TIMER knob does the same and a long press of 4-MINUS ends it.</p>
+    </div>
+    <div class="col">
+      <h2 class="gtitle" data-t>Voice and signals</h2>
+      <p class="hint" data-t>Every message and signal on demand, as Settings → Check → Voice and signals on the clock: the clock shows the caption, its LEDs the light signal. Nothing is changed; it sounds also in quiet mode.</p>
+      <span class="label" data-t>Time</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 1" data-t>Time now</button>
+        <button type="button" class="btn" data-cmd="demo 2" data-t>Hour with &quot;exactly&quot;</button>
+        <button type="button" class="btn" data-cmd="demo 3" data-t>Hour without &quot;exactly&quot;</button>
+        <button type="button" class="btn" data-cmd="demo 4" data-t>Midnight</button>
+        <button type="button" class="btn" data-cmd="demo 5" data-t>Today's date</button>
+        <button type="button" class="btn" data-cmd="demo 6" data-t>Next alarm</button>
+      </div>
+      <span class="label" data-t>Every hour</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 7" data-t>Chime: 5 strikes</button>
+        <button type="button" class="btn" data-cmd="demo 8" data-t>Double beep</button>
+        <button type="button" class="btn" data-cmd="demo 9" data-t>Half-hour signal</button>
+      </div>
+      <span class="label" data-t>Timer</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 10" data-t>Timer started</button>
+        <button type="button" class="btn" data-cmd="demo 11" data-t>Timer paused</button>
+        <button type="button" class="btn" data-cmd="demo 12" data-t>Timer resumed</button>
+        <button type="button" class="btn" data-cmd="demo 13" data-t>Timer cancelled</button>
+        <button type="button" class="btn" data-cmd="demo 14" data-t>Timer finished</button>
+        <button type="button" class="btn" data-cmd="demo 15" data-t>Timer signal</button>
+      </div>
+      <span class="label" data-t>Alarm and birthday</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 16" data-t>Alarm ringing</button>
+        <button type="button" class="btn" data-cmd="demo 17" data-t>Alarm snoozed</button>
+        <button type="button" class="btn" data-cmd="demo 18" data-t>Birthday</button>
+      </div>
+      <span class="label" data-t>Confirmations</span>
+      <div class="row2 demo">
+        <button type="button" class="btn" data-cmd="demo 19" data-t>Quiet mode on</button>
+        <button type="button" class="btn" data-cmd="demo 20" data-t>Quiet mode off</button>
+        <button type="button" class="btn" data-cmd="demo 21" data-t>Speaker connected</button>
+        <button type="button" class="btn" data-cmd="demo 22" data-t>Speaker disconnected</button>
+        <button type="button" class="btn" data-cmd="demo 23" data-t>Wi-Fi connected</button>
+        <button type="button" class="btn" data-cmd="demo 24" data-t>Access point on</button>
+        <button type="button" class="btn" data-cmd="demo 25" data-t>Wi-Fi unavailable</button>
+      </div>
+      <div class="row2"><button type="button" class="btn" data-cmd="demo stop" id="demo-stop" data-t>Stop</button>
+        <button type="button" class="btn" data-cmd="check stop" data-t>End check</button></div>
     </div></div>
   </section>
 
@@ -831,6 +877,34 @@ const UI_TEXT=[
   ["Searching…","Поиск…","Suche…"],
   ["Seconds","Секунды","Sekunden"],
   ["Sensors","Датчики","Sensoren"],
+  ["Every hour","Каждый час","Jede Stunde"],
+  ["Alarm and birthday","Будильник и день рождения","Wecker und Geburtstag"],
+  ["Confirmations","Подтверждения","Bestätigungen"],
+  ["Time now","Время сейчас","Uhrzeit jetzt"],
+  ["Hour with \"exactly\"","Час с «ровно»","Stunde mit „genau“"],
+  ["Hour without \"exactly\"","Час без «ровно»","Stunde ohne „genau“"],
+  ["Midnight","Полночь","Mitternacht"],
+  ["Chime: 5 strikes","Бой: 5 ударов","Schlag: 5 Schläge"],
+  ["Timer started","Таймер запущен","Timer gestartet"],
+  ["Timer paused","Таймер на паузе","Timer pausiert"],
+  ["Timer resumed","Таймер продолжен","Timer fortgesetzt"],
+  ["Timer cancelled","Таймер отменён","Timer abgebrochen"],
+  ["Timer finished","Таймер завершён","Timer abgelaufen"],
+  ["Timer signal","Сигнал таймера","Timersignal"],
+  ["Alarm ringing","Звонок будильника","Wecker klingelt"],
+  ["Alarm snoozed","Будильник отложен","Wecker verschoben"],
+  ["Birthday","День рождения","Geburtstag"],
+  ["Quiet mode on","Тихий режим вкл.","Ruhemodus an"],
+  ["Quiet mode off","Тихий режим выкл.","Ruhemodus aus"],
+  ["Speaker connected","Колонка подключена","Lautsprecher verbunden"],
+  ["Speaker disconnected","Колонка отключена","Lautsprecher getrennt"],
+  ["Wi-Fi connected","Wi-Fi подключён","WLAN verbunden"],
+  ["Access point on","Точка доступа вкл.","Zugangspunkt an"],
+  ["Wi-Fi unavailable","Wi-Fi недоступен","WLAN nicht verfügbar"],
+  ["Voice and signals","Голос и сигналы","Stimme und Signale"],
+  ["Every message and signal on demand, as Settings → Check → Voice and signals on the clock: the clock shows the caption, its LEDs the light signal. Nothing is changed; it sounds also in quiet mode.","Любое сообщение и сигнал по запросу, как «Проверка → Голос и сигналы» на часах: часы показывают подпись, светодиоды — световой сигнал. Ничего не меняется; звучит и в тихом режиме.","Jede Meldung und jedes Signal auf Abruf, wie Einstellungen → Prüfung → Stimme und Signale an der Uhr: die Uhr zeigt die Beschriftung, die LEDs das Lichtsignal. Nichts wird geändert; es klingt auch im Ruhemodus."],
+  ["Microphone","Микрофон","Mikrofon"],
+  ["Voice commands","Голосовые команды","Sprachbefehle"],
   ["Sent to the clock","Отправлено на часы","An die Uhr gesendet"],
   ["Set date and time","Установить дату и время","Datum und Uhrzeit stellen"],
   ["Set {t}","Установить {t}","{t} einstellen"],
@@ -1115,9 +1189,11 @@ function render(){
 }
 function renderCheck(){
   if(view!=="s-check" || !L)return;
-  const names=[T("Display"),T("Keys"),T("LEDs"),T("Sound"),T("Card"),T("Sensors")];
-  setText("check-state",L.check?T("Running on the clock: {t}",{t:names[L.check-1]}):T("No check running"));
-  $("#check-next").disabled=!L.check;$("#check-stop").disabled=!L.check;
+  const names=[T("Display"),T("Keys"),T("LEDs"),T("Sound"),T("Card"),T("Sensors"),T("Voice and signals"),T("Microphone"),T("Voice commands")];
+  setText("check-state",L.check?T("Running on the clock: {t}",{t:names[L.check-1]||"?"}):T("No check running"));
+  $("#check-next").disabled=!L.check||L.check>=7;$("#check-stop").disabled=!L.check;
+  for(const b of $$(".demo button"))b.setAttribute("aria-pressed",String(b.dataset.cmd==="demo "+(L.demo||0)));   // the scene sounding (0.15.3)
+  $("#demo-stop").disabled=!L.demo;
 }
 function renderWindow(){
   setText("net-text",!L?"":L.direct?T("Direct"):T("Home"));
