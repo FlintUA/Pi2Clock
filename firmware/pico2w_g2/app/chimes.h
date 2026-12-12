@@ -4,7 +4,8 @@
 
 // Hourly chime, half-hour signal and quiet hours (G2 0.6.0, scheme approved 2026-12-01).
 // Pure logic, host-tested (tests/chimes_test.c); main.c plays the result.
-typedef enum { CHIME_OFF, CHIME_STRIKES, CHIME_BEEP } chime_mode_t;   // beep: built-in double beep
+typedef enum { CHIME_OFF, CHIME_STRIKES, CHIME_BEEP, CHIME_VOICE } chime_mode_t;   // beep: built-in double beep;
+                                                // voice (0.14.0): the hour spoken, "Семнадцать часов ровно" (main.c)
 typedef struct {
     uint8_t mode;              // chime_mode_t
     bool melody;               // strike00.wav before the strikes

@@ -36,9 +36,21 @@ REC = os.path.join(HERE, "..", "..", "doc", "generations", "g2", "recording")
 AUDIO = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".wma")
 # Pause after the speech by path prefix, before the general --tail-ms (user decision 2026-12-09: the day of
 # the month joins its month closer, "девятое декабря" with half the pause). Change with --tail-for.
-TAIL_FOR = {"tokens/ord_n/": 15, "tokens/num/": 0, "tokens/num_f/": 0}   # numbers join their unit: "семь часов"
+TAIL_FOR = {"tokens/ord_n/": 15, "tokens/num/": 0, "tokens/num_f/": 0,   # numbers join their unit: "семь часов"
+            "tokens/minutes/": 250}   # "осталось четыре минуты | тридцать секунд" (user 2026-12-12)
 # Lead before the speech by path prefix, before --head-ms: units follow a number almost without a gap.
 HEAD_FOR = {"tokens/units/": 3}
+
+
+# Clearer speech, quiet sounds louder (user 2026-12-12): low cut, a little presence, gentle compression,
+# a limiter against peaks. Same for every file, so pieces of old and new takes match at the joins.
+TONE = {
+    "none": None,
+    "soft": "highpass=f=80,equalizer=f=4000:t=q:w=1:g=2,"
+            "acompressor=threshold=-24dB:ratio=3:attack=7:release=120,alimiter=limit=-1dB:level=0",
+    "strong": "highpass=f=80,equalizer=f=4000:t=q:w=1:g=3.5,"
+              "acompressor=threshold=-30dB:ratio=4:attack=5:release=100,alimiter=limit=-1dB:level=0",
+}
 
 
 def ffmpeg(args, capture=False):
@@ -76,6 +88,8 @@ def main() -> int:
     ap.add_argument("--tail-ms", type=int, default=25)
     ap.add_argument("--phrase-tail-ms", type=int, default=150)
     ap.add_argument("--level", type=float, default=-20.0, help="mean level of the speech, dBFS")
+    ap.add_argument("--tone", choices=sorted(TONE), default="soft",   # chosen by the user 2026-12-12
+                    help="clarity and gentle compression after the cut (soft or strong)")
     ap.add_argument("--tail-for", action="append", default=[], metavar="PREFIX=MS",
                     help="pause after files whose path starts with PREFIX, e.g. tokens/ord_n/=20 (repeatable)")
     a = ap.parse_args()
@@ -126,6 +140,12 @@ def main() -> int:
                         f"afade=t=in:d=0.005,areverse,afade=t=in:d=0.005,"
                         f"adelay={head_ms}:all=1,apad=pad_dur={tail}")
                 ffmpeg(["-y", "-i", raw, "-af", trim, "-c:a", "pcm_s16le", cut])
+                if TONE[a.tone]:                  # from a common peak, so the threshold means the same
+                    _, p0 = volumes(cut)
+                    toned = os.path.join(tmp, "toned.wav")
+                    ffmpeg(["-y", "-i", cut, "-af", f"volume={-3.0 - p0:.2f}dB,{TONE[a.tone]}",
+                            "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", toned])
+                    cut = toned
                 mean, peak = volumes(cut)
                 gain = min(a.level - mean, -1.0 - peak)
                 ffmpeg(["-y", "-i", cut, "-af", f"volume={gain:.2f}dB", "-ac", "1", "-ar", "44100",

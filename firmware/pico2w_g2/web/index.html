@@ -442,7 +442,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <div class="vhead"><a class="back" href="#/settings"><svg class="i"><use href="#i-back"/></svg><span data-t>Settings</span></a></div>
       <h1 data-t>Hourly chime and quiet mode</h1>
       <div class="list">
-        <label class="col"><span class="label" data-t>On the hour</span><select name="chime"><option value="0" data-t>Off</option><option value="1" data-t>Clock chime</option><option value="2" data-t>Double beep</option></select></label>
+        <label class="col"><span class="label" data-t>On the hour</span><select name="chime"><option value="0" data-t>Off</option><option value="1" data-t>Clock chime</option><option value="2" data-t>Double beep</option><option value="3" data-t>Voice</option></select></label>
         <label class="toggle"><span data-t>Melody before the strikes</span><input name="chime_melody" type="checkbox"></label>
         <label class="toggle"><span data-t>Signal on the half-hour</span><input name="half" type="checkbox"></label>
         <label class="col"><span class="slider-title"><span data-t>Chime volume</span><output data-out="chime_vol"></output></span>
@@ -455,7 +455,7 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
         <div class="col"><div class="row2">
           <label class="field-l"><span class="sub" data-t>From</span><select name="quiet_start" data-quarter></select></label>
           <label class="field-l"><span class="sub" data-t>Until</span><select name="quiet_end" data-quarter></select></label></div>
-          <p class="hint" data-t>Quiet hours switch quiet mode on by themselves; the knob press on the clock lifts it until they end. Night brightness uses the same hours.</p></div>
+          <p class="hint" data-t>Quiet hours switch quiet mode on by themselves; the knob press on the clock lifts it until they end. The display's night brightness uses the same hours.</p></div>
       </div>
       <h2 class="gtitle" data-t>In quiet mode</h2>
       <div class="list">
@@ -482,13 +482,17 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <h2 class="gtitle" data-t>LEDs</h2>
       <div class="list">
         <label class="col"><span class="slider-title"><span data-t>Day brightness</span><output data-out="led"></output></span>
-          <input name="led" type="range" min="1" max="10" step="1" data-unit="x10%"></label>
+          <input name="led" type="range" min="0" max="20" step="1" data-unit="/20"></label>
         <label class="col"><span class="slider-title"><span data-t>Night brightness</span><output data-out="led_night"></output></span>
-          <input name="led_night" type="range" min="1" max="10" step="1" data-unit="x10%"></label>
+          <input name="led_night" type="range" min="0" max="20" step="1" data-unit="/20"></label>
+        <div class="col"><span class="label" data-t>LED night</span><div class="row2">
+          <label class="field-l"><span class="sub" data-t>From</span><select name="led_from" data-quarter></select></label>
+          <label class="field-l"><span class="sub" data-t>Until</span><select name="led_to" data-quarter></select></label></div>
+          <p class="hint" data-t>Its own hours, not quiet hours. The same time twice: no night.</p></div>
       </div>
       <h2 class="gtitle" data-t>Clock language</h2>
       <div class="list"><label class="col"><span class="label" data-t>Menus and messages on the clock</span><select name="lang"><option value="0" data-t>Russian</option><option value="1" data-t>German</option><option value="2" data-t>English</option></select></label></div>
-      <p class="note" data-t>Night is the quiet-hours window, also when quiet hours are off.</p>
+      <p class="note" data-t>Display night is the quiet-hours window, also when quiet hours are off.</p>
     </section>
   </form>
 
@@ -690,6 +694,10 @@ const UI_TEXT=[
   ["Display and lights","Экран и подсветка","Anzeige und Licht"],
   ["Display, keys, LEDs, sound, card, sensors","Экран, клавиши, светодиоды, звук, карта, датчики","Anzeige, Tasten, LEDs, Ton, Karte, Sensoren"],
   ["Double beep","Двойной сигнал","Doppelton"],
+  ["Voice","Голос","Stimme"],
+  ["LED night","Ночь для светодиодов","LED-Nacht"],
+  ["Its own hours, not quiet hours. The same time twice: no night.","Своё время, не тихие часы. Одинаковое время — без ночи.","Eigene Zeit, nicht die Ruhezeit. Zweimal dieselbe Zeit: keine Nacht."],
+  ["Display night is the quiet-hours window, also when quiet hours are off.","Ночь для экрана — это окно тихих часов, даже когда они выключены.","Die Nacht des Displays ist das Ruhezeit-Fenster, auch wenn die Ruhezeit aus ist."],
   ["Each birthday plays a melody once a year at the set time.","Каждый день рождения раз в год в заданное время проигрывает мелодию.","Jeder Geburtstag spielt einmal im Jahr zur eingestellten Zeit eine Melodie."],
   ["Enabled","Включён","Aktiviert"],
   ["End check","Закончить проверку","Prüfung beenden"],
@@ -748,7 +756,6 @@ const UI_TEXT=[
   ["Next","Следующий","Weiter"],
   ["Next step","Следующий шаг","Nächster Schritt"],
   ["Night brightness","Яркость ночью","Helligkeit in der Nacht"],
-  ["Night is the quiet-hours window, also when quiet hours are off.","Ночь — это часы тихого режима, даже если они выключены.","Nacht ist das Ruhezeitfenster, auch wenn die Ruhezeit aus ist."],
   ["No","Нет","Nein"],
   ["No alarms","Будильники выкл","Keine Wecker"],
   ["No check running","Проверка не идёт","Keine Prüfung aktiv"],
@@ -785,7 +792,7 @@ const UI_TEXT=[
   ["Quick durations","Быстрый выбор","Schnellauswahl"],
   ["Quiet","Тихо","Ruhe"],
   ["Quiet hours","Тихие часы","Ruhezeiten"],
-  ["Quiet hours switch quiet mode on by themselves; the knob press on the clock lifts it until they end. Night brightness uses the same hours.","Тихие часы сами включают тихий режим; нажатие ручки на часах снимает его до их конца. Ночная яркость действует в те же часы.","Die Ruhezeit schaltet den Ruhemodus selbst ein; ein Druck auf den Drehknopf hebt ihn bis zu ihrem Ende auf. Die Nachthelligkeit gilt in denselben Stunden."],
+  ["Quiet hours switch quiet mode on by themselves; the knob press on the clock lifts it until they end. The display's night brightness uses the same hours.","Тихие часы сами включают тихий режим; нажатие ручки на часах снимает его до их конца. Ночная яркость экрана действует в те же часы.","Die Ruhezeit schaltet den Ruhemodus selbst ein; ein Druck auf den Drehknopf hebt ihn bis zu ihrem Ende auf. Die Nachthelligkeit des Displays gilt in denselben Stunden."],
   ["Quiet mode","Тихий режим","Ruhemodus"],
   ["Quiet {a}–{b}","Тихо {a}–{b}","Ruhe {a}–{b}"],
   ["Random music","Случайная музыка","Zufällige Musik"],
@@ -1256,7 +1263,7 @@ function renderSay(){
 const settingsForm=$("#settings-form");
 function outputText(input){
   const unit=input.dataset.unit || "", v=Number(input.value);
-  return unit==="x5%"?v*5+" %":unit==="x10%"?v*10+" %":unit==="%"?v+" %":v+" / "+unit.slice(1);
+  return unit==="/20"&&!v?T("Off"):unit==="x5%"?v*5+" %":unit==="x10%"?v*10+" %":unit==="%"?v+" %":v+" / "+unit.slice(1);
 }
 function renderSettings(){
   if(!S)return;
@@ -1269,7 +1276,7 @@ function renderSettings(){
   for(const out of $$("output[data-out]",settingsForm)){const input=settingsForm.elements[out.dataset.out];if(input)setText(out,outputText(input));}
   const v=S.v;
   setText("si-sound",T("Speaker {a} %, Bluetooth {b}",{a:v.vol,b:v.bt_vol}));
-  setText("si-announce",[T("No chime"),T("Clock chime"),T("Double beep")][v.chime]+" · "+(v.quiet_on?T("Quiet {a}–{b}",{a:quarter(v.quiet_start),b:quarter(v.quiet_end)}):T("No quiet hours")));
+  setText("si-announce",[T("No chime"),T("Clock chime"),T("Double beep"),T("Voice")][v.chime]+" · "+(v.quiet_on?T("Quiet {a}–{b}",{a:quarter(v.quiet_start),b:quarter(v.quiet_end)}):T("No quiet hours")));
   setText("si-display",[T("Classic"),T("Seven-segment"),T("Pixel"),T("Smooth")][v.face]+" · "+T("brightness {d}/16",{d:v.bright}));
   setText("si-birthdays",T("{n} on",{n:S.bdays.filter(b=>b.en).length}));
   setText("si-time",L && L.ntp?T("Synchronized"):T("Not synchronized"));

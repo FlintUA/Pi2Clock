@@ -19,7 +19,7 @@ typedef enum {
     // "Time and date"
     MI_SYNC, MI_SET_TIME,
     // "LEDs" (0.5.1)
-    MI_LED_BRIGHTNESS, MI_LED_NIGHT,
+    MI_LED_BRIGHTNESS, MI_LED_NIGHT, MI_LED_NIGHT_FROM, MI_LED_NIGHT_TO,
     // "Quiet hours" and "Signals" (0.6.0)
     MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END,
     MI_QA_ALARM, MI_QA_TIMER, MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY,   // quiet mode per event (0.8.0)

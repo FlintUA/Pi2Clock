@@ -1,5 +1,6 @@
 #include "settings.h"
 #include "quiet.h"
+#include "led_level.h"
 #include <stdio.h>
 #include <string.h>
 #include <stddef.h>
@@ -79,6 +80,9 @@ void settings_defaults(g2_settings_t *s) {
     s->bt_volume = 15;
     s->bt_route[0] = 1; s->bt_route[1] = 1;     // music and the chime to the speaker; alarm and timer on the clock
     birthday_defaults(s->birthdays);
+    s->led_level = led_level_from_percent(s->led_brightness);              // 0.14.0
+    s->led_level_night = led_level_from_percent(s->led_brightness_night);
+    s->led_night_start = 22u * 60u; s->led_night_end = 7u * 60u;
 }
 
 bool settings_load(g2_settings_t *s) {
@@ -106,6 +110,12 @@ bool settings_load(g2_settings_t *s) {
     } else if (r->magic == SETTINGS_MAGIC_V2 && r->size > sizeof(settings_five_alarms_t)) {
         memcpy(s, &r->data, END_OF(font_smooth));        // padding after it is not data (see above)
     } else memcpy(s, &r->data, r->size);
+    if (r->size < END_OF(led_night_end)) {       // before 0.14.0: levels from the percents, night = quiet hours
+        s->led_level = led_level_from_percent(s->led_brightness);
+        s->led_level_night = led_level_from_percent(s->led_brightness_night < 10 ? 10 : s->led_brightness_night);
+        s->led_night_start = s->quiet_start < 1440u ? s->quiet_start : 22u * 60u;
+        s->led_night_end = s->quiet_end < 1440u ? s->quiet_end : 7u * 60u;
+    }
     for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) {
         alarm_entry_t d[CLOCK_ALARM_COUNT];
         if (!alarm_entry_valid(&s->alarms[i])) { alarm_defaults(d); s->alarms[i] = d[i]; }
@@ -116,7 +126,7 @@ bool settings_load(g2_settings_t *s) {
     if (s->ui_lang > 2) s->ui_lang = 0;
     if (s->font_smooth > 1) s->font_smooth = 0;
     if (s->clock_face > 3) s->clock_face = 2;
-    if (s->chime_mode > 2) s->chime_mode = 1;
+    if (s->chime_mode > 3) s->chime_mode = 1;
     if (s->chime_volume > 100) s->chime_volume = 40;
     if (s->music_mode > 2) s->music_mode = 0;
     s->bt_addr[sizeof s->bt_addr - 1] = 0; s->bt_name[sizeof s->bt_name - 1] = 0;
@@ -138,6 +148,9 @@ bool settings_load(g2_settings_t *s) {
     if (s->wifi_first > 1u || !(s->wifi_first ? s->wifi2_ssid : s->wifi_ssid)[0]) s->wifi_first = 0;
     if (s->wifi_mode > 2u) s->wifi_mode = 0;
     if (s->voice_msgs > 2u) s->voice_msgs = 2;
+    if (s->led_level > LED_LEVELS) s->led_level = led_level_from_percent(20);
+    if (s->led_level_night > LED_LEVELS) s->led_level_night = led_level_from_percent(10);
+    if (s->led_night_start >= 1440u || s->led_night_end >= 1440u) { s->led_night_start = 22u * 60u; s->led_night_end = 7u * 60u; }
     for (unsigned i = 0; i < CLOCK_ALARM_COUNT; ++i) s->alarm_name[i][31] = 0;
     for (unsigned i = 0; i < CLOCK_BIRTHDAY_COUNT; ++i) s->birthday_name[i][31] = 0;
     return true;
