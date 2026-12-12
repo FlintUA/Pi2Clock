@@ -88,7 +88,7 @@ def main() -> int:
     ap.add_argument("--tail-ms", type=int, default=25)
     ap.add_argument("--phrase-tail-ms", type=int, default=150)
     ap.add_argument("--level", type=float, default=-20.0, help="mean level of the speech, dBFS")
-    ap.add_argument("--tone", choices=sorted(TONE), default="none",
+    ap.add_argument("--tone", choices=sorted(TONE), default="soft",   # chosen by the user 2026-12-12
                     help="clarity and gentle compression after the cut (soft or strong)")
     ap.add_argument("--tail-for", action="append", default=[], metavar="PREFIX=MS",
                     help="pause after files whose path starts with PREFIX, e.g. tokens/ord_n/=20 (repeatable)")
