@@ -42,7 +42,7 @@ For the last installation, the candidate UF2 was 1,722,880 bytes with SHA-256 `5
 
 Pre/post serial checksums matched for all five alarm and five birthday rows. No browser setting command was sent during the automated check. Read-only HTTP returned four range inputs and saved levels LOCAL 12, BT 11, day 100%, night 100%. This confirms the served UI and unchanged existing configuration, not persistence of a newly edited birth year or slider value through another power cycle.
 
-All sixteen host checks passed with Node.js available, and both web and ordinary profiles built. The production-script slider regression covers network/retry/conflict cases in simulation; a real mobile-width browser preview had no horizontal overflow. Remaining device acceptance includes two browsers/revocation, same-record conflicts, optional-year save/restart, sliders after save/restart and the explicit direct/home by LOCAL/BT combinations. See the [remaining checklist](../experiments/phone_control_ap/README.md#remaining-web-release-acceptance). Router outage, full AUTO light transitions and the intermittent Bluetooth double sound remain deferred.
+All sixteen host checks passed with Node.js available, and both web and ordinary profiles built. The production-script slider regression covers network/retry/conflict cases in simulation; a real mobile-width browser preview had no horizontal overflow. Remaining device acceptance includes two browsers/revocation, same-record conflicts, optional-year save/restart, sliders after save/restart and the explicit direct/home by LOCAL/BT combinations. See the [remaining checklist](../../../experiments/phone_control_ap/README.md#remaining-web-release-acceptance). Router outage, full AUTO light transitions and the intermittent Bluetooth double sound remain deferred.
 
 ## External LCD illumination acceptance
 
@@ -131,7 +131,7 @@ The user confirmed the two-page About menu works after commit d8f2c57: Speaking 
 
 ## Encoders and buttons
 
-The [November 6 audit](history/C_MIGRATION_AUDIT_2026-11-06.md#fat32-directory--file-read-diagnostics-implemented-2026-11-06) explicitly records user confirmation that the timer encoder works after relocation to GP12/GP13. Volume button GP20 was verified through sound ON/OFF in serial logs and on the LCD; no firmware change was required for that button.
+The [November 6 audit](../../history/C_MIGRATION_AUDIT_2026-11-06.md#fat32-directory--file-read-diagnostics-implemented-2026-11-06) explicitly records user confirmation that the timer encoder works after relocation to GP12/GP13. Volume button GP20 was verified through sound ON/OFF in serial logs and on the LCD; no firmware change was required for that button.
 
 The rotation signals moved from DT/CLK GP11/GP10 to GP12/GP13. Encoder buttons remain GP20 (volume) and GP19 (timer). The November 7 user log includes encoder TIMER CW/CCW and button TIMER PRESS/RELEASE with Bluetooth menu navigation and confirmation.
 
@@ -147,7 +147,7 @@ The rotation signals moved from DT/CLK GP11/GP10 to GP12/GP13. Encoder buttons r
 
 Wiring: GP8 MISO, GP9 CS, GP10 SCK, GP11 MOSI. The connected module is rated for 3.3 V, and the 4 GB FAT32 card contains copies of the DFPlayer files. See [HARDWARE_PICO2W.md](HARDWARE_PICO2W.md) for signal and module power connections.
 
-At 21:39, the same [audit](history/C_MIGRATION_AUDIT_2026-11-06.md#full-sd-fat32-directory-and-file-lookup-verified-conservative-jbl-level-2026-11-06-2139) recorded 27 root directory entries, files in folder 07 and successful access to 07/001.mp3: 53103 bytes, first cluster 1476, ID3 header. The RTC kept running and A2DP was ACTIVE at 44100 Hz.
+At 21:39, the same [audit](../../history/C_MIGRATION_AUDIT_2026-11-06.md#full-sd-fat32-directory-and-file-lookup-verified-conservative-jbl-level-2026-11-06-2139) recorded 27 root directory entries, files in folder 07 and successful access to 07/001.mp3: 53103 bytes, first cluster 1476, ID3 header. The RTC kept running and A2DP was ACTIVE at 44100 Hz.
 
 ## MP3 and Bluetooth
 

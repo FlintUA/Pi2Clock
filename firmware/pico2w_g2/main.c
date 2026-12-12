@@ -1871,7 +1871,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
     [MI_FLIP] = T_M_FLIP, [MI_SHIFT] = T_M_SHIFT, [MI_TEST] = T_M_TEST, [MI_T_DISPLAY] = T_M_DISPLAY,
     [MI_T_KEYS] = T_T_KEYS, [MI_T_LEDS] = T_M_LEDS, [MI_T_SOUND] = T_T_SOUND, [MI_T_CARD] = T_I_CARD, [MI_T_SENSORS] = T_T_SENSORS, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
-    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_LED_NIGHT_FROM] = T_M_LED_NIGHT_FROM, [MI_LED_NIGHT_TO] = T_M_LED_NIGHT_TO, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
+    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_LED_NIGHT, [MI_LED_NIGHT_FROM] = T_M_LED_NIGHT_FROM, [MI_LED_NIGHT_TO] = T_M_LED_NIGHT_TO, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
     [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME, [MI_VOICE] = T_M_VOICE,
@@ -2110,6 +2110,8 @@ static unsigned menu_info_rows(menu_item_t page, ui_menu_row_t rows[MENU_MAX_ROW
         snprintf(tracks, sizeof tracks, "%u", sd_ok ? lib.ntrack : 0u);
         rows[n++] = (ui_menu_row_t){T(T_I_TRACKS), tracks};
         rows[n++] = (ui_menu_row_t){T(T_I_SENSOR), T(bme280_present() ? T_I_YES : T_I_NO)};
+        rows[n++] = (ui_menu_row_t){T(T_I_AUTHOR), "Kostiantyn Vynohradov"};   // 0.14.5 (user)
+        rows[n++] = (ui_menu_row_t){T(T_I_WEBSITE), "elektroniker.help"};
     }
     return n;
 }

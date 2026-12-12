@@ -2,7 +2,7 @@ Historical SD-card audio folder layout
 The descriptions below translate the original folder notes.
 They describe Russian/German recordings; the audio files are unchanged.
 Use the current firmware mappings when checking actual track availability:
-doc/SD_CARD.md lists every file the G1 firmware plays (for example 17/017
+doc/generations/g1/SD_CARD.md lists every file the G1 firmware plays (for example 17/017
 "Minuten"; the note for 17/015 below is historical, on the working card it
 is the double beep).
 

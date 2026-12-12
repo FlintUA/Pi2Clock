@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convert the G1 chimes and signals into the G2 card's sounds/ folder.
 
-The G1 card keeps numbered MP3 files (doc/SD_CARD.md); G2 plays WAV PCM 16-bit mono 44.1 kHz,
+The G1 card keeps numbered MP3 files (doc/generations/g1/SD_CARD.md); G2 plays WAV PCM 16-bit mono 44.1 kHz,
 the same format as the voice packs (doc/generations/g2/SD_LAYOUT.md#sounds). Every name is a
 valid 8.3 name, so the firmware can read the files before long names are supported.
 

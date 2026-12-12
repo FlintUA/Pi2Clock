@@ -2,14 +2,14 @@
 
 Firmware of the current clock generation, [G1](../../doc/generations/G1.md): Raspberry Pi Pico 2 W, DFPlayer Mini for local sound and a second SPI microSD card for Bluetooth audio.
 
-- Behaviour and USB commands: [controls and modes](../../doc/CONTROLS_AND_MODES.md)
-- Browser page: [phone interface](../../doc/WEB_UI.md)
-- Network, NTP and rollback: [network and time](../../doc/NETWORK_TIME.md)
-- Browser updates: [OTA web update](../../doc/OTA_WEB_UPDATE.md)
-- Status per feature: [feature status](../../doc/FEATURE_STATUS.md)
-- Wiring: [Pico 2 W pin map](../../doc/HARDWARE_PICO2W.md)
+- Behaviour and USB commands: [controls and modes](../../doc/generations/g1/CONTROLS_AND_MODES.md)
+- Browser page: [phone interface](../../doc/generations/g1/WEB_UI.md)
+- Network, NTP and rollback: [network and time](../../doc/generations/g1/NETWORK_TIME.md)
+- Browser updates: [OTA web update](../../doc/generations/g1/OTA_WEB_UPDATE.md)
+- Status per feature: [feature status](../../doc/generations/g1/FEATURE_STATUS.md)
+- Wiring: [Pico 2 W pin map](../../doc/generations/g1/HARDWARE_PICO2W.md)
 - Building and installing: [main README](../../README.md#building-and-installing-windows)
-- Host tests: [testing](../../doc/TESTING.md)
+- Host tests: [testing](../../doc/generations/g1/TESTING.md)
 
 ## Source layout
 
@@ -45,7 +45,7 @@ The installed clock uses `-Mp3 -PhoneWeb -OtaAb`. The clock's own sources build 
 
 ## Storage
 
-Clock settings use two A/B Flash sectors (−6 and −5 from the end of Flash) holding CRC-protected records; the current format is v18 and every earlier format (v1–v17) is read. Loading never writes; saving is deferred until the clock is idle. Sector −4 is the legacy slot (read-only), −3 and −2 belong to BTstack pairing keys, the last sector is reserved. Format history and rollback limits: [network and time](../../doc/NETWORK_TIME.md#settings-compatibility-and-rollback). The SPI card is only read.
+Clock settings use two A/B Flash sectors (−6 and −5 from the end of Flash) holding CRC-protected records; the current format is v18 and every earlier format (v1–v17) is read. Loading never writes; saving is deferred until the clock is idle. Sector −4 is the legacy slot (read-only), −3 and −2 belong to BTstack pairing keys, the last sector is reserved. Format history and rollback limits: [network and time](../../doc/generations/g1/NETWORK_TIME.md#settings-compatibility-and-rollback). The SPI card is only read.
 
 ## After installing a build
 

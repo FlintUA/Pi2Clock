@@ -152,10 +152,13 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_I_CARD_OK,        "OK",                          "В порядке",                     "OK") \
     X(T_I_TRACKS,         "Music tracks",                "Музыкальных треков",            "Musiktitel") \
     X(T_I_SENSOR,         "Climate sensor",              "Датчик климата",                "Klimasensor") \
+    X(T_I_AUTHOR,         "Author",                      "Автор",                         "Autor") \
+    X(T_I_WEBSITE,        "Website",                     "Сайт",                          "Website") \
     X(T_I_YES,            "Yes",                         "Есть",                          "Ja") \
     X(T_I_NO,             "No",                          "Нет",                           "Nein") \
     X(T_M_LEDS,           "LEDs",                        "Светодиоды",                    "LEDs") \
-    X(T_M_LED_BRIGHTNESS, "Brightness by day",           "Яркость днём",                  "Helligkeit am Tag") \
+    X(T_M_LED_BRIGHTNESS, "LEDs by day",                 "Светодиоды днём",               "LEDs am Tag") \
+    X(T_M_LED_NIGHT,      "LEDs at night",               "Светодиоды ночью",              "LEDs nachts") \
     X(T_HINT_SYNCING,     "Checking...",                 "Сверка...",                     "Abgleich...") \
     X(T_HINT_SYNC_OK,     "Time checked",                "Время сверено",                 "Zeit abgeglichen") \
     X(T_M_QUIET,          "Quiet mode",                  "Тихий режим",                   "Ruhemodus") \
@@ -173,8 +176,8 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_CHIME_STRIKES,    "Strikes",                     "Бой",                           "Glockenschlag") \
     X(T_CHIME_BEEP,       "Double beep",                 "Двойной сигнал",                "Doppelpiep") \
     X(T_CHIME_VOICE,      "Voice",                       "Голос",                         "Stimme") \
-    X(T_M_LED_NIGHT_FROM, "Night from",                  "Ночь с",                        "Nacht ab") \
-    X(T_M_LED_NIGHT_TO,   "Night until",                 "Ночь до",                       "Nacht bis") \
+    X(T_M_LED_NIGHT_FROM, "LED night from",              "Ночь светодиодов с",            "LED-Nacht ab") \
+    X(T_M_LED_NIGHT_TO,   "LED night until",             "Ночь светодиодов до",           "LED-Nacht bis") \
     X(T_M_MELODY,         "Melody before chime",         "Мелодия перед боем",            "Melodie vor dem Schlag") \
     X(T_M_HALF,           "Half-hour signal",            "Сигнал в полчаса",              "Halbstundensignal") \
     X(T_M_VOICE,          "Voice messages",              "Голос. сообщения",              "Sprachmeldungen") \

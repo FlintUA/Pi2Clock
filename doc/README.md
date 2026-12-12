@@ -1,44 +1,33 @@
 # Documentation index
 
-Documentation for Pi2Clock, written in English ([conventions](DOCUMENTATION.md)). Current release: [g1-v1.1.0](releases/g1-v1.1.0.md).
+Documentation for Pi2Clock, written in English ([conventions](DOCUMENTATION.md)). The current generation is **G2** (in development on the bench prototype, firmware 0.14.x, no release yet). The previous generation G1 keeps its complete documentation in [generations/g1](generations/g1/README.md).
 
-## Using the clock
-
-| Document | Content |
-| --- | --- |
-| [CONTROLS_AND_MODES.md](CONTROLS_AND_MODES.md) | Buttons, encoders, LCD, settings menu, timer, alarms, birthdays, player, audio outputs, Bluetooth, USB commands |
-| [WEB_UI.md](WEB_UI.md) | Browser page: opening it, layout, settings pages, polling, languages and themes |
-| [NETWORK_TIME.md](NETWORK_TIME.md) | Wi-Fi provisioning, NTP and Europe/Berlin time, Home and Direct modes, settings compatibility and rollback |
-| [OTA_WEB_UPDATE.md](OTA_WEB_UPDATE.md) | Updating the firmware from the browser |
-| [FEATURE_STATUS.md](FEATURE_STATUS.md) | What is accepted on the clock, what remains to be checked, known limitations |
-
-## Hardware and firmware
+## G2 — current
 
 | Document | Content |
 | --- | --- |
-| [generations/](generations/README.md) | G0, G1 and G2: hardware, firmware, resources |
-| [SD_CARD.md](SD_CARD.md) | G1 cards: numbered folders and every file the firmware plays |
-| [generations/g2/](generations/G2.md) | G2 plan: [hardware](generations/g2/HARDWARE.md), [SD layout](generations/g2/SD_LAYOUT.md), [speech](generations/g2/VOICE.md), [UI concept](generations/g2/UI_CONCEPT.md), [microphone](generations/g2/MICROPHONE.md) |
-| [HARDWARE_PICO2W.md](HARDWARE_PICO2W.md) | Pin map |
-| [FIRMWARE_IDENTITY.md](FIRMWARE_IDENTITY.md) | Generation, version tags, build IDs, OTA sequence and package identity |
-| [../firmware/pico2w_c/README.md](../firmware/pico2w_c/README.md) | Source layout, build options, storage |
-| [TESTING.md](TESTING.md) | Host tests, builds, version checks, acceptance after installing a release |
-| [ROADMAP.md](ROADMAP.md) | Open checks, technical work, deferred items, G2 |
+| [Project README](../README.md) | What G2 does, hardware in brief, building and flashing |
+| [generations/G2.md](generations/G2.md) | Overview, decisions and what changes from G1 |
+| [g2/UI_CONCEPT.md](generations/g2/UI_CONCEPT.md) | Keys, encoders, screens, settings menu, timers, alarms, birthdays, quiet mode, light signals, phone page |
+| [g2/HARDWARE.md](generations/g2/HARDWARE.md) | Modules (Base and Full), pin map, wiring, power, checks before soldering |
+| [g2/SD_LAYOUT.md](generations/g2/SD_LAYOUT.md) | The `PI2CLOCK/` card: music collections, sounds, voice packs |
+| [g2/VOICE.md](generations/g2/VOICE.md) | Speech: events, phrases, recording lists ([recording/](generations/g2/recording/)), voice packs, audio format |
+| [g2/FIRMWARE_PLAN.md](generations/g2/FIRMWARE_PLAN.md) | Firmware structure and plan |
+| [g2/MICROPHONE.md](generations/g2/MICROPHONE.md) | INMP441: capture test first, later ideas |
+| [../firmware/pico2w_g2/README.md](../firmware/pico2w_g2/README.md) | Source layout and USB commands |
+| [../CHANGELOG.md](../CHANGELOG.md) | Every G2 version with what was tested on the prototype |
+
+## Common
+
+| Document | Content |
+| --- | --- |
+| [generations/README.md](generations/README.md) | G0, G1 and G2 side by side; repository layout by generation |
+| [FIRMWARE_IDENTITY.md](FIRMWARE_IDENTITY.md) | Generation, version tags, build IDs, OTA targets |
+| [DOCUMENTATION.md](DOCUMENTATION.md) | Documentation conventions |
 | [releases/](releases/) | Release notes |
+| [history/](history/README.md) | G0 → G1 migration, development logs, earlier READMEs |
 
-## Feature notes
+## Earlier generations
 
-Design, implementation and installation history of individual features; current behaviour is in the documents above.
-
-- Browser: [WEB_ANNOUNCEMENTS.md](WEB_ANNOUNCEMENTS.md), [WEB_BLUETOOTH.md](WEB_BLUETOOTH.md), [WEB_BROWSER_ACCESS.md](WEB_BROWSER_ACCESS.md), [WEB_CLOCK.md](WEB_CLOCK.md), [WEB_NETWORK_MODES.md](WEB_NETWORK_MODES.md), [WEB_PLAYER_OPTIONS.md](WEB_PLAYER_OPTIONS.md), [WEB_RECONNECT.md](WEB_RECONNECT.md), [WEB_SCALAR_SETTINGS.md](WEB_SCALAR_SETTINGS.md), [WEB_WIFI_SETUP.md](WEB_WIFI_SETUP.md)
-- Timer and music: [TIMER_PREWARNING.md](TIMER_PREWARNING.md), [RANDOM_EVENT_MUSIC.md](RANDOM_EVENT_MUSIC.md), [BT_MUSIC_INTERRUPTION.md](BT_MUSIC_INTERRUPTION.md)
-- Bluetooth audio: [BT_AUDIO_CHAIN.md](BT_AUDIO_CHAIN.md)
-- Updates: [OTA_FEASIBILITY.md](OTA_FEASIBILITY.md), [OTA_FOUNDATION.md](OTA_FOUNDATION.md)
-- Specifications: [WEB_CONTROL_SPEC.md](WEB_CONTROL_SPEC.md), [WEB_UI_REDESIGN_SPEC.md](WEB_UI_REDESIGN_SPEC.md)
-- Phone-control development record: [experiments/phone_control_ap](../experiments/phone_control_ap/README.md)
-
-## Evidence and history
-
-- [HARDWARE_TEST_EVIDENCE.md](HARDWARE_TEST_EVIDENCE.md): recorded device tests with builds, logs and dates.
-- [history/](history/README.md): G0 → G1 migration, development logs, and the README, roadmap and testing notes as they stood before `g1-v1.1.0`.
-- [../CHANGELOG.md](../CHANGELOG.md): change log.
+- **G1** (finished, release [g1-v1.1.0](releases/g1-v1.1.0.md)): [README](generations/g1/README.md), [overview](generations/G1.md), [controls and modes](generations/g1/CONTROLS_AND_MODES.md), [phone page](generations/g1/WEB_UI.md), [network and time](generations/g1/NETWORK_TIME.md), [OTA web update](generations/g1/OTA_WEB_UPDATE.md), [feature status](generations/g1/FEATURE_STATUS.md), [SD cards](generations/g1/SD_CARD.md), [pin map](generations/g1/HARDWARE_PICO2W.md), [testing](generations/g1/TESTING.md), [roadmap](generations/g1/ROADMAP.md), [hardware test evidence](generations/g1/HARDWARE_TEST_EVIDENCE.md). Feature notes: [browser](generations/g1/WEB_ANNOUNCEMENTS.md), [Bluetooth](generations/g1/WEB_BLUETOOTH.md), [browser access](generations/g1/WEB_BROWSER_ACCESS.md), [date and time](generations/g1/WEB_CLOCK.md), [network modes](generations/g1/WEB_NETWORK_MODES.md), [player options](generations/g1/WEB_PLAYER_OPTIONS.md), [reconnect](generations/g1/WEB_RECONNECT.md), [scalar settings](generations/g1/WEB_SCALAR_SETTINGS.md), [Wi-Fi setup](generations/g1/WEB_WIFI_SETUP.md), [timer warning](generations/g1/TIMER_PREWARNING.md), [random music](generations/g1/RANDOM_EVENT_MUSIC.md), [Bluetooth music interruption](generations/g1/BT_MUSIC_INTERRUPTION.md), [Bluetooth audio chain](generations/g1/BT_AUDIO_CHAIN.md), [OTA feasibility](generations/g1/OTA_FEASIBILITY.md), [OTA foundation](generations/g1/OTA_FOUNDATION.md), [web control spec](generations/g1/WEB_CONTROL_SPEC.md), [web UI redesign spec](generations/g1/WEB_UI_REDESIGN_SPEC.md).
+- **G0** (archived): [overview](generations/G0.md), code in [generations/g0-micropython](../generations/g0-micropython/).

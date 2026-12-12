@@ -41,7 +41,7 @@ Before erasing, the service requires an idle application, saved settings, no Wi-
 
 ### Bluetooth autoconnect blocks Upload (sequence 15, 2026-11-20)
 
-The phone-web Upload update button stays disabled even with a valid `.clockota` file selected and the browser already paired, whenever the clock has a saved Bluetooth autoconnect target, regardless of whether that speaker is actually connected or streaming. `ota_idle` in [main.c](../firmware/pico2w_c/main.c) requires `!clock_a2dp_autoconnect_enabled()`, and that function (generated into the build from [patch_a2dp_source.cmake](../firmware/common/bt/patch_a2dp_source.cmake)) returns true whenever a target address is saved:
+The phone-web Upload update button stays disabled even with a valid `.clockota` file selected and the browser already paired, whenever the clock has a saved Bluetooth autoconnect target, regardless of whether that speaker is actually connected or streaming. `ota_idle` in [main.c](../../../firmware/pico2w_c/main.c) requires `!clock_a2dp_autoconnect_enabled()`, and that function (generated into the build from [patch_a2dp_source.cmake](../../../firmware/common/bt/patch_a2dp_source.cmake)) returns true whenever a target address is saved:
 
 ```c
 bool clock_a2dp_autoconnect_enabled(void){ return !clock_bt_boot_held && clock_autoconnect_target[0]!=0; }
@@ -76,7 +76,7 @@ The two 4 KiB sector buffers, bounded POST contexts and mailbox add 12680 bytes 
 | 56..119 | NUL-terminated printable build ID, at most 63 bytes; new G1 builds begin with `g1-` |
 | 120..127 | Reserved zero bytes |
 
-The generation-aware sequence-11 image preserves the header layout and was installed from ota10 through Home on November 20. New G1 receivers require both the existing target and `g1-` prefix. G2 has a separate reserved target, even if it uses the same MCU. See [identity, default filenames, installation evidence and legacy compatibility](FIRMWARE_IDENTITY.md). Existing historical packages remain archived unchanged.
+The generation-aware sequence-11 image preserves the header layout and was installed from ota10 through Home on November 20. New G1 receivers require both the existing target and `g1-` prefix. G2 has a separate reserved target, even if it uses the same MCU. See [identity, default filenames, installation evidence and legacy compatibility](../../FIRMWARE_IDENTITY.md). Existing historical packages remain archived unchanged.
 
 Build on a clean committed source revision with `-OtaAb -OtaTrial -OtaSequence N`. The sequence must exceed every deployed accepted sequence; do not recycle the bring-up values. The candidate receiver uses sequence 4 after foundation 1/2 and reject-test 3. A subsequent transport test must use sequence 5 or higher.
 

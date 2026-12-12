@@ -1,6 +1,6 @@
 # Speaking Timer-Clock v2 - bring-up and test plan
 
-Historical MicroPython test plan. It is not the current C firmware acceptance checklist; use [TESTING.md](../../../doc/TESTING.md) and the [current roadmap](../../../doc/ROADMAP.md).
+Historical MicroPython test plan. It is not the current C firmware acceptance checklist; use [TESTING.md](../../../doc/generations/g1/TESTING.md) and the [current roadmap](../../../doc/generations/g1/ROADMAP.md).
 
 This document is for the `fix/working-v2` branch. The original `source/speaking_timer_clock.py` is intentionally preserved as the legacy version.
 

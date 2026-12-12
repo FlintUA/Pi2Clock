@@ -1,13 +1,13 @@
 # Roadmap
 
-Plans for Pi2Clock after release [`g1-v1.1.0`](releases/g1-v1.1.0.md) (2026-11-23). What each feature does: [CONTROLS_AND_MODES.md](CONTROLS_AND_MODES.md) and [WEB_UI.md](WEB_UI.md); what is accepted and what remains to be checked: [FEATURE_STATUS.md](FEATURE_STATUS.md). The detailed stage-by-stage roadmap up to 2026-11-22 is archived in [history](history/ROADMAP_2026-11-22.md).
+Plans for Pi2Clock after release [`g1-v1.1.0`](../../releases/g1-v1.1.0.md) (2026-11-23). What each feature does: [CONTROLS_AND_MODES.md](CONTROLS_AND_MODES.md) and [WEB_UI.md](WEB_UI.md); what is accepted and what remains to be checked: [FEATURE_STATUS.md](FEATURE_STATUS.md). The detailed stage-by-stage roadmap up to 2026-11-22 is archived in [history](../../history/ROADMAP_2026-11-22.md).
 
 ## Releases
 
 | Release | Date | Content |
 | --- | --- | --- |
-| [v1.0.0](releases/v1.0.0.md) | 2026-11-09 | First stable C firmware: clock, speech, timer, alarms, birthdays, player, DFPlayer and Bluetooth audio, Wi-Fi/NTP, LCD light |
-| [g1-v1.1.0](releases/g1-v1.1.0.md) | 2026-11-23 | Browser control (layout v2), A/B OTA updates, two home networks and Direct mode, fifteen birthdays, timer to 23:59:59 with completion options, random event music, Bluetooth music continuation, stable Bluetooth audio |
+| [v1.0.0](../../releases/v1.0.0.md) | 2026-11-09 | First stable C firmware: clock, speech, timer, alarms, birthdays, player, DFPlayer and Bluetooth audio, Wi-Fi/NTP, LCD light |
+| [g1-v1.1.0](../../releases/g1-v1.1.0.md) | 2026-11-23 | Browser control (layout v2), A/B OTA updates, two home networks and Direct mode, fifteen birthdays, timer to 23:59:59 with completion options, random event music, Bluetooth music continuation, stable Bluetooth audio |
 
 ## G1: open checks and small items
 
@@ -37,10 +37,10 @@ Separate DFPlayer/Bluetooth volume levels remain intentional. MAC addresses rema
 
 ## Future device hardware
 
-The second generation is described in [G2.md](generations/G2.md) with hardware, SD layout, speech and UI documents in [generations/g2](generations/g2/): MAX98357A I2S amplifier instead of DFPlayer, one shared SD card, SSD1322 OLED, five touch keys, four WS2812, three timers, music collections, RU/DE voice packs, and Full options (DS3231, BME280, INMP441, battery, weather). Suggested stages and open questions: [G2.md](generations/G2.md#suggested-stages).
+The second generation is described in [G2.md](../G2.md) with hardware, SD layout, speech and UI documents in [generations/g2](../g2/): MAX98357A I2S amplifier instead of DFPlayer, one shared SD card, SSD1322 OLED, five touch keys, four WS2812, three timers, music collections, RU/DE voice packs, and Full options (DS3231, BME280, INMP441, battery, weather). Suggested stages and open questions: [G2.md](../G2.md#suggested-stages).
 
 
-Generation naming is installed as **Pi2Clock G1**, build `g1-accbeb708131-bt-mp3-wifi-phone-ota11-trial`; **Pi2Clock G2** is reserved for the successor. Model, Git-derived version and OTA sequence remain separate. G1 receivers validate the embedded target/prefix, while retaining the ota10 transition layout. Home installation, accepted B, settings preservation and restored Nest connection were verified on November 20. See [identity and release conventions](FIRMWARE_IDENTITY.md); the user confirmed the requested LCD/browser displays and normal playback on November 20.
+Generation naming is installed as **Pi2Clock G1**, build `g1-accbeb708131-bt-mp3-wifi-phone-ota11-trial`; **Pi2Clock G2** is reserved for the successor. Model, Git-derived version and OTA sequence remain separate. G1 receivers validate the embedded target/prefix, while retaining the ota10 transition layout. Home installation, accepted B, settings preservation and restored Nest connection were verified on November 20. See [identity and release conventions](../../FIRMWARE_IDENTITY.md); the user confirmed the requested LCD/browser displays and normal playback on November 20.
 
 On 2026-11-11, the user selected I2S audio through a MAX98357A amplifier as a logical direction for a likely new device with updated hardware. This is a future hardware milestone. Current web-control development continues on the assembled DFPlayer-based clock.
 
