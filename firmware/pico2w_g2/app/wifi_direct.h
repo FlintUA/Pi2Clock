@@ -43,7 +43,7 @@ uint32_t wd_requests(void);                               // diagnostics: HTTP r
 
 // 0.11.0, the clock on the page (part 1: overview, timers, alarm, player, volume). The main loop
 // publishes the state as JSON every second and carries out the commands ("timer 1 toggle", ...).
-#define WD_CLOCK_JSON 1536u
+#define WD_CLOCK_JSON 2048u              // 0.15.4: + the voice commands (about 300)
 #define WD_COMMAND 96u                  // 0.12.3: names in hex (64 before)
 void wd_publish_clock(const char *json);
 uint32_t wd_lock_max_us(bool reset);   // longest wait for the network lock (0.13.6, perf)
