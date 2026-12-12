@@ -15,3 +15,8 @@ void mic_service(void);             // call often: keeps the clock running and r
 bool mic_take(float *rms_db, float *peak_db, uint32_t *samples);
 uint32_t mic_lost(void);            // blocks the DMA could not hand over (should stay 0)
 bool mic_right_slot(void);          // data also in the right slot: the L/R pin is not at GND
+// Voice commands (0.15.0): the left slot decimated to 11025 Hz (mean of four) into a ring of 0.37 s, read
+// by the main loop. The clock must run at 44.1 kHz (nothing else playing).
+void mic_capture(bool on);
+unsigned mic_read(int16_t *out, unsigned max);
+uint32_t mic_capture_lost(void);    // samples overwritten before they were read

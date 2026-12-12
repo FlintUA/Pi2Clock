@@ -8,6 +8,7 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_LEDS]       = {MK_SUB, 0, 0},
     [MI_QUIET]      = {MK_SUB, 0, 0},
     [MI_SIGNALS]    = {MK_SUB, 0, 0},
+    [MI_VCMD]       = {MK_ACTION, 0, 0},     // voice commands: teach and try (0.15.0)
     [MI_QUIET_ON]   = {MK_CHOICE, 0, 1},
     [MI_QUIET_START] = {MK_RANGE, 0, 95},   // quarter hours of the day
     [MI_QUIET_END]  = {MK_RANGE, 0, 95},
@@ -53,7 +54,8 @@ static const menu_item_info_t items[MI_COUNT] = {
 };
 
 // 0.14.3 (user): the LEDs moved into SIGNALS, they are signals too.
-static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_BT, MI_NETWORK, MI_ABOUT, MI_TEST};
+static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_VCMD, MI_BT, MI_NETWORK, MI_ABOUT,
+                                        MI_TEST};
 // "Звук" (0.9.9, was "Bluetooth"): where each sound goes first, then the speaker itself.
 static const menu_item_t bt_rows[] = {MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_SPEAKER, MI_BT_CONNECT,
                                       MI_BT_VOLUME, MI_BT_FORGET};

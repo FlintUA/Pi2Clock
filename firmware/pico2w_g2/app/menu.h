@@ -13,7 +13,7 @@
 // on confirmation; MINUS or leaving the menu restores the old value.
 typedef enum {
     // top level, in this order
-    MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_BT, MI_NETWORK, MI_ABOUT, MI_TEST,
+    MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_VCMD, MI_LEDS, MI_BT, MI_NETWORK, MI_ABOUT, MI_TEST,
     // "Display"
     MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP, MI_SHIFT,
     // "Time and date"

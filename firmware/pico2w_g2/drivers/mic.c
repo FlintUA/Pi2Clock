@@ -22,6 +22,11 @@ static uint32_t generation;
 // Sums kept by the interrupt (left slot), taken and reset by mic_take()
 static volatile uint64_t acc_sq;
 static volatile uint32_t acc_n, acc_peak, right_hits, lost;
+#define RING 4096u
+static int16_t ring[RING];
+static volatile uint32_t ring_w, ring_r, ring_lost;
+static volatile bool capture;
+static int32_t dec_sum; static unsigned dec_n;
 
 static void dma_irq(void) {
     if (dma_ch < 0 || !dma_channel_get_irq1_status((uint)dma_ch)) return;
@@ -38,6 +43,15 @@ static void dma_irq(void) {
         if ((uint32_t)a > pk) pk = (uint32_t)a;
         int32_t r = (int32_t)buf[done][i + 1] >> 8;
         if (r > 8192 || r < -8192) ++rh;                  // a real signal, not a held bit
+        if (capture) {                                     // 44.1 kHz -> 11025 Hz, 16 bits
+            dec_sum += s >> 8;
+            if (++dec_n == 4u) {
+                int32_t v = dec_sum / 4; dec_sum = 0; dec_n = 0;
+                ring[ring_w % RING] = (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+                ++ring_w;
+                if (ring_w - ring_r > RING) { ring_r = ring_w - RING; ++ring_lost; }
+            }
+        }
     }
     acc_sq += sq; acc_n += MIC_WORDS / 2u; acc_peak = pk; right_hits += rh;
 }
@@ -98,6 +112,25 @@ void mic_stop(void) {
 }
 
 bool mic_active(void) { return active; }
+void mic_capture(bool on) {
+    uint32_t irq = save_and_disable_interrupts();
+    capture = on; ring_r = ring_w; ring_lost = 0; dec_sum = 0; dec_n = 0;
+    restore_interrupts(irq);
+}
+uint32_t mic_capture_lost(void) { return ring_lost; }
+unsigned mic_read(int16_t *out, unsigned max) {
+    unsigned n = 0;
+    while (n < max) {
+        uint32_t irq = save_and_disable_interrupts();
+        bool have = ring_r != ring_w;
+        int16_t v = have ? ring[ring_r % RING] : 0;
+        if (have) ++ring_r;
+        restore_interrupts(irq);
+        if (!have) break;
+        out[n++] = v;
+    }
+    return n;
+}
 uint32_t mic_lost(void) { return lost; }
 bool mic_right_slot(void) { return right_hits > 0; }
 

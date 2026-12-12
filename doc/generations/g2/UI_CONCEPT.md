@@ -175,6 +175,7 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Таймеры, дни рождения, кнопки | later | As approved: timer warning and end sound; birthday editor; touch polarity (needs a safe way back if a wrong polarity makes the keys unusable) |
 | Сеть / Netzwerk | yes | Information: state, network name, IP address, signal in dBm, when the time was last checked. The network name is shown on the OLED only, never in the USB log. |
 | О часах / Über die Uhr | yes | Model, version, build date, SD card, number of music tracks, climate sensor. (Free space on the card needs a scan of the FAT and is left out.) |
+| Голосовые команды / Sprachbefehle | 0.15.0 | Teach and try the voice commands, see [Voice commands](#voice-commands) |
 | Проверка / Prüfung | 0.8.4 | Hardware check for assembly and service, see [Check](#check) |
 
 ## Hourly chime and quiet hours
@@ -220,6 +221,20 @@ Values are applied **live** while they are changed — the clock face is shown f
 | Часы и датчики | RTC time and whether it was lost (RTC battery), temperature, humidity, pressure, Wi-Fi signal, Bluetooth speaker state (0.9.1), uptime. |
 | Микрофон | 0.14.9 (user: step 1 of the [microphone plan](MICROPHONE.md#suggested-order)): the room's sound as a bar from -90 to 0 dBFS (RMS) with the peak held 1.5 s, relative and not calibrated dB SPL; a warning when data also comes in the right slot (L/R pin not at GND) or blocks are lost. A press starts the speaker check: 1 s of room noise, then 100, 200, 440 Hz, 1, 2, 3, 5, 8, 10, 12 kHz for 0.6 s each at the music volume (the volume encoder changes it), each as a bar of dB above the noise; another press returns to the level. The microphone is on only on this page. USB `mic [check\|off]`. |
 | Голос и сигналы | 0.14.8 (user: every message and signal on demand, for a video about the clock): 25 scenes - time now, 17:00 with and without "ровно" (whatever the setting), midnight, date, next alarm, five strikes, double beep, half-hour signal, timer started / paused / resumed with 4:30 left / cancelled / finished (a 5-minute timer), timer signal (6 s), alarm ringing (8 s, alarm volume), alarm snoozed, birthday greeting with the melody, quiet mode on/off, speaker connected/disconnected, Wi-Fi connected, access point, Wi-Fi unavailable. The TIMER encoder chooses, a press (or 5) plays; any other key silences; the caption is shown at double size with "N / 25". Each scene plays with its real route and volume, also in quiet mode and with voice messages off, changes nothing (no timer, alarm or setting), and the LEDs show its light signal meanwhile (chime wave, half-hour glow, running/paused timer, finished timer, alarm flash, snooze, birthday rainbow, confirmation flash). USB `demo [N]` lists or plays a scene; the page can open it with `check voice`. Later (agreed): the real screens of the events instead of captions; an automatic run of all scenes; buttons on the page. |
+
+## Voice commands
+
+**G2 0.15.0 (user: "включи плеер" said by the user and recognised on the clock, without a network).** Speaker-dependent commands by example: the user says each command three times, the clock keeps their features (MFCC, 12 coefficients per 20 ms) and matches a new utterance by dynamic time warping, so faster or slower speech still matches. Another person needs their own takes. Algorithm: `app/kws.c`, host test `g2_kws` (with a folder of WAV files it also measures recognition; on espeak-ng phrases of one voice with three noise levels, 64 of 64 takes were right).
+
+| Action | What happens |
+| --- | --- |
+| VOLUME knob held (home, timers, player) | After 0.4 s a short beep: say the command, release. Music pauses meanwhile and continues afterwards unless the command changes it. A short press is still quiet mode. Only when at least one command is taught. |
+| Understood | Two rising beeps (for stop, next track, timer, quiet mode) or the spoken answer (time, date, next alarm), then the action |
+| Not understood | Two falling beeps, nothing done |
+
+Commands (eight places): включи плеер (music play), стоп (music pause, it does not come back), следующий трек, который час, какое число, запусти таймер (timer 1), тихий режим (toggle), следующий будильник. The names are what the action does; the user may say any phrase for it.
+
+**SETTINGS → Голосовые команды:** the TIMER encoder chooses a command ("3/8 OK" when taught); holding the VOLUME knob records a take (three, then the command is saved with its "spread", the largest distance between the takes); 2-ALARM forgets the chosen command; 5-SETTINGS switches to the probe, where a held knob shows what was understood with the distance, the limit and the next command, and does nothing; 4 long leaves. A command is accepted when its distance is at most twice its spread (at least 6) and never above 13.8 (0.15.2, from the probes: right matches 10.6-13.2, foreign phrases 14.0-20.0), and at most 0.88 of the next command's. Takes are kept in Flash, sectors -15..-8, so they survive a card change and a UF2 update.
 
 ## Wi-Fi: home networks and Direct
 
