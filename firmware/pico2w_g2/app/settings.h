@@ -68,9 +68,13 @@ typedef struct {
     // Added in 0.13.8: spoken messages on events - 0 off, 1 important only (a timer finishing), 2 all
     // (also start, pause, resume, reset). Quiet mode keeps only what its own rules let sound.
     uint8_t voice_msgs;
+    // Added in 0.14.0: LED brightness in levels 0..20 (app/led_level.h; 0 off) and their own night, not tied
+    // to quiet hours (user 2026-12-12). led_brightness and led_brightness_night are no longer used.
+    uint8_t led_level, led_level_night;
+    uint16_t led_night_start, led_night_end;      // minutes of the day; start == end: no night
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, voice_msgs) + sizeof(((g2_settings_t *)0)->voice_msgs))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, led_night_end) + sizeof(((g2_settings_t *)0)->led_night_end))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

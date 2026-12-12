@@ -3,8 +3,13 @@
 #include <assert.h>
 #include <string.h>
 #include "menu.h"
+#include "led_level.h"
 
 int main(void) {
+    // LED levels (0.14.0): old percents map to the nearest level; strictly rising, 0 off, 20 full
+    assert(led_level_from_percent(0) == 0 && led_level_from_percent(100) == 20);
+    assert(led_level_value[led_level_from_percent(20)] == 48 && led_level_value[led_level_from_percent(10)] == 28);
+    for (unsigned l = 1; l <= LED_LEVELS; ++l) assert(led_level_value[l] > led_level_value[l - 1]);
     menu_t m;
     menu_ctx_t ctx;
     memset(&ctx, 0, sizeof ctx);
@@ -89,7 +94,7 @@ int main(void) {
     r = menu_rotate(&m, 10, &ctx);
     assert(r.value == 95);
     menu_back(&m); menu_back(&m);
-    // Signals: hourly chime off / strikes / double beep wraps
+    // Signals: hourly chime off / strikes / double beep / voice (0.14.0) wraps
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_SIGNALS);
     menu_press(&m, &ctx);
@@ -97,9 +102,11 @@ int main(void) {
     ctx.value[MI_CHIME] = 2;
     menu_press(&m, &ctx);
     r = menu_rotate(&m, 1, &ctx);
+    assert(r.item == MI_CHIME && r.value == 3);
+    r = menu_rotate(&m, 1, &ctx);
     assert(r.item == MI_CHIME && r.value == 0);
     menu_back(&m); menu_back(&m);
-    // LEDs > brightness 1..10
+    // LEDs > brightness levels 0..20 (0.14.0), then their own night
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_LEDS);
     menu_press(&m, &ctx);
@@ -107,9 +114,15 @@ int main(void) {
     ctx.value[MI_LED_BRIGHTNESS] = 4;
     r = menu_press(&m, &ctx);
     assert(r.kind == MENU_R_PREVIEW && r.value == 4);
-    r = menu_rotate(&m, 9, &ctx);
-    assert(r.value == 10);
+    r = menu_rotate(&m, 30, &ctx);
+    assert(r.value == 20);
+    r = menu_rotate(&m, -30, &ctx);
+    assert(r.value == 0);
     assert(menu_press(&m, &ctx).kind == MENU_R_COMMIT);
+    menu_rotate(&m, 2, &ctx);
+    assert(menu_selected(&m) == MI_LED_NIGHT_FROM);
+    menu_rotate(&m, 1, &ctx);
+    assert(menu_selected(&m) == MI_LED_NIGHT_TO);
     menu_back(&m);
 
     // Sound (0.9.1 "Bluetooth", 0.9.9 routes first): eight rows, routes are two-way choices,

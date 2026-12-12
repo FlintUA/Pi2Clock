@@ -43,6 +43,7 @@
 #include "menu.h"
 #include "chimes.h"
 #include "speech.h"
+#include "led_level.h"
 #include "quiet.h"
 #ifdef G2_ENABLE_BT
 #include "clock_a2dp_control.h"
@@ -183,6 +184,9 @@ static void sd_load_service(void) {
     for (int k = 0; k < 2; ++k) { sd_spi_read_sector(lba, buf); lba = (lba + 1u) % 4096u; }   // ~5x a WAV's data rate at most
 }
 
+// Speech at its own volume (0.14.0: the hour spoken by the chime at the signal volume); -1: the music volume.
+static int say_vol = -1, say_next_vol = -1;
+static bool say_active(void);
 static void apply_volume(uint64_t now) {
     unsigned v;
     if (alarms.ringing >= 0 && !quiet_sound(qa(QE_ALARM))) v = 0;    // quiet mode: the alarm only lights
@@ -194,7 +198,8 @@ static void apply_volume(uint64_t now) {
         bool vol_screen = screen == SCREEN_ALARM_VOLUME;
         v = g2_alarm_ramp_volume(vol_screen ? volume_draft : settings.alarm_volume, vol_screen ? ramp_draft : settings.alarm_ramp,
                                  now > preview_started_ms ? now - preview_started_ms : 0);
-    } else if (chime.on) v = chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume;
+    } else if (say_vol >= 0 && say_active()) v = (unsigned)say_vol;
+    else if (chime.on) v = chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume;
     else v = settings.volume;            // music, timer signal (not started when quiet mode says light only)
     if (v != audio_out_get_volume()) audio_out_volume(v);
 }
@@ -1281,12 +1286,14 @@ static void chime_play(const chime_step_t *steps, unsigned n, bool preview) {
 
 static void chime_start(chime_kind_t kind, uint8_t hour, bool preview) {
     chime_cfg_t c = chime_config();
+    if (c.mode == CHIME_VOICE) c.mode = CHIME_STRIKES;   // the voice could not speak: strikes instead (0.14.0)
     chime_step_t st[CHIME_MAX_STEPS];
     unsigned n = chime_plan(&c, kind, hour, st);
     printf("[CHIME] %s %s%u\n", preview ? "test" : "due", kind == CHIME_HALF ? "half past " : "hour ", hour);
     chime_play(st, n, preview);
 }
 
+static bool chime_say(uint8_t hour, bool preview);   // the hour spoken (0.14.0), after the speech code
 static void chime_service(uint64_t now) {
     if (chime_wave_ms && now - chime_wave_ms > SIG_WAVE_MS) chime_wave_ms = 0;
     if (half_glow_ms && now - half_glow_ms > SIG_GLOW_MS) half_glow_ms = 0;
@@ -1316,12 +1323,17 @@ static void chime_service(uint64_t now) {
     if (audio_reserved() || alert_owner) { puts("[CHIME] skipped (audio busy)"); return; }
     music_interrupt("chime");
     if (player_active()) { puts("[CHIME] skipped (audio busy)"); return; }
+    if (k == CHIME_HOUR && c.mode == CHIME_VOICE) {
+        if (chime_say(t->hour, false)) return;
+        puts("[CHIME] the voice could not speak: strikes instead");
+    }
     chime_start(k, t->hour, false);
 }
 
 // Menu preview of a signal setting (plays even in quiet mode: it is what the user asked to hear).
 static void chime_preview(menu_item_t it, int v) {
     chime_step_t st = {STEP_BEEP2, 1};
+    bool voice = it == MI_CHIME ? v == 3 : it == MI_CHIME_VOLUME && settings.chime_mode == CHIME_VOICE;
     if (it == MI_CHIME) {
         if (!v) { chime_stop(); return; }
         st = v == 1 ? (chime_step_t){STEP_STRIKE1, 1} : (chime_step_t){STEP_BEEP2, 1};
@@ -1334,6 +1346,11 @@ static void chime_preview(menu_item_t it, int v) {
     } else if (it != MI_CHIME_VOLUME) return;
     if (audio_reserved() || alert_owner) return;
     if (music_playing_now() || mp.on) return;         // never stop the music for a preview
+    if (voice) {                                      // the current hour, as it will be spoken
+        const ds1302_datetime_t *t = trusted_local();
+        chime_stop();
+        if (!player_active() && chime_say(t ? t->hour : 12u, true)) return;
+    }
     chime_play(&st, 1, true);
 }
 
@@ -1412,6 +1429,7 @@ static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t 
 static bool say_play(const speech_plan_t *plan, const char *what) { return say_play_as(plan, what, SAY_ASKED, BR_MUSIC); }
 static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t kind, unsigned route) {
     bool asked = kind == SAY_ASKED;
+    int vol = say_next_vol; say_next_vol = -1;   // for this speech only
     bool busy = kind == SAY_BEFORE_ALERT ? audio_reserved() || alert_owner : say_busy();
     if (busy) { if (asked) ui_overlay(T(T_SAY_BUSY), "", 1500); printf("[SPEECH] %s: audio busy\n", what); return false; }
     if (!sd_ok || !say_find_voice()) {
@@ -1440,7 +1458,8 @@ static bool say_play_as(const speech_plan_t *plan, const char *what, say_kind_t 
     say.plan = *plan;
     say.i = 1;
     snprintf(path, sizeof path, "%s%s", say.base, plan->part[0]);
-    audio_out_volume(settings.volume);           // applied as the samples are queued: set before the start
+    say_vol = vol;
+    audio_out_volume(say_vol >= 0 ? (unsigned)say_vol : settings.volume);   // applied as the samples are queued: set before the start
     if (route != SAY_ROUTE_CLOCK) route_next(route);
     say.on = true;                               // say_chain answers only while on
     say.before_alert = kind == SAY_BEFORE_ALERT;
@@ -1501,6 +1520,15 @@ static void say_birthday(unsigned index, unsigned age) {
     speech_plan_t p; speech_clear(&p); speech_birthday(&p, age);
     char what[24]; snprintf(what, sizeof what, "birthday %u", index + 1u);
     say_play_as(&p, what, SAY_BEFORE_ALERT, BR_MUSIC);
+}
+
+// The hour spoken by the chime (0.14.0, user: "Семнадцать часов ровно" on the hour): the chime's route and
+// volume; quiet mode was already decided by the chime. False when it cannot (no voice, a missing file).
+static bool chime_say(uint8_t hour, bool preview) {
+    speech_plan_t p; speech_clear(&p); speech_time(&p, hour, 0);
+    say_next_vol = chime_volume_draft >= 0 ? chime_volume_draft : settings.chime_volume;
+    printf("[CHIME] %s hour %u: voice\n", preview ? "test" : "due", hour);
+    return say_play_as(&p, preview ? "hour (test)" : "hour", SAY_EVENT, BR_CHIME);
 }
 
 static bool say_time(void) {
@@ -1770,7 +1798,7 @@ static void test_draw(uint64_t now) {
         test_leds(now, rgb, &what, &led);
         m.title = T(T_M_LEDS);
         if (led) snprintf(v[0], sizeof v[0], T(what), led); else snprintf(v[0], sizeof v[0], "%s", T(what));
-        snprintf(v[1], sizeof v[1], "%u %%", leds_get_brightness());
+        snprintf(v[1], sizeof v[1], "%u / 255", leds_get_brightness());
         m.rows[0] = (ui_menu_row_t){T(T_L_NOW), v[0]};
         m.rows[1] = (ui_menu_row_t){T(T_M_LED_BRIGHTNESS), v[1]};
         m.count = 2;
@@ -1838,7 +1866,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
     [MI_FLIP] = T_M_FLIP, [MI_SHIFT] = T_M_SHIFT, [MI_TEST] = T_M_TEST, [MI_T_DISPLAY] = T_M_DISPLAY,
     [MI_T_KEYS] = T_T_KEYS, [MI_T_LEDS] = T_M_LEDS, [MI_T_SOUND] = T_T_SOUND, [MI_T_CARD] = T_I_CARD, [MI_T_SENSORS] = T_T_SENSORS, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
-    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
+    [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_LED_NIGHT_FROM] = T_M_LED_NIGHT_FROM, [MI_LED_NIGHT_TO] = T_M_LED_NIGHT_TO, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
     [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME, [MI_VOICE] = T_M_VOICE,
@@ -1859,12 +1887,20 @@ static bool night_now(void) {
     c.quiet_on = true;
     return chime_quiet(&c, t->hour * 60u + t->minute);
 }
+// The LEDs' own night (0.14.0, user: not tied to quiet hours); start == end: no night.
+static bool led_night_now(void) {
+    const ds1302_datetime_t *t = trusted_local();
+    if (!t) return false;
+    chime_cfg_t c = {0};
+    c.quiet_on = true; c.quiet_start = settings.led_night_start; c.quiet_end = settings.led_night_end;
+    return chime_quiet(&c, t->hour * 60u + t->minute);
+}
 static void brightness_service(void) {
     if (screen == SCREEN_MENU && menu.mode == MENU_VALUE &&
         (menu.open == MI_BRIGHTNESS || menu.open == MI_BRIGHTNESS_NIGHT || menu.open == MI_LED_BRIGHTNESS || menu.open == MI_LED_NIGHT)) return;
     bool night = night_now();
     int c = night ? settings.oled_contrast_night : settings.oled_contrast;
-    int l = night ? settings.led_brightness_night : settings.led_brightness;
+    int l = led_level_value[led_night_now() ? settings.led_level_night : settings.led_level];
     if (c != shown_contrast) { ssd1322_contrast((uint8_t)c); shown_contrast = c; }
     if (l != shown_led) { leds_brightness((unsigned)l); shown_led = l; }
 }
@@ -1876,10 +1912,12 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_FONT] = settings.font_smooth ? 1 : 0;
     c->value[MI_BRIGHTNESS] = contrast_level(settings.oled_contrast);
     c->value[MI_BRIGHTNESS_NIGHT] = contrast_level(settings.oled_contrast_night);
-    c->value[MI_LED_NIGHT] = (settings.led_brightness_night + 5) / 10;
+    c->value[MI_LED_NIGHT] = settings.led_level_night;
+    c->value[MI_LED_NIGHT_FROM] = settings.led_night_start / 15;
+    c->value[MI_LED_NIGHT_TO] = settings.led_night_end / 15;
     c->value[MI_FLIP] = settings.oled_flip ? 1 : 0;
     c->value[MI_SHIFT] = settings.oled_shift ? 1 : 0;
-    c->value[MI_LED_BRIGHTNESS] = (settings.led_brightness + 5) / 10;
+    c->value[MI_LED_BRIGHTNESS] = settings.led_level;
     c->value[MI_QUIET_ON] = settings.quiet_on ? 1 : 0;
     c->value[MI_QUIET_START] = settings.quiet_start / 15;
     c->value[MI_QUIET_END] = settings.quiet_end / 15;
@@ -1905,7 +1943,7 @@ static void menu_apply(menu_item_t it, int v) {
     case MI_BRIGHTNESS: case MI_BRIGHTNESS_NIGHT: ssd1322_contrast((uint8_t)(v * 16 - 1)); shown_contrast = -1; break;
     case MI_FLIP: ssd1322_flip(v != 0); break;
     case MI_LED_BRIGHTNESS: case MI_LED_NIGHT:   // leds_update() lights them while editing
-        leds_brightness((unsigned)v * 10u); shown_led = -1; break;
+        leds_brightness(led_level_value[v < 0 ? 0u : v > (int)LED_LEVELS ? LED_LEVELS : (unsigned)v]); shown_led = -1; break;
     case MI_CHIME_VOLUME: chime_volume_draft = v * 5; break;
     case MI_BT_VOLUME: bt_set_volume((uint8_t)v); break;          // heard at once on the speaker
     default: break;
@@ -1952,8 +1990,10 @@ static void menu_handle(menu_result_t r) {
         case MI_BRIGHTNESS: settings.oled_contrast = (uint8_t)(r.value * 16 - 1); break;
         case MI_FLIP: settings.oled_flip = (uint8_t)r.value; break;
         case MI_SHIFT: settings.oled_shift = (uint8_t)r.value; break;
-        case MI_LED_BRIGHTNESS: settings.led_brightness = (uint8_t)(r.value * 10); break;
-        case MI_LED_NIGHT: settings.led_brightness_night = (uint8_t)(r.value * 10); break;
+        case MI_LED_BRIGHTNESS: settings.led_level = (uint8_t)r.value; break;
+        case MI_LED_NIGHT: settings.led_level_night = (uint8_t)r.value; break;
+        case MI_LED_NIGHT_FROM: settings.led_night_start = (uint16_t)(r.value * 15); break;
+        case MI_LED_NIGHT_TO: settings.led_night_end = (uint16_t)(r.value * 15); break;
         case MI_BRIGHTNESS_NIGHT: settings.oled_contrast_night = (uint8_t)(r.value * 16 - 1); break;
         case MI_QUIET_ON: settings.quiet_on = (uint8_t)r.value; break;
         case MI_QUIET_START: settings.quiet_start = (uint16_t)(r.value * 15); break;
@@ -2076,11 +2116,11 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_FONT: return T(v ? T_FACE_SMOOTH : T_FACE_PIXEL);
     case MI_BRIGHTNESS: snprintf(buf, size, "%d / 16", v); return buf;
     case MI_FLIP: case MI_SHIFT: return T(v ? T_ON : T_OFF);
-    case MI_LED_BRIGHTNESS: case MI_LED_NIGHT: snprintf(buf, size, "%d %%", v * 10); return buf;
+    case MI_LED_BRIGHTNESS: case MI_LED_NIGHT: if (!v) return T(T_OFF); snprintf(buf, size, "%d / 20", v); return buf;
     case MI_BRIGHTNESS_NIGHT: snprintf(buf, size, "%d / 16", v); return buf;
     case MI_QUIET_ON: case MI_CHIME_MELODY: case MI_HALF: return T(v ? T_ON : T_OFF);
-    case MI_QUIET_START: case MI_QUIET_END: snprintf(buf, size, "%02d:%02d", v / 4, v % 4 * 15); return buf;
-    case MI_CHIME: return T(v == 1 ? T_CHIME_STRIKES : v == 2 ? T_CHIME_BEEP : T_OFF);
+    case MI_QUIET_START: case MI_QUIET_END: case MI_LED_NIGHT_FROM: case MI_LED_NIGHT_TO: snprintf(buf, size, "%02d:%02d", v / 4, v % 4 * 15); return buf;
+    case MI_CHIME: return T(v == 1 ? T_CHIME_STRIKES : v == 2 ? T_CHIME_BEEP : v == 3 ? T_CHIME_VOICE : T_OFF);
     case MI_CHIME_VOLUME: snprintf(buf, size, "%d %%", v * 5); return buf;
     case MI_VOICE: return T(v == 2 ? T_VOICE_ALL : v == 1 ? T_VOICE_IMPORTANT : T_OFF);
     case MI_QA_ALARM: case MI_QA_TIMER: case MI_QA_CHIME: case MI_QA_HALF: case MI_QA_BIRTHDAY:
@@ -2778,6 +2818,7 @@ typedef struct { const char *name; menu_item_t item; } web_key_t;
 static const web_key_t web_keys[] = {
     {"lang", MI_LANGUAGE}, {"face", MI_FACE}, {"font", MI_FONT}, {"bright", MI_BRIGHTNESS}, {"bright_night", MI_BRIGHTNESS_NIGHT},
     {"flip", MI_FLIP}, {"shift", MI_SHIFT}, {"led", MI_LED_BRIGHTNESS}, {"led_night", MI_LED_NIGHT},
+    {"led_from", MI_LED_NIGHT_FROM}, {"led_to", MI_LED_NIGHT_TO},
     {"quiet_on", MI_QUIET_ON}, {"quiet_start", MI_QUIET_START}, {"quiet_end", MI_QUIET_END},
     {"qa_alarm", MI_QA_ALARM}, {"qa_timer", MI_QA_TIMER}, {"qa_chime", MI_QA_CHIME}, {"qa_half", MI_QA_HALF},
     {"qa_birthday", MI_QA_BIRTHDAY}, {"chime", MI_CHIME}, {"chime_melody", MI_CHIME_MELODY}, {"half", MI_HALF},
@@ -3215,7 +3256,8 @@ static void help(void) {
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm\n"
          "          say [HH MM] | say-date | say-alarm | say-timer   (speech, 0.13.0) | perf   (measurements, 0.13.4)");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
-    puts("          chime (settings) | chime-test [0-23|half] | wav PATH (play a WAV from the card) | quiet [on|off]");
+    puts("          chime (settings) | chime-mode off|strikes|beep|voice | chime-test [0-23|half] | led-bright 0-20 |");
+    puts("          wav PATH (play a WAV from the card) | quiet [on|off]");
     puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
     puts("          sd-load on|off (card traffic during a tone) | pad-drive spi|i2s 2|4|8|12 [fast]");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
@@ -3514,8 +3556,14 @@ static void handle(char *line) {
         else {                                   // music goes on afterwards, as with a due chime (0.9.7)
             music_interrupt("chime");
             if (player_active()) player_stop();
-            chime_start(half ? CHIME_HALF : CHIME_HOUR, (uint8_t)h, true);
+            if (half || settings.chime_mode != CHIME_VOICE || !chime_say((uint8_t)h, true))
+                chime_start(half ? CHIME_HALF : CHIME_HOUR, (uint8_t)h, true);
         }
+    } else if (!strcmp(line, "chime-mode") && arg) {  // chime-mode off|strikes|beep|voice (0.14.0)
+        int m = !strcmp(arg, "off") ? CHIME_OFF : !strcmp(arg, "strikes") ? CHIME_STRIKES : !strcmp(arg, "beep") ? CHIME_BEEP :
+                !strcmp(arg, "voice") ? CHIME_VOICE : -1;
+        if (m < 0) puts("[CHIME] usage: chime-mode off|strikes|beep|voice");
+        else { settings.chime_mode = (uint8_t)m; settings_save(&settings); printf("[CHIME] mode %s\n", arg); }
     } else if (!strcmp(line, "quiet")) {             // quiet [on|off]: quiet mode as the encoder press
         if (arg && (!strcmp(arg, "on") || !strcmp(arg, "off")) && quiet_active(&quiet) != !strcmp(arg, "on")) quiet_press();   // as the key (0.13.10)
         static const char *const ev[QE_COUNT] = {"alarm", "timer", "chime", "half hour", "birthday"};
@@ -3527,7 +3575,7 @@ static void handle(char *line) {
         chime_cfg_t c = chime_config();
         const ds1302_datetime_t *t = trusted_local();
         printf("[CHIME] mode %s, melody %s, half-hour %s, volume %u %%, quiet %s %02u:%02u-%02u:%02u%s\n",
-               c.mode == CHIME_STRIKES ? "strikes" : c.mode == CHIME_BEEP ? "double beep" : "off", c.melody ? "on" : "off",
+               c.mode == CHIME_STRIKES ? "strikes" : c.mode == CHIME_BEEP ? "double beep" : c.mode == CHIME_VOICE ? "voice" : "off", c.melody ? "on" : "off",
                c.half ? "on" : "off", settings.chime_volume, c.quiet_on ? "on" : "off", c.quiet_start / 60u, c.quiet_start % 60u,
                c.quiet_end / 60u, c.quiet_end % 60u, t && chime_quiet(&c, t->hour * 60u + t->minute) ? " (quiet now)" : "");
     }
@@ -3611,7 +3659,11 @@ static void handle(char *line) {
         unsigned r, g, b;
         if (sscanf(arg, "%u %u %u", &r, &g, &b) == 3) { leds_fill((uint8_t)r, (uint8_t)g, (uint8_t)b); leds_show(); }
     } else if (!strcmp(line, "led-off")) { leds_fill(0, 0, 0); leds_show(); }
-    else if (!strcmp(line, "led-bright") && arg) { leds_brightness((unsigned)atoi(arg)); settings.led_brightness = (uint8_t)leds_get_brightness(); shown_led = -1; leds_show(); }
+    else if (!strcmp(line, "led-bright") && arg) {          // level 0..20 (0.14.0; was percent)
+        unsigned l = (unsigned)atoi(arg);
+        settings.led_level = (uint8_t)(l > LED_LEVELS ? LED_LEVELS : l); shown_led = -1;
+        printf("[LED] day level %u (%u / 255)\n", settings.led_level, led_level_value[settings.led_level]);
+    }
     else if (line[0]) printf("Unknown: %s (help)\n", line);
 }
 
@@ -3670,7 +3722,7 @@ int main(void) {
     pads_set(i2s_pins, COUNT_OF(i2s_pins), GPIO_DRIVE_STRENGTH_2MA, GPIO_SLEW_RATE_SLOW);
     audio_out_volume(settings.volume);
     leds_init();
-    leds_brightness(settings.led_brightness);
+    leds_brightness(led_level_value[settings.led_level]);
     sd_start();
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) g2_timer_init(&timers[i], settings.timer_s[i]);
     g2_alarms_init(&alarms);

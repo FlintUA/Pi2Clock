@@ -16,7 +16,7 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_QA_CHIME]   = {MK_CHOICE, 0, 2},
     [MI_QA_HALF]    = {MK_CHOICE, 0, 2},
     [MI_QA_BIRTHDAY] = {MK_CHOICE, 0, 2},
-    [MI_CHIME]      = {MK_CHOICE, 0, 2},     // off, strikes, double beep
+    [MI_CHIME]      = {MK_CHOICE, 0, 3},     // off, strikes, double beep, voice (0.14.0)
     [MI_CHIME_MELODY] = {MK_CHOICE, 0, 1},
     [MI_HALF]       = {MK_CHOICE, 0, 1},
     [MI_VOICE]      = {MK_CHOICE, 0, 2},     // spoken messages: off / important / all (0.13.8)
@@ -43,8 +43,10 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_T_SOUND]    = {MK_ACTION, 0, 0}, [MI_T_CARD] = {MK_ACTION, 0, 0}, [MI_T_SENSORS] = {MK_ACTION, 0, 0},
     [MI_SYNC]       = {MK_ACTION, 0, 0},
     [MI_SET_TIME]   = {MK_DATETIME, 0, 0},
-    [MI_LED_BRIGHTNESS] = {MK_RANGE, 1, 10},   // 10..100 %
-    [MI_LED_NIGHT]  = {MK_RANGE, 1, 10},
+    [MI_LED_BRIGHTNESS] = {MK_RANGE, 0, 20},   // levels, app/led_level.h; 0 off (0.14.0, were 10..100 %)
+    [MI_LED_NIGHT]  = {MK_RANGE, 0, 20},
+    [MI_LED_NIGHT_FROM] = {MK_RANGE, 0, 95},   // quarter hours; the LEDs' own night (0.14.0)
+    [MI_LED_NIGHT_TO] = {MK_RANGE, 0, 95},
 };
 
 static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_LEDS, MI_BT, MI_NETWORK, MI_ABOUT,
@@ -57,7 +59,7 @@ static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
                                          MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
 static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME, MI_VOICE};
-static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS, MI_LED_NIGHT};
+static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS, MI_LED_NIGHT, MI_LED_NIGHT_FROM, MI_LED_NIGHT_TO};
 static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP, MI_SHIFT};
 static const menu_item_t time_rows[] = {MI_SYNC, MI_SET_TIME};
 
