@@ -33,7 +33,7 @@ Result: `C:\pico_clock_compile\g2-firmware\pi2clock_g2.uf2`. Needs `third_party\
 | `play N` / `play PATH`, `stop`, `vol 0-100`, `sd` | MP3 (`play 3` = `music/003.mp3`); stop; volume; re-initialise the card |
 | `flip on\|off`, `contrast 0-255` | OLED orientation and brightness |
 | `touch auto\|normal\|inverted` | Touch key polarity |
-| `led R G B`, `led-off`, `led-bright 0-20` | WS2812 colour; day brightness level (0.14.0; percent before) |
+| `led R G B`, `led-off`, `led-bright 0-20` | WS2812 colour, held until `led-off` (0.14.1); day brightness level (0.14.0; percent before) |
 | `chime-mode off\|strikes\|beep\|voice` | hourly chime mode, saved (0.14.0) |
 | `timer 1\|2 start\|pause\|reset\|set SECONDS` | Timer control for testing |
 | `alarm`, `alarm N on\|off`, `alarm N HH:MM [daily\|weekdays\|weekends\|1..7] [signal\|music T\|random]` | List; switch; set (switches it on), for example `alarm 1 06:45 weekdays music 3`, days as digits `135` = Mon, Wed, Fri |

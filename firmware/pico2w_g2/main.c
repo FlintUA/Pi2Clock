@@ -537,6 +537,10 @@ static uint64_t chime_wave_ms, half_glow_ms;     // quiet mode: chime / half hou
 static bool test_leds(uint64_t now, sig_rgb_t rgb[4], ui_text_t *what, unsigned *led);   // the LED check (0.8.4)
 static void feedback(bool ok) { flash_kind = ok ? SIG_FLASH_OK : SIG_FLASH_ERROR; flash_ms = to_ms_since_boot(get_absolute_time()); }
 
+// USB `led R G B` holds its colour until `led-off` (0.14.1): before, the signals redrew the LEDs within
+// 50 ms, so the colour flashed too briefly to see (the 0.14.0 brightness check saw nothing).
+static bool led_usb;
+static sig_rgb_t led_usb_rgb;
 static void leds_update(uint64_t now, int f) {
     static uint64_t next_led;
     if (iso_leds || now < next_led) return;
@@ -566,6 +570,7 @@ static void leds_update(uint64_t now, int f) {
     signals_compute(&st, rgb);
     if (led_preview) for (unsigned i = 0; i < 4; ++i) rgb[i] = (sig_rgb_t){255, 255, 255};   // menu: LED brightness
     { ui_text_t w; unsigned l; test_leds(now, rgb, &w, &l); }                          // the LED check
+    if (led_usb) for (unsigned i = 0; i < 4; ++i) rgb[i] = led_usb_rgb;
     for (unsigned i = 0; i < 4; ++i) leds_set(i, rgb[i].r, rgb[i].g, rgb[i].b);
     leds_show();
 }
@@ -3261,7 +3266,7 @@ static void help(void) {
     puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
     puts("          sd-load on|off (card traffic during a tone) | pad-drive spi|i2s 2|4|8|12 [fast]");
     puts("          bday | bday N on|off | bday N DD.MM HH:MM [YYYY] | bday-test N");
-    puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B | led-off | led-bright 0-100");
+    puts("          flip on|off | contrast 0-255 | touch auto|normal|inverted | led R G B (held) | led-off");
 }
 
 static void status(void) {
@@ -3657,11 +3662,16 @@ static void handle(char *line) {
         inputs_set_polarity((touch_polarity_t)settings.touch_polarity);
     } else if (!strcmp(line, "led") && arg) {
         unsigned r, g, b;
-        if (sscanf(arg, "%u %u %u", &r, &g, &b) == 3) { leds_fill((uint8_t)r, (uint8_t)g, (uint8_t)b); leds_show(); }
-    } else if (!strcmp(line, "led-off")) { leds_fill(0, 0, 0); leds_show(); }
+        if (sscanf(arg, "%u %u %u", &r, &g, &b) == 3) {   // held until led-off (0.14.1)
+            led_usb = true; led_usb_rgb = (sig_rgb_t){(uint8_t)r, (uint8_t)g, (uint8_t)b};
+            leds_fill((uint8_t)r, (uint8_t)g, (uint8_t)b); leds_show();
+            printf("[LED] %u %u %u held until led-off, brightness %u / 255\n", r, g, b, leds_get_brightness());
+        }
+    } else if (!strcmp(line, "led-off")) { led_usb = false; leds_fill(0, 0, 0); leds_show(); puts("[LED] signals again"); }
     else if (!strcmp(line, "led-bright") && arg) {          // level 0..20 (0.14.0; was percent)
         unsigned l = (unsigned)atoi(arg);
         settings.led_level = (uint8_t)(l > LED_LEVELS ? LED_LEVELS : l); shown_led = -1;
+        leds_brightness(led_level_value[settings.led_level]); leds_show();   // seen at once (night: until the next check)
         printf("[LED] day level %u (%u / 255)\n", settings.led_level, led_level_value[settings.led_level]);
     }
     else if (line[0]) printf("Unknown: %s (help)\n", line);
