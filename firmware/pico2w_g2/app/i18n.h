@@ -222,6 +222,31 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_T_KEYS,           "Keys",                        "Клавиши",                       "Tasten") \
     X(T_T_SOUND,          "Sound",                       "Звук",                          "Ton") \
     X(T_T_SENSORS,        "Clock and sensors",           "Часы и датчики",                "Uhr und Sensoren") \
+    X(T_T_VOICE,         "Voice and signals", "Голос и сигналы", "Stimme und Signale") \
+    X(T_D_HINT,          "Turn: choose, press: play", "Крутить: выбор, нажать: играть", "Drehen: wählen, drücken: spielen") \
+    X(T_D_TIME,          "Time now", "Время сейчас", "Uhrzeit jetzt") \
+    X(T_D_HOUR_EXACT,    "Hour with \"exactly\"", "Час с \"ровно\"", "Stunde mit \"genau\"") \
+    X(T_D_HOUR_PLAIN,    "Hour without \"exactly\"", "Час без \"ровно\"", "Stunde ohne \"genau\"") \
+    X(T_D_MIDNIGHT,      "Midnight", "Полночь", "Mitternacht") \
+    X(T_D_DATE,          "Today's date", "Дата сегодня", "Datum heute") \
+    X(T_D_NEXT_ALARM,    "Next alarm", "Следующий будильник", "Nächster Wecker") \
+    X(T_D_STRIKES,       "Chime: 5 strikes", "Бой: 5 ударов", "Schlag: 5 Schläge") \
+    X(T_D_T_START,       "Timer started", "Таймер запущен", "Timer gestartet") \
+    X(T_D_T_PAUSE,       "Timer paused", "Таймер на паузе", "Timer pausiert") \
+    X(T_D_T_RESUME,      "Timer resumed", "Таймер продолжен", "Timer fortgesetzt") \
+    X(T_D_T_CANCEL,      "Timer cancelled", "Таймер отменён", "Timer abgebrochen") \
+    X(T_D_T_FINISH,      "Timer finished", "Таймер завершён", "Timer abgelaufen") \
+    X(T_D_T_SIGNAL,      "Timer signal", "Сигнал таймера", "Timersignal") \
+    X(T_D_ALARM,         "Alarm ringing", "Звонок будильника", "Wecker klingelt") \
+    X(T_D_SNOOZE,        "Alarm snoozed", "Будильник отложен", "Wecker verschoben") \
+    X(T_D_BIRTHDAY,      "Birthday", "День рождения", "Geburtstag") \
+    X(T_D_QUIET_ON,      "Quiet mode on", "Тихий режим вкл.", "Ruhemodus an") \
+    X(T_D_QUIET_OFF,     "Quiet mode off", "Тихий режим выкл.", "Ruhemodus aus") \
+    X(T_D_BT_ON,         "Speaker connected", "Колонка подключена", "Lautsprecher verbunden") \
+    X(T_D_BT_OFF,        "Speaker disconnected", "Колонка отключена", "Lautsprecher getrennt") \
+    X(T_D_WIFI,          "Wi-Fi connected", "Wi-Fi подключён", "WLAN verbunden") \
+    X(T_D_AP,            "Access point on", "Точка доступа вкл.", "Zugangspunkt an") \
+    X(T_D_WIFI_LOST,     "Wi-Fi unavailable", "Wi-Fi недоступен", "WLAN nicht da") \
     X(T_HINT_TEST_EXIT,   "4 long: exit",                "4 долго: выход",                "4 lang: Ende") \
     X(T_K_KEY,            "Key",                         "Клавиша",                       "Taste") \
     X(T_K_PRESSED,        "%s: pressed",                 "%s: нажата",                    "%s: gedrückt") \

@@ -578,6 +578,32 @@ static void fit_text(char *out, unsigned size, const char *text, int max_w) {
     memcpy(out, text, n); memcpy(out + n, "..", 3);
 }
 
+// The caption at double size, for the camera: drawn small at the top, read back from the frame buffer
+// and drawn again with 2x2 pixels (single size if it would not fit).
+static void text_x2(int y, const char *text, uint8_t grey) {
+    int w = text_width_small(text);
+    if (w * 2 > OLED_W - 4) { centered(y + 6, text, grey); return; }
+    static uint8_t band[13][OLED_W];
+    fb_clear(0);
+    fb_text_small(0, 0, text, 15);
+    for (int r = 0; r < 13; ++r) for (int x = 0; x < w; ++x) {
+        uint8_t b = oled_fb[r * (OLED_W / 2) + x / 2];
+        band[r][x] = x & 1 ? b & 15 : b >> 4;
+    }
+    fb_clear(0);
+    int x0 = (OLED_W - 2 * w) / 2;
+    for (int r = 0; r < 13; ++r) for (int x = 0; x < w; ++x)
+        if (band[r][x]) fb_rect(x0 + 2 * x, y + 2 * r, 2, 2, (uint8_t)(band[r][x] * grey / 15));
+}
+
+void ui_demo(const char *title, const char *counter, const char *caption, const char *hint, bool playing) {
+    text_x2(20, caption, playing ? 15 : 10);           // first: it clears the frame
+    fb_text_small(0, 0, title, 15);
+    fb_text_small(OLED_W - text_width_small(counter), 0, counter, 7);
+    centered(OLED_H - 12, hint, 5);
+    ssd1322_flush();
+}
+
 void ui_menu(const ui_menu_t *m) {
     char v[100];
     fb_clear(0);

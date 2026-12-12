@@ -73,5 +73,7 @@ typedef struct {
     bool selectable, editing;          // editing: the selected value is being changed ("< value >")
 } ui_menu_t;
 void ui_menu(const ui_menu_t *m);
+// Voice and signals demo (0.14.8): title and counter, the caption at double size, a hint line.
+void ui_demo(const char *title, const char *counter, const char *caption, const char *hint, bool playing);
 // Date and time editor: dt = day, month, year, hour, minute; field = the one being changed.
 void ui_menu_datetime(const char *title, const uint16_t dt[5], unsigned field, const char *field_name, const char *hint);

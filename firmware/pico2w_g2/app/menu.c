@@ -41,6 +41,7 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_BT_FORGET]  = {MK_ACTION, 0, 0},
     [MI_T_DISPLAY]  = {MK_ACTION, 0, 0}, [MI_T_KEYS] = {MK_ACTION, 0, 0}, [MI_T_LEDS] = {MK_ACTION, 0, 0},
     [MI_T_SOUND]    = {MK_ACTION, 0, 0}, [MI_T_CARD] = {MK_ACTION, 0, 0}, [MI_T_SENSORS] = {MK_ACTION, 0, 0},
+    [MI_T_VOICE]    = {MK_ACTION, 0, 0},     // voice and signals demo (0.14.8)
     [MI_SYNC]       = {MK_ACTION, 0, 0},
     [MI_SET_TIME]   = {MK_DATETIME, 0, 0},
     [MI_LED_BRIGHTNESS] = {MK_RANGE, 0, 20},   // levels, app/led_level.h; 0 off (0.14.0, were 10..100 %)
@@ -56,7 +57,7 @@ static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUI
 static const menu_item_t bt_rows[] = {MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_SPEAKER, MI_BT_CONNECT,
                                       MI_BT_VOLUME, MI_BT_FORGET};
 static const menu_item_t net_rows[] = {MI_NET_SELECT, MI_NET_INFO};
-static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS};
+static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS, MI_T_VOICE};
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QA_ALARM, MI_QA_TIMER,
                                          MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
 static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME, MI_VOICE, MI_EXACT,
