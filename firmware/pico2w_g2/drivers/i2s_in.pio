@@ -1,0 +1,28 @@
+; I2S receiver for the INMP441 on the clock driven by i2s_out (BCLK GP16, LRCLK GP17).
+; Data on GP4. Waits for the left slot (LRCLK falling), skips the one-bit I2S delay and then
+; shifts in one bit on every rising BCLK edge: 32-bit words alternate left, right.
+; GPIO numbers for BCLK/LRCLK are absolute (wait gpio); run at full system clock.
+.program i2s_in
+    wait 1 gpio 17
+    wait 0 gpio 17
+    wait 0 gpio 16
+    wait 1 gpio 16
+.wrap_target
+    wait 0 gpio 16
+    wait 1 gpio 16
+    in pins, 1
+.wrap
+
+% c-sdk {
+static inline void i2s_in_program_init(PIO pio, uint sm, uint offset, uint data_pin) {
+    pio_sm_config c = i2s_in_program_get_default_config(offset);
+    sm_config_set_in_pins(&c, data_pin);
+    sm_config_set_in_shift(&c, false, true, 32);   // MSB first, autopush 32 bits
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_RX);
+    sm_config_set_clkdiv(&c, 1.0f);
+    pio_sm_init(pio, sm, offset, &c);
+    pio_sm_set_consecutive_pindirs(pio, sm, data_pin, 1, false);
+    pio_gpio_init(pio, data_pin);
+    gpio_pull_down(data_pin);                       // INMP441 tri-states the unused slot
+}
+%}

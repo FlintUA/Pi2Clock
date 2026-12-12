@@ -602,6 +602,46 @@ void ui_demo(const char *title, const char *counter, const char *caption, const 
     ssd1322_flush();
 }
 
+static int db_x(float db, int x0, int w) {          // -90..0 dBFS -> x0..x0+w
+    float f = (db + 90.0f) / 90.0f;
+    return x0 + (int)((f < 0 ? 0 : f > 1 ? 1 : f) * (float)w);
+}
+
+void ui_mic_level(const char *title, const char *hint, float rms_db, float peak_db, const char *line1, const char *line2) {
+    fb_clear(0);
+    fb_text_small(0, 0, title, 15);
+    if (hint && hint[0]) fb_text_small(OLED_W - text_width_small(hint), 0, hint, 5);
+    const int x0 = 2, w = OLED_W - 4, y = 15;
+    fb_rect(x0, y, w, 1, 6); fb_rect(x0, y + 15, w, 1, 6); fb_rect(x0, y, 1, 16, 6); fb_rect(x0 + w - 1, y, 1, 16, 6);
+    for (int t = 1; t < 9; ++t) fb_rect(x0 + w * t / 9, y + 13, 1, 2, 4);       // every 10 dB
+    int xr = db_x(rms_db, x0 + 2, w - 4);
+    if (xr > x0 + 2) fb_rect(x0 + 2, y + 2, xr - x0 - 2, 11, 12);
+    int xp = db_x(peak_db, x0 + 2, w - 4);
+    if (peak_db > -90.0f) fb_rect(xp, y + 1, 2, 14, 15);
+    fb_text_small(2, 36, line1, 15);
+    fb_text_small(2, 50, line2, 9);
+    ssd1322_flush();
+}
+
+void ui_mic_chart(const char *title, const char *hint, const char *const labels[], const float db[], unsigned n, unsigned done) {
+    fb_clear(0);
+    fb_text_small(0, 0, title, 15);
+    if (hint && hint[0]) fb_text_small(OLED_W - text_width_small(hint), 0, hint, 5);
+    if (!n) { ssd1322_flush(); return; }
+    const int top = 13, h = 38, cw = OLED_W / (int)n;
+    fb_rect(0, top + h, OLED_W, 1, 5);
+    for (unsigned i = 0; i < n; ++i) {
+        int x = (int)i * cw + 2, bw = cw - 4;
+        if (i < done) {
+            float f = db[i] / 60.0f;
+            int bh = (int)((f < 0 ? 0 : f > 1 ? 1 : f) * (float)h);
+            if (bh) fb_rect(x, top + h - bh, bw, bh, 12);
+        } else fb_rect(x, top + h - 1, bw, 1, 4);
+        fb_text_small(x + (bw - text_width_small(labels[i])) / 2, top + h + 1, labels[i], i < done ? 11 : 5);
+    }
+    ssd1322_flush();
+}
+
 void ui_menu(const ui_menu_t *m) {
     char v[100];
     fb_clear(0);

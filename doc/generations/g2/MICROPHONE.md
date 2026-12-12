@@ -21,6 +21,8 @@ Shared clocks allow simultaneous playback and recording if the sample rate, PIO 
 
 ## First release: capture test only
 
+**Done in G2 0.14.9:** SETTINGS → Проверка → Микрофон (level bar with peak, right-slot and lost-block warnings, and a speaker check with ten tones measured by the microphone; [UI concept](UI_CONCEPT.md#check)). The driver (`firmware/pico2w_g2/drivers/mic.c`, ported from `g2_hardware_test`) sums the RMS and peak in the DMA interrupt, so a long main-loop pass loses nothing; 4 KB of RAM. The microphone is on only on that page. Still to measure on the prototype: underruns of music while the microphone runs, and the class-D noise at the microphone.
+
 - Start the PIO receive program and DMA next to the playback path, read the microphone, report the level over USB (and optionally on the OLED).
 - Measure: CPU load and RAM of the capture path; whether playback stays free of underruns with Wi-Fi, Bluetooth, web server and OLED active; noise from the class-D amplifier and supply at the microphone.
 - The biggest uncertainty is not the microphone itself but its I2S stream together with the MAX98357A, Bluetooth audio and the MP3 decoder at full RP2350 load. This must be measured before any voice feature is promised.

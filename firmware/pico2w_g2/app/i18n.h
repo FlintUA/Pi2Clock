@@ -222,6 +222,14 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_T_KEYS,           "Keys",                        "Клавиши",                       "Tasten") \
     X(T_T_SOUND,          "Sound",                       "Звук",                          "Ton") \
     X(T_T_SENSORS,        "Clock and sensors",           "Часы и датчики",                "Uhr und Sensoren") \
+    X(T_T_MIC,           "Microphone", "Микрофон", "Mikrofon") \
+    X(T_MIC_LEVEL_FMT,   "Level %.0f dB, peak %.0f dB", "Уровень %.0f дБ, пик %.0f дБ", "Pegel %.0f dB, Spitze %.0f dB") \
+    X(T_MIC_PRESS_CHECK, "Press: check the speaker", "Нажать: проверка динамика", "Drücken: Lautsprecher prüfen") \
+    X(T_MIC_RIGHT,       "Data in the right slot: L/R to GND?", "Данные в правом канале: L/R на GND?", "Daten im rechten Kanal: L/R an GND?") \
+    X(T_MIC_LOST_FMT,    "Blocks lost: %lu", "Потеряно блоков: %lu", "Verlorene Blöcke: %lu") \
+    X(T_MIC_NOISE,       "Measuring the room's noise...", "Измеряю шум комнаты...", "Messe das Raumrauschen...") \
+    X(T_MIC_CHECK_FMT,   "Speaker check, volume %u %%", "Проверка динамика, громк. %u %%", "Lautsprechertest, Lautst. %u %%") \
+    X(T_MIC_RESULT,      "Above noise, dB; press: level", "Над шумом, дБ; нажать: уровень", "Über Rauschen, dB; drücken: Pegel") \
     X(T_T_VOICE,         "Voice and signals", "Голос и сигналы", "Stimme und Signale") \
     X(T_D_HINT,          "Turn: choose, press: play", "Крутить: выбор, нажать: играть", "Drehen: wählen, drücken: spielen") \
     X(T_D_TIME,          "Time now", "Время сейчас", "Uhrzeit jetzt") \
