@@ -72,9 +72,11 @@ typedef struct {
     // to quiet hours (user 2026-12-12). led_brightness and led_brightness_night are no longer used.
     uint8_t led_level, led_level_night;
     uint16_t led_night_start, led_night_end;      // minutes of the day; start == end: no night
+    // Added in 0.14.7: the word "ровно" after a whole hour in spoken time (user, as G1's "Exact-hour word").
+    uint8_t exact_hour;                           // 1 = say it (default)
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, led_night_end) + sizeof(((g2_settings_t *)0)->led_night_end))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, exact_hour) + sizeof(((g2_settings_t *)0)->exact_hour))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

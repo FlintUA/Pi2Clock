@@ -66,9 +66,11 @@ static void count_unit(speech_plan_t *p, const char *dir, const char *name, unsi
 #define SECONDS(p, n) count_unit(p, "seconds", "second", n, true)
 
 // Clock time without the final midnight phrase (inside other messages).
+static bool exact = true;
+void speech_set_exact(bool say) { exact = say; }
 static void clock_time(speech_plan_t *p, unsigned hour, unsigned minute) {
     HOURS(p, hour);
-    if (!minute) { add(p, "tokens/words/exactly.wav", 0); return; }
+    if (!minute) { if (exact) add(p, "tokens/words/exactly.wav", 0); return; }
     MINUTES(p, minute);
 }
 

@@ -176,6 +176,7 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_CHIME_STRIKES,    "Strikes",                     "Бой",                           "Glockenschlag") \
     X(T_CHIME_BEEP,       "Double beep",                 "Двойной сигнал",                "Doppelpiep") \
     X(T_CHIME_VOICE,      "Voice",                       "Голос",                         "Stimme") \
+    X(T_M_EXACT,          "Word \"exactly\"",            "Слово \"ровно\"",               "Wort \"genau\"") \
     X(T_M_LED_NIGHT_FROM, "LED night from",              "Ночь светодиодов с",            "LED-Nacht ab") \
     X(T_M_LED_NIGHT_TO,   "LED night until",             "Ночь светодиодов до",           "LED-Nacht bis") \
     X(T_M_MELODY,         "Melody before chime",         "Мелодия перед боем",            "Melodie vor dem Schlag") \

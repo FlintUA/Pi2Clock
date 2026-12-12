@@ -44,6 +44,8 @@ void speech_timer_event(speech_plan_t *p, unsigned index, speech_timer_event_t e
                         uint32_t left_s);
 // Whole recordings when the pack has them (0.13.10): has(path) answers for a path in the pack; NULL: pieces only.
 void speech_set_has(bool (*has)(const char *path));
+// The word "ровно" after a whole hour (0.14.7; on by default, as before).
+void speech_set_exact(bool say);
 
 // One recorded file by its path in the pack, e.g. "phrases/sound.silent_mode_on.wav" (0.13.9).
 void speech_add(speech_plan_t *p, const char *path);
