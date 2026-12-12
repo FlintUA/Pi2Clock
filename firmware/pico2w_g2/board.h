@@ -4,7 +4,7 @@
 #define G2_PIN_I2C_SCL      1
 #define G2_PIN_WS2812       2    // via 74AHCT125
 #define G2_PIN_OLED_DC      3
-#define G2_PIN_MIC_SD       4    // INMP441 (not used yet)
+#define G2_PIN_MIC_SD       4    // INMP441: Check → Микрофон (0.14.9)
 #define G2_PIN_ALERT        5    // external alert output (not used yet)
 #define G2_PIN_KEY_LIGHT    6    // touch-key backlight (not used yet)
 #define G2_PIN_OLED_CS      7

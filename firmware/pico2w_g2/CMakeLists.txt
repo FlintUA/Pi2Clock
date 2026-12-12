@@ -38,6 +38,7 @@ add_executable(pi2clock_g2
     drivers/ds3231.c
     drivers/inputs.c
     drivers/leds.c
+    drivers/mic.c
     drivers/ssd1322.c
     ${COMMON}/app/alarm_engine.c
     ${COMMON}/app/birthday.c
@@ -80,6 +81,7 @@ target_include_directories(pi2clock_g2 PRIVATE
     ${COMMON}/app ${COMMON}/drivers ${COMMON}/services ${COMMON}/third_party/fatfs)
 pico_generate_pio_header(pi2clock_g2 ${CMAKE_CURRENT_LIST_DIR}/drivers/i2s_out.pio)
 pico_generate_pio_header(pi2clock_g2 ${CMAKE_CURRENT_LIST_DIR}/drivers/ws2812.pio)
+pico_generate_pio_header(pi2clock_g2 ${CMAKE_CURRENT_LIST_DIR}/drivers/i2s_in.pio)
 
 # Helix MP3 decoder: the same pinned checkout as G1 (third_party/Helix-MP3-Decoder).
 set(G2_HELIX_PATH "${CMAKE_CURRENT_LIST_DIR}/../../third_party/Helix-MP3-Decoder" CACHE PATH "Helix-MP3-Decoder checkout")

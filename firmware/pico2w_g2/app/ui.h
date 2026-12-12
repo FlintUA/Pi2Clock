@@ -73,5 +73,11 @@ typedef struct {
     bool selectable, editing;          // editing: the selected value is being changed ("< value >")
 } ui_menu_t;
 void ui_menu(const ui_menu_t *m);
+// Voice and signals demo (0.14.8): title and counter, the caption at double size, a hint line.
+void ui_demo(const char *title, const char *counter, const char *caption, const char *hint, bool playing);
+// Check → Микрофон (0.14.9): a level bar from -90 to 0 dBFS with the peak mark and two text lines; the
+// speaker check as one bar per frequency (dB above the room's noise, 0..60), labels below.
+void ui_mic_level(const char *title, const char *hint, float rms_db, float peak_db, const char *line1, const char *line2);
+void ui_mic_chart(const char *title, const char *hint, const char *const labels[], const float db[], unsigned n, unsigned done);
 // Date and time editor: dt = day, month, year, hour, minute; field = the one being changed.
 void ui_menu_datetime(const char *title, const uint16_t dt[5], unsigned field, const char *field_name, const char *hint);

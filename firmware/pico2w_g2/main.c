@@ -44,6 +44,8 @@
 #include "chimes.h"
 #include "speech.h"
 #include "led_level.h"
+#include "mic.h"
+#include <math.h>
 #include "quiet.h"
 #ifdef G2_ENABLE_BT
 #include "clock_a2dp_control.h"
@@ -186,6 +188,7 @@ static void sd_load_service(void) {
 
 // Speech at its own volume (0.14.0: the hour spoken by the chime at the signal volume); -1: the music volume.
 static int say_vol = -1, say_next_vol = -1;
+static int demo_vol = -1;                         // Check → Голос и сигналы: the alarm ring at the alarm volume (0.14.8)
 static bool say_active(void);
 static void apply_volume(uint64_t now) {
     unsigned v;
@@ -198,7 +201,8 @@ static void apply_volume(uint64_t now) {
         bool vol_screen = screen == SCREEN_ALARM_VOLUME;
         v = g2_alarm_ramp_volume(vol_screen ? volume_draft : settings.alarm_volume, vol_screen ? ramp_draft : settings.alarm_ramp,
                                  now > preview_started_ms ? now - preview_started_ms : 0);
-    } else if (say_vol >= 0 && say_active()) v = (unsigned)say_vol;
+    } else if (demo_vol >= 0) v = (unsigned)demo_vol;
+    else if (say_vol >= 0 && say_active()) v = (unsigned)say_vol;
     else if (chime.on) v = chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume;
     else v = settings.volume;            // music, timer signal (not started when quiet mode says light only)
     if (v != audio_out_get_volume()) audio_out_volume(v);
@@ -541,6 +545,7 @@ static void feedback(bool ok) { flash_kind = ok ? SIG_FLASH_OK : SIG_FLASH_ERROR
 // 50 ms, so the colour flashed too briefly to see (the 0.14.0 brightness check saw nothing).
 static bool led_usb;
 static sig_rgb_t led_usb_rgb;
+static void demo_leds(uint64_t now, sig_state_t *st);   // the demo's light signal (0.14.8), after the Check code
 static void leds_update(uint64_t now, int f) {
     static uint64_t next_led;
     if (iso_leds || now < next_led) return;
@@ -566,6 +571,7 @@ static void leds_update(uint64_t now, int f) {
         network_home_status_t home = network_time_home_status(now);
         st.wifi_connecting = home.state == NETWORK_HOME_CONNECTING || home.state == NETWORK_HOME_ADDRESS;
     }
+    demo_leds(now, &st);
     sig_rgb_t rgb[4];
     signals_compute(&st, rgb);
     if (led_preview) for (unsigned i = 0; i < 4; ++i) rgb[i] = (sig_rgb_t){255, 255, 255};   // menu: LED brightness
@@ -1565,8 +1571,7 @@ static unsigned days_until(const ds1302_datetime_t *local, const ds1302_datetime
     return (unsigned)((ub - ua) / 86400u);
 }
 
-static bool say_next_alarm(void) {
-    show_next_alarm();                           // the same answer on the screen
+static bool next_alarm_plan(speech_plan_t *pp) {
     const ds1302_datetime_t *local = trusted_local();
     if (!local) return false;
     speech_plan_t p; speech_clear(&p);
@@ -1581,7 +1586,13 @@ static bool say_next_alarm(void) {
         speech_next_alarm(&p, true, d == 0 ? SPEECH_DAY_TODAY : d == 1 ? SPEECH_DAY_TOMORROW : SPEECH_DAY_WEEKDAY,
                           next.weekday, next.hour, next.minute);
     } else speech_next_alarm(&p, false, SPEECH_DAY_TODAY, 0, 0, 0);
-    return say_play(&p, "next alarm");
+    *pp = p;
+    return true;
+}
+static bool say_next_alarm(void) {
+    show_next_alarm();                           // the same answer on the screen
+    speech_plan_t p;
+    return next_alarm_plan(&p) && say_play(&p, "next alarm");
 }
 
 static bool any_timer_active(void) {
@@ -1608,7 +1619,7 @@ static bool say_timers(void) {
 
 // ---- Check (0.8.4): hardware tests for assembly and service, SETTINGS → Проверка ------------------
 // Every test runs until 4-MINUS is held (so the key test can show a short 4); the clock keeps running.
-typedef enum { TEST_DISPLAY, TEST_KEYS, TEST_LEDS, TEST_SOUND, TEST_CARD, TEST_SENSORS } test_kind_t;
+typedef enum { TEST_DISPLAY, TEST_KEYS, TEST_LEDS, TEST_SOUND, TEST_CARD, TEST_SENSORS, TEST_VOICE, TEST_MIC } test_kind_t;
 static struct {
     test_kind_t kind;
     unsigned step;
@@ -1679,6 +1690,108 @@ static void test_card_measure(void) {
            test.card[1], test.card[2], test.card[3], test.card[4], test.card[5], test.card[6]);
 }
 
+// ---- Check → Микрофон (0.14.9, user: step 1 of the microphone plan) ---------------------------------
+// Level: the room's sound as a bar (RMS) with the peak, relative dBFS, not calibrated dB SPL. A press
+// starts the speaker check: one second of the room's noise, then a tone at each frequency for 0.6 s
+// (after 0.15 s to settle) at the music volume, each shown as dB above the noise: a dead or rattling
+// speaker, a loose wire or a missing frequency range shows at once. The microphone is on only here.
+static const unsigned mic_hz[] = {100u, 200u, 440u, 1000u, 2000u, 3000u, 5000u, 8000u, 10000u, 12000u};
+static const char *const mic_hz_label[] = {"100", "200", "440", "1k", "2k", "3k", "5k", "8k", "10k", "12k"};
+#define MIC_FREQS (sizeof mic_hz / sizeof mic_hz[0])
+static struct {
+    float rms, peak, peak_hold;
+    uint64_t next_ms, peak_ms;
+    int phase;                       // speaker check: -1 off, 0 noise, 1..N tone N settling/measuring
+    bool settled;
+    uint64_t phase_ms;
+    float floor_db, result[MIC_FREQS];
+    unsigned done;
+    float win[16]; unsigned win_n;   // the 100 ms levels of the measuring window; the median is the result
+} mt;                                // (0.14.10: a power mean let one clap or click make the noise -38 dBFS)
+
+static float mic_median(float *v, unsigned n) {
+    for (unsigned i = 1; i < n; ++i) for (unsigned j = i; j > 0 && v[j - 1] > v[j]; --j) { float t = v[j]; v[j] = v[j - 1]; v[j - 1] = t; }
+    return n ? (n & 1u ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2.0f) : -120.0f;
+}
+
+static void mic_test_start(void) {
+    memset(&mt, 0, sizeof mt);
+    mt.rms = mt.peak = mt.peak_hold = -120.0f;
+    mt.phase = -1;
+    mic_start();
+}
+
+static void mic_check_begin(uint64_t now) {
+    player_stop();
+    mt.phase = 0; mt.settled = false; mt.phase_ms = now; mt.done = 0; mt.win_n = 0;
+    float r, p; mic_take(&r, &p, NULL);                          // drop what came before
+    puts("[MIC] speaker check: room noise");
+}
+
+static void mic_test_service(uint64_t now) {
+    mic_service();
+    if (now < mt.next_ms) return;
+    mt.next_ms = now + 100u;
+    float r, p;
+    if (!mic_take(&r, &p, NULL)) return;
+    mt.rms = r; mt.peak = p;
+    if (p > mt.peak_hold || now - mt.peak_ms > 1500u) { mt.peak_hold = p; mt.peak_ms = now; }
+    static uint64_t print_ms;
+    if (mt.phase == -1 && now - print_ms >= 1000u) {             // the log for USB tests
+        print_ms = now;
+        printf("[MIC] RMS %.1f dBFS, peak %.1f dBFS%s, lost %lu\n", (double)r, (double)mt.peak_hold,
+               mic_right_slot() ? ", data in the right slot" : "", (unsigned long)mic_lost());
+    }
+    if (mt.phase < 0) return;
+    if (!mt.settled) {                                          // a new tone or the start: let it settle
+        if (now - mt.phase_ms >= 200u) { mt.settled = true; mt.phase_ms = now; mt.win_n = 0; }
+        return;
+    }
+    if (mt.win_n < 16u) mt.win[mt.win_n++] = r;
+    if (now - mt.phase_ms < (mt.phase ? 600u : 1000u)) return;
+    float db = mic_median(mt.win, mt.win_n);
+    if (mt.phase == 0) { mt.floor_db = db; printf("[MIC] room noise %.1f dBFS\n", (double)db); }
+    else {
+        mt.result[mt.phase - 1] = db - mt.floor_db; mt.done = (unsigned)mt.phase;
+        printf("[MIC] %u Hz: %.1f dBFS, %.1f dB above the noise\n", mic_hz[mt.phase - 1], (double)db, (double)(db - mt.floor_db));
+    }
+    if ((unsigned)mt.phase >= MIC_FREQS) { player_stop(); mt.phase = -2; puts("[MIC] speaker check done"); return; }
+    audio_out_volume(settings.volume);
+    player_tone(mic_hz[mt.phase], 44100u);
+    ++mt.phase; mt.settled = false; mt.phase_ms = now;
+}
+
+static void mic_test_input(const input_event_t *e) {
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    if (e->type == INPUT_RELEASE && (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS)) {
+        if (mt.phase == -1) mic_check_begin(now);
+        else { player_stop(); mt.phase = -1; }                 // back to the level
+    } else if (e->type == INPUT_TURN && e->key == KEY_VOLUME_ENC) {
+        int v = (int)settings.volume + e->steps * 2;
+        settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+        audio_out_volume(settings.volume);
+    }
+}
+
+static void mic_test_draw(void) {
+    char a[40], b[48];
+    if (mt.phase == -1) {
+        snprintf(a, sizeof a, T(T_MIC_LEVEL_FMT), (double)mt.rms, (double)mt.peak_hold);
+        if (mic_right_slot()) snprintf(b, sizeof b, "%s", T(T_MIC_RIGHT));
+        else if (mic_lost()) snprintf(b, sizeof b, T(T_MIC_LOST_FMT), (unsigned long)mic_lost());
+        else snprintf(b, sizeof b, "%s", T(T_MIC_PRESS_CHECK));
+        ui_mic_level(T(T_T_MIC), T(T_HINT_TEST_EXIT), mt.rms, mt.peak_hold, a, b);
+        return;
+    }
+    if (mt.phase == 0) {
+        snprintf(a, sizeof a, "%s", T(T_MIC_NOISE));
+        ui_mic_level(T(T_T_MIC), T(T_HINT_TEST_EXIT), mt.rms, mt.peak_hold, a, "");
+        return;
+    }
+    snprintf(a, sizeof a, T(T_MIC_CHECK_FMT), settings.volume);
+    ui_mic_chart(mt.phase == -2 ? T(T_MIC_RESULT) : a, T(T_HINT_TEST_EXIT), mic_hz_label, mt.result, MIC_FREQS, mt.done);
+}
+
 static void test_start(test_kind_t k) {
     music_close();
     chime.on = false;
@@ -1690,17 +1803,22 @@ static void test_start(test_kind_t k) {
     led_test = k == TEST_LEDS;
     if (k == TEST_SOUND) test_sound_step();
     if (k == TEST_CARD) test_card_measure();
+    if (k == TEST_MIC) mic_test_start();
     snprintf(test.key_text, sizeof test.key_text, "-");
     printf("[CHECK] test %d started\n", (int)k);
 }
 
+static void demo_stop(void);
 static void test_stop(void) {
     if (test.kind == TEST_SOUND) player_stop();
+    if (test.kind == TEST_VOICE) demo_stop();
+    if (test.kind == TEST_MIC) { player_stop(); mic_stop(); audio_out_stop(); }   // also the silent clock of the microphone
     led_test = false;
     screen = SCREEN_MENU;
     printf("[CHECK] test %d ended\n", (int)test.kind);
 }
 
+static void demo_input(const input_event_t *e);
 static void test_input(const input_event_t *e) {
     if (test.kind == TEST_KEYS) {                  // every key and encoder is shown
         if (e->type == INPUT_TURN) test.enc[e->key == KEY_VOLUME_ENC] += e->steps;
@@ -1713,6 +1831,8 @@ static void test_input(const input_event_t *e) {
     }
     if (e->type == INPUT_RELEASE && e->key == KEY_MINUS && e->held_ms >= INPUT_LONG_PRESS_MS) { test_stop(); return; }
     if (test.kind == TEST_KEYS) return;
+    if (test.kind == TEST_VOICE) { demo_input(e); return; }
+    if (test.kind == TEST_MIC) { mic_test_input(e); return; }
     if (test.kind == TEST_CARD || test.kind == TEST_SENSORS) {   // 7-8 rows: the encoder scrolls, a press measures again
         if (e->type == INPUT_TURN && e->key == KEY_TIMER_ENC) {
             int st = (int)test.step + (e->steps < 0 ? -1 : 1);
@@ -1740,13 +1860,139 @@ static void test_input(const input_event_t *e) {
     if (test.kind == TEST_CARD) test_card_measure();
 }
 
+static void demo_service(uint64_t now);
 static void test_service(uint64_t now) {
     if (screen != SCREEN_TEST) { if (led_test) led_test = false; return; }
+    if (test.kind == TEST_VOICE) demo_service(now);
+    if (test.kind == TEST_MIC) mic_test_service(now);
     if (test.kind == TEST_SOUND && test.step == 2 && now >= sweep_next_ms) {   // next frequency, then again from 50 Hz
         sweep_i = (sweep_i + 1u) % (sizeof sweep_hz / sizeof sweep_hz[0]);
         sweep_play(now);
     }
     if (test.kind == TEST_SOUND && test.step == 3 && !player_active()) player_bell(3, 2500);   // ring again
+}
+
+// ---- Check → Голос и сигналы (0.14.8, user: every message and signal on demand, for a video) ----------
+// A list of scenes: the encoder chooses, a press plays. Each scene plays as its real event would (route,
+// volume), but always (also in quiet mode and with voice messages off: it was asked for), and changes
+// nothing: no timer, alarm or setting is touched. The LEDs show the event's light signal meanwhile.
+typedef enum { DS_TIME, DS_HOUR_EXACT, DS_HOUR_PLAIN, DS_MIDNIGHT, DS_DATE, DS_NEXT_ALARM, DS_STRIKES, DS_BEEP, DS_HALF,
+               DS_T_START, DS_T_PAUSE, DS_T_RESUME, DS_T_CANCEL, DS_T_FINISH, DS_T_SIGNAL, DS_ALARM, DS_SNOOZE, DS_BIRTHDAY,
+               DS_QUIET_ON, DS_QUIET_OFF, DS_BT_ON, DS_BT_OFF, DS_WIFI, DS_AP, DS_WIFI_LOST, DS_COUNT } demo_scene_t;
+static const ui_text_t demo_caption[DS_COUNT] = {
+    T_D_TIME, T_D_HOUR_EXACT, T_D_HOUR_PLAIN, T_D_MIDNIGHT, T_D_DATE, T_D_NEXT_ALARM, T_D_STRIKES, T_CHIME_BEEP, T_M_HALF,
+    T_D_T_START, T_D_T_PAUSE, T_D_T_RESUME, T_D_T_CANCEL, T_D_T_FINISH, T_D_T_SIGNAL, T_D_ALARM, T_D_SNOOZE, T_D_BIRTHDAY,
+    T_D_QUIET_ON, T_D_QUIET_OFF, T_D_BT_ON, T_D_BT_OFF, T_D_WIFI, T_D_AP, T_D_WIFI_LOST};
+static const char *const demo_phrase[DS_COUNT] = {
+    [DS_SNOOZE] = "phrases/alarm.snoozed.wav", [DS_QUIET_ON] = "phrases/sound.silent_mode_on.wav",
+    [DS_QUIET_OFF] = "phrases/sound.silent_mode_off.wav", [DS_BT_ON] = "phrases/bt.connected.wav",
+    [DS_BT_OFF] = "phrases/bt.disconnected.wav", [DS_WIFI] = "phrases/wifi.connected.wav",
+    [DS_AP] = "phrases/wifi.ap_enabled.wav", [DS_WIFI_LOST] = "phrases/wifi.disconnected.wav"};
+static int demo_scene = -1;                      // the scene playing (its light shows), -1 none
+static uint64_t demo_ms, demo_until_ms;          // start; patterns stop at demo_until_ms
+static bool demo_melody;                         // birthday: the melody follows the greeting
+
+static void demo_stop(void) {
+    if (chime.on) chime_stop();
+    say.on = false;
+    player_stop();
+    demo_vol = -1; demo_scene = -1; demo_until_ms = 0; demo_melody = false;
+}
+
+static void demo_play(unsigned s) {
+    if (s >= DS_COUNT) return;
+    demo_stop();
+    music_close();
+    uint64_t now = to_ms_since_boot(get_absolute_time());
+    test.step = s; demo_scene = (int)s; demo_ms = now;
+    printf("[DEMO] %u %s\n", s + 1u, T(demo_caption[s]));
+    speech_plan_t p; speech_clear(&p);
+    chime_step_t st = {STEP_BEEP2, 1};
+    switch ((demo_scene_t)s) {
+    case DS_TIME: say_time(); return;
+    case DS_DATE: say_date(); return;
+    case DS_NEXT_ALARM: if (next_alarm_plan(&p)) say_play(&p, "demo"); return;
+    case DS_HOUR_EXACT: case DS_HOUR_PLAIN: case DS_MIDNIGHT:          // whatever the "ровно" setting says
+        speech_set_exact(s != DS_HOUR_PLAIN);
+        speech_time(&p, s == DS_MIDNIGHT ? 0u : 17u, 0u);
+        speech_set_exact(settings.exact_hour != 0);
+        say_next_vol = settings.chime_volume;
+        say_play_as(&p, "demo", SAY_ASKED, BR_CHIME);
+        return;
+    case DS_STRIKES: st = (chime_step_t){STEP_STRIKES, 5}; chime_play(&st, 1, true); return;
+    case DS_BEEP: chime_play(&st, 1, true); return;
+    case DS_HALF: st = (chime_step_t){STEP_HALF, 1}; chime_play(&st, 1, true); return;
+    case DS_T_START: case DS_T_PAUSE: case DS_T_RESUME: case DS_T_CANCEL: case DS_T_FINISH: {
+        static const speech_timer_event_t ev[] = {SPEECH_EVENT_STARTED, SPEECH_EVENT_PAUSED, SPEECH_EVENT_RESUMED,
+                                                  SPEECH_EVENT_CANCELLED, SPEECH_EVENT_FINISHED};
+        speech_timer_event(&p, 0, ev[s - DS_T_START], 5u * 60u, 4u * 60u + 30u);   // a 5-minute timer, 4:30 left
+        say_play_as(&p, "demo", SAY_ASKED, BR_TIMER);
+        return;
+    }
+    case DS_T_SIGNAL:
+        route_next(BR_TIMER); player_alert(1); player_route_bt(false);
+        demo_until_ms = now + 6000u;
+        return;
+    case DS_ALARM:
+        demo_vol = settings.alarm_volume;
+        audio_out_volume(settings.alarm_volume);
+        route_next(BR_ALARM); player_pattern(alarm_signal, COUNT_OF(alarm_signal), true, "alarm signal"); player_route_bt(false);
+        demo_until_ms = now + 8000u;
+        return;
+    case DS_BIRTHDAY:
+        speech_birthday(&p, 42);
+        demo_melody = true;
+        if (!say_play(&p, "demo")) { player_pattern(birthday_melody, COUNT_OF(birthday_melody), false, "birthday melody"); demo_melody = false; }
+        return;
+    default:                                                            // confirmations: the clock's speaker
+        speech_add(&p, demo_phrase[s]);
+        say_play_as(&p, "demo", SAY_ASKED, SAY_ROUTE_CLOCK);
+        return;
+    }
+}
+
+static void demo_service(uint64_t now) {
+    if (demo_scene < 0) return;
+    if (demo_until_ms && now >= demo_until_ms) { player_stop(); demo_until_ms = 0; demo_vol = -1; }
+    if (demo_melody && !say.on && now - demo_ms > 300u) {
+        demo_melody = false;
+        player_pattern(birthday_melody, COUNT_OF(birthday_melody), false, "birthday melody");
+    }
+    // the light stays while it sounds and at least 3 s, at most 20 s
+    bool sounding = say.on || chime.on || player_active() || demo_melody;
+    if ((!sounding && now - demo_ms > 3000u) || now - demo_ms > 20000u) { demo_scene = -1; demo_vol = -1; }
+}
+
+static void demo_input(const input_event_t *e) {
+    if (e->type == INPUT_TURN && e->key == KEY_TIMER_ENC) {
+        int s = (int)test.step + (e->steps < 0 ? -1 : 1);
+        test.step = (unsigned)((s + (int)DS_COUNT) % (int)DS_COUNT);
+    } else if (e->type == INPUT_RELEASE && (e->key == KEY_TIMER_ENC || e->key == KEY_SETTINGS)) demo_play(test.step);
+    else if (e->type == INPUT_RELEASE && e->key != KEY_MINUS) demo_stop();            // any other key: silence
+    else if (e->type == INPUT_TURN && e->key == KEY_VOLUME_ENC) {                      // the music volume
+        int v = (int)settings.volume + e->steps * 2;
+        settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+    }
+}
+
+static void demo_leds(uint64_t now, sig_state_t *st) {
+    (void)now;
+    if (screen != SCREEN_TEST || test.kind != TEST_VOICE || demo_scene < 0) return;
+    switch ((demo_scene_t)demo_scene) {
+    case DS_HOUR_EXACT: case DS_HOUR_PLAIN: case DS_MIDNIGHT: case DS_STRIKES: case DS_BEEP:
+        st->chime_wave = true; st->chime_ms = demo_ms; break;
+    case DS_HALF: st->half_glow = true; st->half_ms = demo_ms; break;
+    case DS_T_START: case DS_T_RESUME: st->timer_state[0] = G2_TIMER_RUNNING; st->timer_left_ms[0] = 270000u; break;
+    case DS_T_PAUSE: st->timer_state[0] = G2_TIMER_PAUSED; break;
+    case DS_T_FINISH: case DS_T_SIGNAL: st->finished_timer = 0; st->finished_ms = demo_ms; break;
+    case DS_ALARM: st->alarm_ringing = true; st->ring_started_ms = demo_ms; break;
+    case DS_SNOOZE: st->snoozed = true; break;
+    case DS_BIRTHDAY: st->birthday = true; break;
+    case DS_QUIET_ON: case DS_QUIET_OFF: case DS_BT_ON: case DS_BT_OFF: case DS_WIFI: case DS_AP:
+        st->flash = SIG_FLASH_OK; st->flash_ms = demo_ms; break;
+    case DS_WIFI_LOST: st->flash = SIG_FLASH_ERROR; st->flash_ms = demo_ms; break;
+    default: break;
+    }
 }
 
 // LED colours of the test (overrides the signals while it runs).
@@ -1780,6 +2026,14 @@ static void test_draw(uint64_t now) {
         default: fb_clear(0); break;                                        // black: pixels that stay lit
         }
         ssd1322_flush();
+        return;
+    }
+    if (test.kind == TEST_MIC) { mic_test_draw(); return; }
+    if (test.kind == TEST_VOICE) {
+        char n[12];
+        snprintf(n, sizeof n, "%u / %u", test.step + 1u, (unsigned)DS_COUNT);
+        ui_demo(T(T_T_VOICE), n, T(demo_caption[test.step % DS_COUNT]), T(demo_scene >= 0 ? T_HINT_TEST_EXIT : T_D_HINT),
+                demo_scene == (int)test.step);
         return;
     }
     ui_menu_t m;
@@ -1870,7 +2124,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_DISPLAY] = T_M_DISPLAY, [MI_LANGUAGE] = T_M_LANGUAGE, [MI_TIME] = T_M_TIME, [MI_NETWORK] = T_M_NETWORK,
     [MI_ABOUT] = T_M_ABOUT, [MI_FACE] = T_M_FACE, [MI_FONT] = T_M_FONT, [MI_BRIGHTNESS] = T_M_BRIGHTNESS,
     [MI_FLIP] = T_M_FLIP, [MI_SHIFT] = T_M_SHIFT, [MI_TEST] = T_M_TEST, [MI_T_DISPLAY] = T_M_DISPLAY,
-    [MI_T_KEYS] = T_T_KEYS, [MI_T_LEDS] = T_M_LEDS, [MI_T_SOUND] = T_T_SOUND, [MI_T_CARD] = T_I_CARD, [MI_T_SENSORS] = T_T_SENSORS, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
+    [MI_T_KEYS] = T_T_KEYS, [MI_T_LEDS] = T_M_LEDS, [MI_T_SOUND] = T_T_SOUND, [MI_T_CARD] = T_I_CARD, [MI_T_SENSORS] = T_T_SENSORS, [MI_T_VOICE] = T_T_VOICE, [MI_T_MIC] = T_T_MIC, [MI_SYNC] = T_M_SYNC, [MI_SET_TIME] = T_M_SET_TIME, [MI_LEDS] = T_M_LEDS,
     [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_LED_NIGHT, [MI_LED_NIGHT_FROM] = T_M_LED_NIGHT_FROM, [MI_LED_NIGHT_TO] = T_M_LED_NIGHT_TO, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
@@ -2023,7 +2277,7 @@ static void menu_handle(menu_result_t r) {
         feedback(true);
         break;
     case MENU_R_ACTION:
-        if (r.item >= MI_T_DISPLAY && r.item <= MI_T_SENSORS) { test_start((test_kind_t)(r.item - MI_T_DISPLAY)); break; }
+        if (r.item >= MI_T_DISPLAY && r.item <= MI_T_MIC) { test_start((test_kind_t)(r.item - MI_T_DISPLAY)); break; }
         if (r.item == MI_BT_SPEAKER) { bt_list_open(); break; }
         if (r.item == MI_NET_SELECT) { net_list_open(); break; }
         if (r.item == MI_BT_CONNECT) { bt_connect_toggle(); break; }
@@ -3023,7 +3277,7 @@ static void web_command_run_inner(char *c, uint32_t id) {
             if (mp.on) { music_select(iv); if (!audio_reserved()) music_play_current(); }
         } else ok = false;
     } else if (sscanf(c, "check %15s", what) == 1) {            // the clock's Check tests from the page (0.12.1)
-        static const char *const kinds[] = {"display", "keys", "leds", "sound", "card", "sensors"};
+        static const char *const kinds[] = {"display", "keys", "leds", "sound", "card", "sensors", "voice", "mic"};
         int k = -1;
         for (unsigned i = 0; i < COUNT_OF(kinds); ++i) if (!strcmp(what, kinds[i])) k = (int)i;
         if (k >= 0) test_start((test_kind_t)k);
@@ -3265,7 +3519,7 @@ static void help(void) {
     puts("          alarm-test N | alarm-vol 0-100 | alarm-ramp on|off | tracks | next-alarm\n"
          "          say [HH MM] | say-date | say-alarm | say-timer   (speech, 0.13.0) | perf   (measurements, 0.13.4)");
     puts("          lang ru|de|en (OLED language) | font pixel|smooth | clockface classic|seg|pixel|smooth | menu");
-    puts("          chime (settings) | chime-mode off|strikes|beep|voice | exact on|off | chime-test [0-23|half] | led-bright 0-20 |");
+    puts("          chime (settings) | chime-mode off|strikes|beep|voice | exact on|off | demo [N] | mic [check|off] | chime-test [0-23|half] | led-bright 0-20 |");
     puts("          wav PATH (play a WAV from the card) | quiet [on|off]");
     puts("          wav-check PATH (read test) | bell [N] (built-in bell) | tone [Hz [rate]] | iso display|leds|wifi on|off");
     puts("          sd-load on|off (card traffic during a tone) | pad-drive spi|i2s 2|4|8|12 [fast]");
@@ -3571,6 +3825,16 @@ static void handle(char *line) {
     } else if (!strcmp(line, "exact") && arg && (!strcmp(arg, "on") || !strcmp(arg, "off"))) {   // as G1 (0.14.7)
         settings.exact_hour = !strcmp(arg, "on"); speech_set_exact(settings.exact_hour != 0); settings_save(&settings);
         printf("[SPEECH] word \"exactly\" %s\n", arg);
+    } else if (!strcmp(line, "mic")) {                // mic [check|off]: Check → Микрофон (0.14.9)
+        if (arg && !strcmp(arg, "off")) { if (screen == SCREEN_TEST && test.kind == TEST_MIC) { test_stop(); menu_exit(); } }
+        else {
+            if (screen != SCREEN_TEST || test.kind != TEST_MIC) test_start(TEST_MIC);
+            if (arg && !strcmp(arg, "check")) mic_check_begin(to_ms_since_boot(get_absolute_time()));
+        }
+    } else if (!strcmp(line, "demo")) {               // demo [N]: Check → Голос и сигналы, scene N (0.14.8)
+        if (screen != SCREEN_TEST || test.kind != TEST_VOICE) test_start(TEST_VOICE);
+        if (arg) demo_play((unsigned)atoi(arg) - 1u);
+        else for (unsigned i = 0; i < DS_COUNT; ++i) printf("  %2u %s\n", i + 1u, T(demo_caption[i]));
     } else if (!strcmp(line, "chime-mode") && arg) {  // chime-mode off|strikes|beep|voice (0.14.0)
         int m = !strcmp(arg, "off") ? CHIME_OFF : !strcmp(arg, "strikes") ? CHIME_STRIKES : !strcmp(arg, "beep") ? CHIME_BEEP :
                 !strcmp(arg, "voice") ? CHIME_VOICE : -1;
@@ -3739,6 +4003,7 @@ int main(void) {
     pads_set(i2s_pins, COUNT_OF(i2s_pins), GPIO_DRIVE_STRENGTH_2MA, GPIO_SLEW_RATE_SLOW);
     audio_out_volume(settings.volume);
     leds_init();
+    mic_init();                                             // INMP441, on only in Check → Микрофон (0.14.9)
     leds_brightness(led_level_value[settings.led_level]);
     sd_start();
     for (unsigned i = 0; i < G2_TIMER_COUNT; ++i) g2_timer_init(&timers[i], settings.timer_s[i]);
