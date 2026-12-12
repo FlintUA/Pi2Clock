@@ -36,7 +36,8 @@ REC = os.path.join(HERE, "..", "..", "doc", "generations", "g2", "recording")
 AUDIO = (".mp3", ".wav", ".flac", ".ogg", ".m4a", ".aac", ".opus", ".wma")
 # Pause after the speech by path prefix, before the general --tail-ms (user decision 2026-12-09: the day of
 # the month joins its month closer, "девятое декабря" with half the pause). Change with --tail-for.
-TAIL_FOR = {"tokens/ord_n/": 15, "tokens/num/": 0, "tokens/num_f/": 0}   # numbers join their unit: "семь часов"
+TAIL_FOR = {"tokens/ord_n/": 15, "tokens/num/": 0, "tokens/num_f/": 0,   # numbers join their unit: "семь часов"
+            "tokens/minutes/": 250}   # "осталось четыре минуты | тридцать секунд" (user 2026-12-12)
 # Lead before the speech by path prefix, before --head-ms: units follow a number almost without a gap.
 HEAD_FOR = {"tokens/units/": 3}
 
