@@ -70,6 +70,10 @@ User decision: record as many messages as possible whole, because pieces recorde
 - `phrases/timer.{1,2}.{started,paused,resumed,cancelled,finished}.wav` (345-354): "Первый таймер запущен.", "… приостановлен.", "… продолжен.", "… отменён.", "… завершён." Started is followed by the duration ("Первый таймер запущен. Пять минут."), resumed by what is left ("Первый таймер продолжен. Осталось четыре минуты тридцать секунд."); paused, cancelled and finished stand alone.
 - Number and unit together: `tokens/hours/00..23.wav` (355-378, "ноль часов" … "двадцать три часа"), `tokens/minutes/01..59.wav` (379-437), `tokens/seconds/01..59.wav` (438-496), nominative. Used for the clock time ("Семь часов. Двадцать две минуты."), the timer's time left and the durations above. The accusative after "на" ("одну минуту") still comes from pieces in the fallback.
 
+### Colloquial time (extension, not in the firmware yet)
+
+User decision 2026-12-12: no 12/24-hour switch for the display (24 hours is the norm for the RU and DE users; a 12-hour display belongs to an English language pack). Planned instead: a speech setting "19 часов" / "7 вечера" that leaves the display alone. "Семь часов двадцать две минуты вечера", "Час ночи", "Полдень." Recordings 497-501: `tokens/words/part_night|part_morning|part_day|part_evening.wav` ("ночи", "утра", "дня", "вечера") and `phrases/clock.noon.wav`; hours 1-12 come from `tokens/hours/`. Boundaries to be decided (proposal: night 0-4, morning 4-12, day 12-17, evening 17-24).
+
 ### Dates and birthdays
 
 | Event | RU | DE |
