@@ -245,6 +245,194 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 200  phrases/timer.both_finished.wav        —  Beide Timer sind abgelaufen.
 201  phrases/timer.time_invalid.wav         —  Ungültige Timerdauer.
 
+== GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ ==
+Каждая фраза — одной записью, законченно. После «gestartet» и «fortgesetzt» часы добавят длительность: «Timer eins gestartet. | Fünf Minuten.»; «Timer eins fortgesetzt. | Noch | fünf Minuten | dreißig Sekunden.»
+
+330  phrases/timer.1.started.wav            —  Timer eins gestartet.
+331  phrases/timer.1.paused.wav             —  Timer eins angehalten.
+332  phrases/timer.1.resumed.wav            —  Timer eins fortgesetzt.
+333  phrases/timer.1.cancelled.wav          —  Timer eins abgebrochen.
+334  phrases/timer.1.finished.wav           —  Timer eins ist abgelaufen.
+335  phrases/timer.2.started.wav            —  Timer zwei gestartet.
+336  phrases/timer.2.paused.wav             —  Timer zwei angehalten.
+337  phrases/timer.2.resumed.wav            —  Timer zwei fortgesetzt.
+338  phrases/timer.2.cancelled.wav          —  Timer zwei abgebrochen.
+339  phrases/timer.2.finished.wav           —  Timer zwei ist abgelaufen.
+
+== UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR» ==
+Одной записью, с продолжением — дальше обычно идут минуты: «Sieben Uhr… | zweiundzwanzig.» Ровно в час: «Sieben Uhr.» — та же запись.
+
+340  tokens/hours/00.wav                    —  null Uhr
+341  tokens/hours/01.wav                    —  ein Uhr
+342  tokens/hours/02.wav                    —  zwei Uhr
+343  tokens/hours/03.wav                    —  drei Uhr
+344  tokens/hours/04.wav                    —  vier Uhr
+345  tokens/hours/05.wav                    —  fünf Uhr
+346  tokens/hours/06.wav                    —  sechs Uhr
+347  tokens/hours/07.wav                    —  sieben Uhr
+348  tokens/hours/08.wav                    —  acht Uhr
+349  tokens/hours/09.wav                    —  neun Uhr
+350  tokens/hours/10.wav                    —  zehn Uhr
+351  tokens/hours/11.wav                    —  elf Uhr
+352  tokens/hours/12.wav                    —  zwölf Uhr
+353  tokens/hours/13.wav                    —  dreizehn Uhr
+354  tokens/hours/14.wav                    —  vierzehn Uhr
+355  tokens/hours/15.wav                    —  fünfzehn Uhr
+356  tokens/hours/16.wav                    —  sechzehn Uhr
+357  tokens/hours/17.wav                    —  siebzehn Uhr
+358  tokens/hours/18.wav                    —  achtzehn Uhr
+359  tokens/hours/19.wav                    —  neunzehn Uhr
+360  tokens/hours/20.wav                    —  zwanzig Uhr
+361  tokens/hours/21.wav                    —  einundzwanzig Uhr
+362  tokens/hours/22.wav                    —  zweiundzwanzig Uhr
+363  tokens/hours/23.wav                    —  dreiundzwanzig Uhr
+364  tokens/words/exactly.wav               —  genau   [перед часом: «genau | sieben Uhr» (настройка «ровно»)]
+
+== DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ ==
+Для таймеров, одной записью, законченно: «Noch | fünf Minuten | dreißig Sekunden.»; «Timer eins gestartet. | Eine Stunde | zehn Minuten.»
+
+365  tokens/hours_dur/01.wav                —  eine Stunde
+366  tokens/hours_dur/02.wav                —  zwei Stunden
+367  tokens/hours_dur/03.wav                —  drei Stunden
+368  tokens/hours_dur/04.wav                —  vier Stunden
+369  tokens/hours_dur/05.wav                —  fünf Stunden
+370  tokens/hours_dur/06.wav                —  sechs Stunden
+371  tokens/hours_dur/07.wav                —  sieben Stunden
+372  tokens/hours_dur/08.wav                —  acht Stunden
+373  tokens/hours_dur/09.wav                —  neun Stunden
+374  tokens/hours_dur/10.wav                —  zehn Stunden
+375  tokens/hours_dur/11.wav                —  elf Stunden
+376  tokens/hours_dur/12.wav                —  zwölf Stunden
+377  tokens/hours_dur/13.wav                —  dreizehn Stunden
+378  tokens/hours_dur/14.wav                —  vierzehn Stunden
+379  tokens/hours_dur/15.wav                —  fünfzehn Stunden
+380  tokens/hours_dur/16.wav                —  sechzehn Stunden
+381  tokens/hours_dur/17.wav                —  siebzehn Stunden
+382  tokens/hours_dur/18.wav                —  achtzehn Stunden
+383  tokens/hours_dur/19.wav                —  neunzehn Stunden
+384  tokens/hours_dur/20.wav                —  zwanzig Stunden
+385  tokens/hours_dur/21.wav                —  einundzwanzig Stunden
+386  tokens/hours_dur/22.wav                —  zweiundzwanzig Stunden
+387  tokens/hours_dur/23.wav                —  dreiundzwanzig Stunden
+388  tokens/minutes/01.wav                  —  eine Minute
+389  tokens/minutes/02.wav                  —  zwei Minuten
+390  tokens/minutes/03.wav                  —  drei Minuten
+391  tokens/minutes/04.wav                  —  vier Minuten
+392  tokens/minutes/05.wav                  —  fünf Minuten
+393  tokens/minutes/06.wav                  —  sechs Minuten
+394  tokens/minutes/07.wav                  —  sieben Minuten
+395  tokens/minutes/08.wav                  —  acht Minuten
+396  tokens/minutes/09.wav                  —  neun Minuten
+397  tokens/minutes/10.wav                  —  zehn Minuten
+398  tokens/minutes/11.wav                  —  elf Minuten
+399  tokens/minutes/12.wav                  —  zwölf Minuten
+400  tokens/minutes/13.wav                  —  dreizehn Minuten
+401  tokens/minutes/14.wav                  —  vierzehn Minuten
+402  tokens/minutes/15.wav                  —  fünfzehn Minuten
+403  tokens/minutes/16.wav                  —  sechzehn Minuten
+404  tokens/minutes/17.wav                  —  siebzehn Minuten
+405  tokens/minutes/18.wav                  —  achtzehn Minuten
+406  tokens/minutes/19.wav                  —  neunzehn Minuten
+407  tokens/minutes/20.wav                  —  zwanzig Minuten
+408  tokens/minutes/21.wav                  —  einundzwanzig Minuten
+409  tokens/minutes/22.wav                  —  zweiundzwanzig Minuten
+410  tokens/minutes/23.wav                  —  dreiundzwanzig Minuten
+411  tokens/minutes/24.wav                  —  vierundzwanzig Minuten
+412  tokens/minutes/25.wav                  —  fünfundzwanzig Minuten
+413  tokens/minutes/26.wav                  —  sechsundzwanzig Minuten
+414  tokens/minutes/27.wav                  —  siebenundzwanzig Minuten
+415  tokens/minutes/28.wav                  —  achtundzwanzig Minuten
+416  tokens/minutes/29.wav                  —  neunundzwanzig Minuten
+417  tokens/minutes/30.wav                  —  dreißig Minuten
+418  tokens/minutes/31.wav                  —  einunddreißig Minuten
+419  tokens/minutes/32.wav                  —  zweiunddreißig Minuten
+420  tokens/minutes/33.wav                  —  dreiunddreißig Minuten
+421  tokens/minutes/34.wav                  —  vierunddreißig Minuten
+422  tokens/minutes/35.wav                  —  fünfunddreißig Minuten
+423  tokens/minutes/36.wav                  —  sechsunddreißig Minuten
+424  tokens/minutes/37.wav                  —  siebenunddreißig Minuten
+425  tokens/minutes/38.wav                  —  achtunddreißig Minuten
+426  tokens/minutes/39.wav                  —  neununddreißig Minuten
+427  tokens/minutes/40.wav                  —  vierzig Minuten
+428  tokens/minutes/41.wav                  —  einundvierzig Minuten
+429  tokens/minutes/42.wav                  —  zweiundvierzig Minuten
+430  tokens/minutes/43.wav                  —  dreiundvierzig Minuten
+431  tokens/minutes/44.wav                  —  vierundvierzig Minuten
+432  tokens/minutes/45.wav                  —  fünfundvierzig Minuten
+433  tokens/minutes/46.wav                  —  sechsundvierzig Minuten
+434  tokens/minutes/47.wav                  —  siebenundvierzig Minuten
+435  tokens/minutes/48.wav                  —  achtundvierzig Minuten
+436  tokens/minutes/49.wav                  —  neunundvierzig Minuten
+437  tokens/minutes/50.wav                  —  fünfzig Minuten
+438  tokens/minutes/51.wav                  —  einundfünfzig Minuten
+439  tokens/minutes/52.wav                  —  zweiundfünfzig Minuten
+440  tokens/minutes/53.wav                  —  dreiundfünfzig Minuten
+441  tokens/minutes/54.wav                  —  vierundfünfzig Minuten
+442  tokens/minutes/55.wav                  —  fünfundfünfzig Minuten
+443  tokens/minutes/56.wav                  —  sechsundfünfzig Minuten
+444  tokens/minutes/57.wav                  —  siebenundfünfzig Minuten
+445  tokens/minutes/58.wav                  —  achtundfünfzig Minuten
+446  tokens/minutes/59.wav                  —  neunundfünfzig Minuten
+447  tokens/seconds/01.wav                  —  eine Sekunde
+448  tokens/seconds/02.wav                  —  zwei Sekunden
+449  tokens/seconds/03.wav                  —  drei Sekunden
+450  tokens/seconds/04.wav                  —  vier Sekunden
+451  tokens/seconds/05.wav                  —  fünf Sekunden
+452  tokens/seconds/06.wav                  —  sechs Sekunden
+453  tokens/seconds/07.wav                  —  sieben Sekunden
+454  tokens/seconds/08.wav                  —  acht Sekunden
+455  tokens/seconds/09.wav                  —  neun Sekunden
+456  tokens/seconds/10.wav                  —  zehn Sekunden
+457  tokens/seconds/11.wav                  —  elf Sekunden
+458  tokens/seconds/12.wav                  —  zwölf Sekunden
+459  tokens/seconds/13.wav                  —  dreizehn Sekunden
+460  tokens/seconds/14.wav                  —  vierzehn Sekunden
+461  tokens/seconds/15.wav                  —  fünfzehn Sekunden
+462  tokens/seconds/16.wav                  —  sechzehn Sekunden
+463  tokens/seconds/17.wav                  —  siebzehn Sekunden
+464  tokens/seconds/18.wav                  —  achtzehn Sekunden
+465  tokens/seconds/19.wav                  —  neunzehn Sekunden
+466  tokens/seconds/20.wav                  —  zwanzig Sekunden
+467  tokens/seconds/21.wav                  —  einundzwanzig Sekunden
+468  tokens/seconds/22.wav                  —  zweiundzwanzig Sekunden
+469  tokens/seconds/23.wav                  —  dreiundzwanzig Sekunden
+470  tokens/seconds/24.wav                  —  vierundzwanzig Sekunden
+471  tokens/seconds/25.wav                  —  fünfundzwanzig Sekunden
+472  tokens/seconds/26.wav                  —  sechsundzwanzig Sekunden
+473  tokens/seconds/27.wav                  —  siebenundzwanzig Sekunden
+474  tokens/seconds/28.wav                  —  achtundzwanzig Sekunden
+475  tokens/seconds/29.wav                  —  neunundzwanzig Sekunden
+476  tokens/seconds/30.wav                  —  dreißig Sekunden
+477  tokens/seconds/31.wav                  —  einunddreißig Sekunden
+478  tokens/seconds/32.wav                  —  zweiunddreißig Sekunden
+479  tokens/seconds/33.wav                  —  dreiunddreißig Sekunden
+480  tokens/seconds/34.wav                  —  vierunddreißig Sekunden
+481  tokens/seconds/35.wav                  —  fünfunddreißig Sekunden
+482  tokens/seconds/36.wav                  —  sechsunddreißig Sekunden
+483  tokens/seconds/37.wav                  —  siebenunddreißig Sekunden
+484  tokens/seconds/38.wav                  —  achtunddreißig Sekunden
+485  tokens/seconds/39.wav                  —  neununddreißig Sekunden
+486  tokens/seconds/40.wav                  —  vierzig Sekunden
+487  tokens/seconds/41.wav                  —  einundvierzig Sekunden
+488  tokens/seconds/42.wav                  —  zweiundvierzig Sekunden
+489  tokens/seconds/43.wav                  —  dreiundvierzig Sekunden
+490  tokens/seconds/44.wav                  —  vierundvierzig Sekunden
+491  tokens/seconds/45.wav                  —  fünfundvierzig Sekunden
+492  tokens/seconds/46.wav                  —  sechsundvierzig Sekunden
+493  tokens/seconds/47.wav                  —  siebenundvierzig Sekunden
+494  tokens/seconds/48.wav                  —  achtundvierzig Sekunden
+495  tokens/seconds/49.wav                  —  neunundvierzig Sekunden
+496  tokens/seconds/50.wav                  —  fünfzig Sekunden
+497  tokens/seconds/51.wav                  —  einundfünfzig Sekunden
+498  tokens/seconds/52.wav                  —  zweiundfünfzig Sekunden
+499  tokens/seconds/53.wav                  —  dreiundfünfzig Sekunden
+500  tokens/seconds/54.wav                  —  vierundfünfzig Sekunden
+501  tokens/seconds/55.wav                  —  fünfundfünfzig Sekunden
+502  tokens/seconds/56.wav                  —  sechsundfünfzig Sekunden
+503  tokens/seconds/57.wav                  —  siebenundfünfzig Sekunden
+504  tokens/seconds/58.wav                  —  achtundfünfzig Sekunden
+505  tokens/seconds/59.wav                  —  neunundfünfzig Sekunden
+
 == WECKER / БУДИЛЬНИКИ ==
 «Wecker vier | sieben | Uhr | dreißig»; «Wecker zwei | aktiviert | sieben | Uhr | dreißig»; «Nächster Wecker | morgen um | sieben | Uhr».
 
@@ -400,4 +588,4 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 323  phrases/recording.stopped.wav          —  Aufnahme gespeichert.
 324  phrases/recording.failed.wav           —  Die Aufnahme konnte nicht gespeichert werden.
 
-Всего файлов: 329
+Всего файлов: 505

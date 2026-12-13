@@ -200,6 +200,182 @@ no,path,text,note,section
 199,phrases/timer.both_running.wav,Beide Timer laufen bereits.,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
 200,phrases/timer.both_finished.wav,Beide Timer sind abgelaufen.,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
 201,phrases/timer.time_invalid.wav,Ungültige Timerdauer.,,TIMER / ТАЙМЕРЫ (в G2 два таймера)
+330,phrases/timer.1.started.wav,Timer eins gestartet.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+331,phrases/timer.1.paused.wav,Timer eins angehalten.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+332,phrases/timer.1.resumed.wav,Timer eins fortgesetzt.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+333,phrases/timer.1.cancelled.wav,Timer eins abgebrochen.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+334,phrases/timer.1.finished.wav,Timer eins ist abgelaufen.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+335,phrases/timer.2.started.wav,Timer zwei gestartet.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+336,phrases/timer.2.paused.wav,Timer zwei angehalten.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+337,phrases/timer.2.resumed.wav,Timer zwei fortgesetzt.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+338,phrases/timer.2.cancelled.wav,Timer zwei abgebrochen.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+339,phrases/timer.2.finished.wav,Timer zwei ist abgelaufen.,,GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ
+340,tokens/hours/00.wav,null Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+341,tokens/hours/01.wav,ein Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+342,tokens/hours/02.wav,zwei Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+343,tokens/hours/03.wav,drei Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+344,tokens/hours/04.wav,vier Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+345,tokens/hours/05.wav,fünf Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+346,tokens/hours/06.wav,sechs Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+347,tokens/hours/07.wav,sieben Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+348,tokens/hours/08.wav,acht Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+349,tokens/hours/09.wav,neun Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+350,tokens/hours/10.wav,zehn Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+351,tokens/hours/11.wav,elf Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+352,tokens/hours/12.wav,zwölf Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+353,tokens/hours/13.wav,dreizehn Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+354,tokens/hours/14.wav,vierzehn Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+355,tokens/hours/15.wav,fünfzehn Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+356,tokens/hours/16.wav,sechzehn Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+357,tokens/hours/17.wav,siebzehn Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+358,tokens/hours/18.wav,achtzehn Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+359,tokens/hours/19.wav,neunzehn Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+360,tokens/hours/20.wav,zwanzig Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+361,tokens/hours/21.wav,einundzwanzig Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+362,tokens/hours/22.wav,zweiundzwanzig Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+363,tokens/hours/23.wav,dreiundzwanzig Uhr,,UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+364,tokens/words/exactly.wav,genau,перед часом: «genau | sieben Uhr» (настройка «ровно»),UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»
+365,tokens/hours_dur/01.wav,eine Stunde,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+366,tokens/hours_dur/02.wav,zwei Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+367,tokens/hours_dur/03.wav,drei Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+368,tokens/hours_dur/04.wav,vier Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+369,tokens/hours_dur/05.wav,fünf Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+370,tokens/hours_dur/06.wav,sechs Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+371,tokens/hours_dur/07.wav,sieben Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+372,tokens/hours_dur/08.wav,acht Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+373,tokens/hours_dur/09.wav,neun Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+374,tokens/hours_dur/10.wav,zehn Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+375,tokens/hours_dur/11.wav,elf Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+376,tokens/hours_dur/12.wav,zwölf Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+377,tokens/hours_dur/13.wav,dreizehn Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+378,tokens/hours_dur/14.wav,vierzehn Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+379,tokens/hours_dur/15.wav,fünfzehn Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+380,tokens/hours_dur/16.wav,sechzehn Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+381,tokens/hours_dur/17.wav,siebzehn Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+382,tokens/hours_dur/18.wav,achtzehn Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+383,tokens/hours_dur/19.wav,neunzehn Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+384,tokens/hours_dur/20.wav,zwanzig Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+385,tokens/hours_dur/21.wav,einundzwanzig Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+386,tokens/hours_dur/22.wav,zweiundzwanzig Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+387,tokens/hours_dur/23.wav,dreiundzwanzig Stunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+388,tokens/minutes/01.wav,eine Minute,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+389,tokens/minutes/02.wav,zwei Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+390,tokens/minutes/03.wav,drei Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+391,tokens/minutes/04.wav,vier Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+392,tokens/minutes/05.wav,fünf Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+393,tokens/minutes/06.wav,sechs Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+394,tokens/minutes/07.wav,sieben Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+395,tokens/minutes/08.wav,acht Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+396,tokens/minutes/09.wav,neun Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+397,tokens/minutes/10.wav,zehn Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+398,tokens/minutes/11.wav,elf Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+399,tokens/minutes/12.wav,zwölf Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+400,tokens/minutes/13.wav,dreizehn Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+401,tokens/minutes/14.wav,vierzehn Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+402,tokens/minutes/15.wav,fünfzehn Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+403,tokens/minutes/16.wav,sechzehn Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+404,tokens/minutes/17.wav,siebzehn Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+405,tokens/minutes/18.wav,achtzehn Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+406,tokens/minutes/19.wav,neunzehn Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+407,tokens/minutes/20.wav,zwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+408,tokens/minutes/21.wav,einundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+409,tokens/minutes/22.wav,zweiundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+410,tokens/minutes/23.wav,dreiundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+411,tokens/minutes/24.wav,vierundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+412,tokens/minutes/25.wav,fünfundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+413,tokens/minutes/26.wav,sechsundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+414,tokens/minutes/27.wav,siebenundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+415,tokens/minutes/28.wav,achtundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+416,tokens/minutes/29.wav,neunundzwanzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+417,tokens/minutes/30.wav,dreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+418,tokens/minutes/31.wav,einunddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+419,tokens/minutes/32.wav,zweiunddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+420,tokens/minutes/33.wav,dreiunddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+421,tokens/minutes/34.wav,vierunddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+422,tokens/minutes/35.wav,fünfunddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+423,tokens/minutes/36.wav,sechsunddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+424,tokens/minutes/37.wav,siebenunddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+425,tokens/minutes/38.wav,achtunddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+426,tokens/minutes/39.wav,neununddreißig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+427,tokens/minutes/40.wav,vierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+428,tokens/minutes/41.wav,einundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+429,tokens/minutes/42.wav,zweiundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+430,tokens/minutes/43.wav,dreiundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+431,tokens/minutes/44.wav,vierundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+432,tokens/minutes/45.wav,fünfundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+433,tokens/minutes/46.wav,sechsundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+434,tokens/minutes/47.wav,siebenundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+435,tokens/minutes/48.wav,achtundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+436,tokens/minutes/49.wav,neunundvierzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+437,tokens/minutes/50.wav,fünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+438,tokens/minutes/51.wav,einundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+439,tokens/minutes/52.wav,zweiundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+440,tokens/minutes/53.wav,dreiundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+441,tokens/minutes/54.wav,vierundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+442,tokens/minutes/55.wav,fünfundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+443,tokens/minutes/56.wav,sechsundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+444,tokens/minutes/57.wav,siebenundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+445,tokens/minutes/58.wav,achtundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+446,tokens/minutes/59.wav,neunundfünfzig Minuten,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+447,tokens/seconds/01.wav,eine Sekunde,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+448,tokens/seconds/02.wav,zwei Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+449,tokens/seconds/03.wav,drei Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+450,tokens/seconds/04.wav,vier Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+451,tokens/seconds/05.wav,fünf Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+452,tokens/seconds/06.wav,sechs Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+453,tokens/seconds/07.wav,sieben Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+454,tokens/seconds/08.wav,acht Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+455,tokens/seconds/09.wav,neun Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+456,tokens/seconds/10.wav,zehn Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+457,tokens/seconds/11.wav,elf Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+458,tokens/seconds/12.wav,zwölf Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+459,tokens/seconds/13.wav,dreizehn Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+460,tokens/seconds/14.wav,vierzehn Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+461,tokens/seconds/15.wav,fünfzehn Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+462,tokens/seconds/16.wav,sechzehn Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+463,tokens/seconds/17.wav,siebzehn Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+464,tokens/seconds/18.wav,achtzehn Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+465,tokens/seconds/19.wav,neunzehn Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+466,tokens/seconds/20.wav,zwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+467,tokens/seconds/21.wav,einundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+468,tokens/seconds/22.wav,zweiundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+469,tokens/seconds/23.wav,dreiundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+470,tokens/seconds/24.wav,vierundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+471,tokens/seconds/25.wav,fünfundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+472,tokens/seconds/26.wav,sechsundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+473,tokens/seconds/27.wav,siebenundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+474,tokens/seconds/28.wav,achtundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+475,tokens/seconds/29.wav,neunundzwanzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+476,tokens/seconds/30.wav,dreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+477,tokens/seconds/31.wav,einunddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+478,tokens/seconds/32.wav,zweiunddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+479,tokens/seconds/33.wav,dreiunddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+480,tokens/seconds/34.wav,vierunddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+481,tokens/seconds/35.wav,fünfunddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+482,tokens/seconds/36.wav,sechsunddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+483,tokens/seconds/37.wav,siebenunddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+484,tokens/seconds/38.wav,achtunddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+485,tokens/seconds/39.wav,neununddreißig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+486,tokens/seconds/40.wav,vierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+487,tokens/seconds/41.wav,einundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+488,tokens/seconds/42.wav,zweiundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+489,tokens/seconds/43.wav,dreiundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+490,tokens/seconds/44.wav,vierundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+491,tokens/seconds/45.wav,fünfundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+492,tokens/seconds/46.wav,sechsundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+493,tokens/seconds/47.wav,siebenundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+494,tokens/seconds/48.wav,achtundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+495,tokens/seconds/49.wav,neunundvierzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+496,tokens/seconds/50.wav,fünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+497,tokens/seconds/51.wav,einundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+498,tokens/seconds/52.wav,zweiundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+499,tokens/seconds/53.wav,dreiundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+500,tokens/seconds/54.wav,vierundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+501,tokens/seconds/55.wav,fünfundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+502,tokens/seconds/56.wav,sechsundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+503,tokens/seconds/57.wav,siebenundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+504,tokens/seconds/58.wav,achtundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
+505,tokens/seconds/59.wav,neunundfünfzig Sekunden,,DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ
 202,tokens/words/alarm_1.wav,Wecker eins,,WECKER / БУДИЛЬНИКИ
 203,tokens/words/alarm_2.wav,Wecker zwei,,WECKER / БУДИЛЬНИКИ
 204,tokens/words/alarm_3.wav,Wecker drei,,WECKER / БУДИЛЬНИКИ

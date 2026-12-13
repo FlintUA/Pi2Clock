@@ -388,6 +388,30 @@ def de_sections():
          ("phrases/timer.both_finished.wav", "Beide Timer sind abgelaufen.", ""),
          ("phrases/timer.time_invalid.wav", "Ungültige Timerdauer.", "")])
 
+    # Whole phrases and "number + word" in one recording, as in ru-RU since 2026-12-10 (pieces never
+    # match in intonation); added to de-DE on 2026-12-13. The firmware takes them when present.
+    sec("GANZE TIMER-SÄTZE / ЦЕЛЫЕ ФРАЗЫ ТАЙМЕРОВ",
+        "Каждая фраза — одной записью, законченно. После «gestartet» и «fortgesetzt» часы добавят длительность: "
+        "«Timer eins gestartet. | Fünf Minuten.»; «Timer eins fortgesetzt. | Noch | fünf Minuten | dreißig Sekunden.»",
+        [("phrases/timer.%d.%s.wav" % (n, ev), "Timer %s %s." % (who, word), "")
+         for n, who in ((1, "eins"), (2, "zwei"))
+         for ev, word in (("started", "gestartet"), ("paused", "angehalten"), ("resumed", "fortgesetzt"),
+                          ("cancelled", "abgebrochen"), ("finished", "ist abgelaufen"))])
+    sec("UHRZEIT: STUNDE MIT «UHR» / ВРЕМЯ: ЧАС ВМЕСТЕ С «UHR»",
+        "Одной записью, с продолжением — дальше обычно идут минуты: «Sieben Uhr… | zweiundzwanzig.» "
+        "Ровно в час: «Sieben Uhr.» — та же запись.",
+        [("tokens/hours/%02d.wav" % h, ("ein" if h == 1 else de_cardinal(h)) + " Uhr", "") for h in range(0, 24)] +
+        [("tokens/words/exactly.wav", "genau", "перед часом: «genau | sieben Uhr» (настройка «ровно»)")])
+    sec("DAUER: ZAHL MIT WORT / ДЛИТЕЛЬНОСТЬ: ЧИСЛО ВМЕСТЕ СО СЛОВОМ",
+        "Для таймеров, одной записью, законченно: «Noch | fünf Minuten | dreißig Sekunden.»; "
+        "«Timer eins gestartet. | Eine Stunde | zehn Minuten.»",
+        [("tokens/hours_dur/%02d.wav" % h, ("eine Stunde" if h == 1 else de_cardinal(h) + " Stunden"), "")
+         for h in range(1, 24)] +
+        [("tokens/minutes/%02d.wav" % m, ("eine Minute" if m == 1 else de_cardinal(m) + " Minuten"), "")
+         for m in range(1, 60)] +
+        [("tokens/seconds/%02d.wav" % x, ("eine Sekunde" if x == 1 else de_cardinal(x) + " Sekunden"), "")
+         for x in range(1, 60)])
+
     sec("WECKER / БУДИЛЬНИКИ",
         "«Wecker vier | sieben | Uhr | dreißig»; «Wecker zwei | aktiviert | sieben | Uhr | dreißig»; "
         "«Nächster Wecker | morgen um | sieben | Uhr».",
