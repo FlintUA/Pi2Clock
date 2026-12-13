@@ -457,9 +457,22 @@ dialog.sheet{margin:auto auto 0;border-radius:20px 20px 0 0;width:min(100vw,560p
       <h2 class="gtitle" data-t>Quiet hours</h2>
       <div class="list">
         <label class="toggle"><span data-t>Use quiet hours</span><input name="quiet_on" type="checkbox"></label>
-        <div class="col"><div class="row2">
+        <div class="col"><span class="label" data-t>Workdays</span><div class="row2">
           <label class="field-l"><span class="sub" data-t>From</span><select name="quiet_start" data-quarter></select></label>
-          <label class="field-l"><span class="sub" data-t>Until</span><select name="quiet_end" data-quarter></select></label></div>
+          <label class="field-l"><span class="sub" data-t>Until</span><select name="quiet_end" data-quarter></select></label></div></div>
+        <div class="col"><span class="label" data-t>Days off</span><div class="row2">
+          <label class="field-l"><span class="sub" data-t>From</span><select name="quiet_off_start" data-quarter></select></label>
+          <label class="field-l"><span class="sub" data-t>Until</span><select name="quiet_off_end" data-quarter></select></label></div>
+        <div class="weekdays">
+          <label><input name="qd1" type="checkbox"><span data-t>Mon</span></label>
+          <label><input name="qd2" type="checkbox"><span data-t>Tue</span></label>
+          <label><input name="qd3" type="checkbox"><span data-t>Wed</span></label>
+          <label><input name="qd4" type="checkbox"><span data-t>Thu</span></label>
+          <label><input name="qd5" type="checkbox"><span data-t>Fri</span></label>
+          <label><input name="qd6" type="checkbox"><span data-t>Sat</span></label>
+          <label><input name="qd7" type="checkbox"><span data-t>Sun</span></label>
+        </div>
+          <p class="hint" data-t>A night belongs to its morning: the evening before a day off starts at the days-off time, and the morning of a day off ends at it.</p>
           <p class="hint" data-t>Quiet hours switch quiet mode on by themselves; the knob press on the clock lifts it until they end. The display's night brightness uses the same hours.</p></div>
       </div>
       <h2 class="gtitle" data-t>In quiet mode</h2>
@@ -893,6 +906,10 @@ const UI_TEXT=[
   ["Searching…","Поиск…","Suche…"],
   ["Seconds","Секунды","Sekunden"],
   ["Sensors","Датчики","Sensoren"],
+  ["Workdays","Будни","Werktage"],
+  ["Days off","Выходные дни","Freie Tage"],
+  ["A night belongs to its morning: the evening before a day off starts at the days-off time, and the morning of a day off ends at it.","Ночь относится к своему утру: вечер перед выходным начинается по времени выходных, и утро выходного заканчивается по нему.","Eine Nacht gehört zu ihrem Morgen: der Abend vor einem freien Tag beginnt zur Zeit der freien Tage, und der Morgen eines freien Tages endet zu ihr."],
+  ["days off {a}–{b}","выходные {a}–{b}","freie Tage {a}–{b}"],
   ["Try","Проба","Probe"],
   ["Try a command","Проверить команду","Befehl probieren"],
   ["The clock beeps and listens 2.5 s: say the command towards the clock. Nothing is done here, it only shows what was understood: the distance, the limit and the next command. A distance under the limit, and clearly below the next command, is understood.","Часы пискнут и слушают 2,5 с: скажите команду в сторону часов. Здесь ничего не выполняется, только показывается, что понято: расстояние, порог и следующая команда. Понято, если расстояние ниже порога и заметно меньше, чем у следующей команды.","Die Uhr piept und hört 2,5 s zu: den Befehl zur Uhr hin sagen. Hier wird nichts ausgeführt, nur gezeigt, was verstanden wurde: Abstand, Grenze und nächster Befehl. Verstanden ist, was unter der Grenze und deutlich unter dem nächsten Befehl liegt."],
@@ -1411,7 +1428,8 @@ function renderSettings(){
   for(const out of $$("output[data-out]",settingsForm)){const input=settingsForm.elements[out.dataset.out];if(input)setText(out,outputText(input));}
   const v=S.v;
   setText("si-sound",T("Speaker {a} %, Bluetooth {b}",{a:v.vol,b:v.bt_vol}));
-  setText("si-announce",[T("No chime"),T("Clock chime"),T("Double beep"),T("Voice")][v.chime]+" · "+(v.quiet_on?T("Quiet {a}–{b}",{a:quarter(v.quiet_start),b:quarter(v.quiet_end)}):T("No quiet hours")));
+  setText("si-announce",[T("No chime"),T("Clock chime"),T("Double beep"),T("Voice")][v.chime]+" · "+(v.quiet_on?T("Quiet {a}–{b}",{a:quarter(v.quiet_start),b:quarter(v.quiet_end)})+
+    (v.quiet_off_start!==undefined && (v.quiet_off_start!==v.quiet_start || v.quiet_off_end!==v.quiet_end)?", "+T("days off {a}–{b}",{a:quarter(v.quiet_off_start),b:quarter(v.quiet_off_end)}):""):T("No quiet hours")));
   setText("si-display",[T("Classic"),T("Seven-segment"),T("Pixel"),T("Smooth")][v.face]+" · "+T("brightness {d}/16",{d:v.bright}));
   setText("si-birthdays",T("{n} on",{n:S.bdays.filter(b=>b.en).length}));
   setText("si-time",L && L.ntp?T("Synchronized"):T("Not synchronized"));

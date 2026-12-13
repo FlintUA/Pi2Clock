@@ -12,6 +12,12 @@ typedef struct {
     bool half;                 // signal at half past
     bool quiet_on;
     uint16_t quiet_start, quiet_end;   // minutes of the day; quiet from start (incl.) to end (excl.)
+    // 0.15.7 (user: on workdays the quiet hours end at 6, on days off at 8): a second window for the
+    // nights before a day off. A night belongs to the morning it ends in: the evening before a day off
+    // starts at the day-off start, a day-off morning ends at the day-off end.
+    uint16_t off_start, off_end;
+    uint8_t off_days;          // bit 0 = Monday ... bit 6 = Sunday; 0: the one window every day
+    uint8_t weekday;           // today, 1 = Monday ... 7 = Sunday; 0 unknown (the workday window)
 } chime_cfg_t;
 
 typedef enum { CHIME_NONE, CHIME_HOUR, CHIME_HALF } chime_kind_t;

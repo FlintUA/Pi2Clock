@@ -74,9 +74,12 @@ typedef struct {
     uint16_t led_night_start, led_night_end;      // minutes of the day; start == end: no night
     // Added in 0.14.7: the word "ровно" after a whole hour in spoken time (user, as G1's "Exact-hour word").
     uint8_t exact_hour;                           // 1 = say it (default)
+    // Added in 0.15.7: quiet hours of the nights before a day off (app/chimes.h), and which days are off.
+    uint16_t quiet_off_start, quiet_off_end;      // minutes of the day (default 22:00-08:00)
+    uint8_t quiet_off_days;                       // bit 0 = Monday ... bit 6 = Sunday (default Sat, Sun)
 } g2_settings_t;
 // The end of the stored data (no tail padding). WHEN APPENDING A FIELD, name it here.
-#define SETTINGS_DATA_END (offsetof(g2_settings_t, exact_hour) + sizeof(((g2_settings_t *)0)->exact_hour))
+#define SETTINGS_DATA_END (offsetof(g2_settings_t, quiet_off_days) + sizeof(((g2_settings_t *)0)->quiet_off_days))
 
 void settings_defaults(g2_settings_t *s);
 bool settings_load(g2_settings_t *s);         // false: defaults applied (empty or invalid sector)

@@ -21,7 +21,8 @@ typedef enum {
     // "LEDs" (0.5.1)
     MI_LED_BRIGHTNESS, MI_LED_NIGHT, MI_LED_NIGHT_FROM, MI_LED_NIGHT_TO, MI_EXACT,
     // "Quiet hours" and "Signals" (0.6.0)
-    MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END,
+    MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QUIET_OFF_START, MI_QUIET_OFF_END, MI_QUIET_DAYS,
+    MI_QD_1, MI_QD_2, MI_QD_3, MI_QD_4, MI_QD_5, MI_QD_6, MI_QD_7,   // the days off, Monday..Sunday (0.15.7)
     MI_QA_ALARM, MI_QA_TIMER, MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY,   // quiet mode per event (0.8.0)
     MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME, MI_VOICE,
     // "Check" (0.8.4): hardware tests for assembly and service

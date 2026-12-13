@@ -169,8 +169,11 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_QA_SOUND,         "Sound and light",             "Звук и свет",                   "Ton und Licht") \
     X(T_QA_LIGHT,         "Light only",                  "Только свет",                   "Nur Licht") \
     X(T_QA_NOTHING,       "Nothing",                     "Ничего",                        "Nichts") \
-    X(T_M_QUIET_FROM,     "Start",                       "Начало",                        "Beginn") \
-    X(T_M_QUIET_TO,       "End",                         "Конец",                         "Ende") \
+    X(T_M_QUIET_FROM,     "Workdays from",               "Будни: с",                      "Werktags ab") \
+    X(T_M_QUIET_TO,       "Workdays until",              "Будни: до",                     "Werktags bis") \
+    X(T_M_QUIET_OFF_FROM, "Days off from",               "Выходные: с",                   "Freie Tage ab") \
+    X(T_M_QUIET_OFF_TO,   "Days off until",              "Выходные: до",                  "Freie Tage bis") \
+    X(T_M_QUIET_DAYS,     "Days off",                    "Выходные дни",                  "Freie Tage") \
     X(T_M_SIGNALS,        "Signals",                     "Сигналы",                       "Signale") \
     X(T_M_CHIME,          "Hourly chime",                "Бой каждый час",                "Stundenschlag") \
     X(T_CHIME_STRIKES,    "Strikes",                     "Бой",                           "Glockenschlag") \

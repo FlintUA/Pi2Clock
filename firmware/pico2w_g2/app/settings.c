@@ -85,6 +85,7 @@ void settings_defaults(g2_settings_t *s) {
     s->led_level_night = led_level_from_percent(s->led_brightness_night);
     s->led_night_start = 22u * 60u; s->led_night_end = 7u * 60u;
     s->exact_hour = 1;                          // 0.14.7: older records keep the word, as before
+    s->quiet_off_start = 22u * 60u; s->quiet_off_end = 8u * 60u; s->quiet_off_days = 0x60;   // 0.15.7
 }
 
 bool settings_load(g2_settings_t *s) {
@@ -112,6 +113,9 @@ bool settings_load(g2_settings_t *s) {
     } else if (r->magic == SETTINGS_MAGIC_V2 && r->size > sizeof(settings_five_alarms_t)) {
         memcpy(s, &r->data, END_OF(font_smooth));        // padding after it is not data (see above)
     } else memcpy(s, &r->data, r->size);
+    if (r->size < END_OF(quiet_off_days)) {       // before 0.15.7: the days off keep the one window
+        s->quiet_off_start = s->quiet_start; s->quiet_off_end = s->quiet_end; s->quiet_off_days = 0x60;
+    }
     if (r->size < END_OF(led_night_end)) {       // before 0.14.0: levels from the percents, night = quiet hours
         s->led_level = led_level_from_percent(s->led_brightness);
         s->led_level_night = led_level_from_percent(s->led_brightness_night < 10 ? 10 : s->led_brightness_night);
@@ -151,6 +155,8 @@ bool settings_load(g2_settings_t *s) {
     if (s->wifi_mode > 2u) s->wifi_mode = 0;
     if (s->voice_msgs > 2u) s->voice_msgs = 2;
     s->exact_hour = s->exact_hour ? 1 : 0;
+    if (s->quiet_off_start >= 1440u || s->quiet_off_end >= 1440u) { s->quiet_off_start = 22u * 60u; s->quiet_off_end = 8u * 60u; }
+    s->quiet_off_days &= 0x7F;
     if (s->led_level > LED_LEVELS) s->led_level = led_level_from_percent(20);
     if (s->led_level_night > LED_LEVELS) s->led_level_night = led_level_from_percent(10);
     if (s->led_night_start >= 1440u || s->led_night_end >= 1440u) { s->led_night_start = 22u * 60u; s->led_night_end = 7u * 60u; }
