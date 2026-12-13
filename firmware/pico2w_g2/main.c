@@ -4195,10 +4195,16 @@ static void handle(char *line) {
     } else if (!strcmp(line, "chime")) {
         chime_cfg_t c = chime_config();
         const ds1302_datetime_t *t = trusted_local();
-        printf("[CHIME] mode %s, melody %s, half-hour %s, volume %u %%, quiet %s %02u:%02u-%02u:%02u%s\n",
+        static const char *const dn[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+        char off[40] = "";
+        for (unsigned d = 0; d < 7u; ++d)
+            if ((c.off_days >> d) & 1u) snprintf(off + strlen(off), sizeof off - strlen(off), "%s%s", off[0] ? " " : "", dn[d]);
+        // 0.15.8: both windows (the test of 0.15.7 saw only the workdays one here)
+        printf("[CHIME] mode %s, melody %s, half-hour %s, volume %u %%, quiet %s: workdays %02u:%02u-%02u:%02u, days off (%s) %02u:%02u-%02u:%02u%s\n",
                c.mode == CHIME_STRIKES ? "strikes" : c.mode == CHIME_BEEP ? "double beep" : c.mode == CHIME_VOICE ? "voice" : "off", c.melody ? "on" : "off",
                c.half ? "on" : "off", settings.chime_volume, c.quiet_on ? "on" : "off", c.quiet_start / 60u, c.quiet_start % 60u,
-               c.quiet_end / 60u, c.quiet_end % 60u, t && chime_quiet(&c, t->hour * 60u + t->minute) ? " (quiet now)" : "");
+               c.quiet_end / 60u, c.quiet_end % 60u, off[0] ? off : "none", c.off_start / 60u, c.off_start % 60u, c.off_end / 60u,
+               c.off_end % 60u, t && chime_quiet(&c, t->hour * 60u + t->minute) ? " (quiet now)" : "");
     }
     else if (!strcmp(line, "menu")) { last_input_ms = to_ms_since_boot(get_absolute_time()); menu_start(); }
     else if (!strcmp(line, "bday")) { if (arg) bday_command(arg); else list_birthdays(); }
