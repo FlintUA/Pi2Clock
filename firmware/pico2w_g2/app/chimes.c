@@ -1,9 +1,20 @@
 #include "chimes.h"
 
+// The window of the night that ends on the morning of day d (1..7; 0 = unknown: the workday one).
+static void window(const chime_cfg_t *c, unsigned d, unsigned *s, unsigned *e) {
+    bool off = d >= 1 && d <= 7 && (c->off_days >> (d - 1u)) & 1u;
+    *s = off ? c->off_start : c->quiet_start; *e = off ? c->off_end : c->quiet_end;
+}
+
 bool chime_quiet(const chime_cfg_t *c, unsigned t) {
-    if (!c->quiet_on || c->quiet_start == c->quiet_end) return false;
-    if (c->quiet_start < c->quiet_end) return t >= c->quiet_start && t < c->quiet_end;
-    return t >= c->quiet_start || t < c->quiet_end;          // across midnight
+    if (!c->quiet_on) return false;
+    unsigned s, e, d = c->weekday;
+    window(c, d, &s, &e);                                     // the night ending this morning
+    if (s < e && t >= s && t < e) return true;                // a window within the day
+    if (s > e && t < e) return true;                          // the morning part
+    unsigned s2, e2;
+    window(c, d ? d % 7u + 1u : 0u, &s2, &e2);                // the night ending tomorrow morning
+    return s2 > e2 && t >= s2;                                // its evening part
 }
 
 unsigned chime_strikes(uint8_t hour) { unsigned h = hour % 12u; return h ? h : 12u; }

@@ -1213,8 +1213,10 @@ static const player_note_t beep_double[] = {{2730, 60}, {0, 70}, {2730, 60}};   
 static const player_note_t beep_single[] = {{2730, 70}};
 
 static chime_cfg_t chime_config(void) {
+    const ds1302_datetime_t *t = trusted_local();
     chime_cfg_t c = {settings.chime_mode, settings.chime_melody != 0, settings.chime_half != 0, settings.quiet_on != 0,
-                     settings.quiet_start, settings.quiet_end};
+                     settings.quiet_start, settings.quiet_end, settings.quiet_off_start, settings.quiet_off_end,
+                     settings.quiet_off_days, t ? t->weekday : 0u};
     return c;
 }
 
@@ -2141,6 +2143,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_LED_BRIGHTNESS] = T_M_LED_BRIGHTNESS, [MI_LED_NIGHT] = T_M_LED_NIGHT, [MI_LED_NIGHT_FROM] = T_M_LED_NIGHT_FROM, [MI_LED_NIGHT_TO] = T_M_LED_NIGHT_TO, [MI_BRIGHTNESS_NIGHT] = T_M_BRIGHTNESS_NIGHT, [MI_QUIET] = T_M_QUIET, [MI_SIGNALS] = T_M_SIGNALS, [MI_VCMD] = T_VC_TITLE,
     [MI_QUIET_ON] = T_M_QUIET_SCHEDULE, [MI_QA_ALARM] = T_QE_ALARM, [MI_QA_TIMER] = T_QE_TIMER,
     [MI_QA_CHIME] = T_M_CHIME, [MI_QA_HALF] = T_M_HALF, [MI_QA_BIRTHDAY] = T_QE_BIRTHDAY, [MI_QUIET_START] = T_M_QUIET_FROM, [MI_QUIET_END] = T_M_QUIET_TO,
+    [MI_QUIET_OFF_START] = T_M_QUIET_OFF_FROM, [MI_QUIET_OFF_END] = T_M_QUIET_OFF_TO, [MI_QUIET_DAYS] = T_M_QUIET_DAYS,
     [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME, [MI_VOICE] = T_M_VOICE, [MI_EXACT] = T_M_EXACT,
     [MI_BT] = T_M_BT, [MI_BT_SPEAKER] = T_BT_SPEAKER, [MI_BT_CONNECT] = T_BT_CONNECTION, [MI_BT_VOLUME] = T_BT_VOLUME,
     [MI_BT_R_MUSIC] = T_BT_R_MUSIC, [MI_BT_R_CHIME] = T_BT_R_CHIME, [MI_BT_R_ALARM] = T_QE_ALARM, [MI_BT_R_TIMER] = T_QE_TIMER,
@@ -2193,6 +2196,9 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_QUIET_ON] = settings.quiet_on ? 1 : 0;
     c->value[MI_QUIET_START] = settings.quiet_start / 15;
     c->value[MI_QUIET_END] = settings.quiet_end / 15;
+    c->value[MI_QUIET_OFF_START] = settings.quiet_off_start / 15;
+    c->value[MI_QUIET_OFF_END] = settings.quiet_off_end / 15;
+    for (unsigned d = 0; d < 7u; ++d) c->value[MI_QD_1 + d] = (settings.quiet_off_days >> d) & 1u;
     for (unsigned i = 0; i < QE_COUNT; ++i) c->value[MI_QA_ALARM + i] = settings.quiet_actions[i];
     c->value[MI_CHIME] = settings.chime_mode;
     c->value[MI_CHIME_MELODY] = settings.chime_melody ? 1 : 0;
@@ -2271,6 +2277,13 @@ static void menu_handle(menu_result_t r) {
         case MI_QUIET_ON: settings.quiet_on = (uint8_t)r.value; break;
         case MI_QUIET_START: settings.quiet_start = (uint16_t)(r.value * 15); break;
         case MI_QUIET_END: settings.quiet_end = (uint16_t)(r.value * 15); break;
+        case MI_QUIET_OFF_START: settings.quiet_off_start = (uint16_t)(r.value * 15); break;
+        case MI_QUIET_OFF_END: settings.quiet_off_end = (uint16_t)(r.value * 15); break;
+        case MI_QD_1: case MI_QD_2: case MI_QD_3: case MI_QD_4: case MI_QD_5: case MI_QD_6: case MI_QD_7: {
+            unsigned bit = 1u << (r.item - MI_QD_1);
+            settings.quiet_off_days = (uint8_t)(r.value ? settings.quiet_off_days | bit : settings.quiet_off_days & ~bit);
+            break;
+        }
         case MI_QA_ALARM: case MI_QA_TIMER: case MI_QA_CHIME: case MI_QA_HALF: case MI_QA_BIRTHDAY:
             settings.quiet_actions[r.item - MI_QA_ALARM] = (uint8_t)r.value; break;
         case MI_CHIME: settings.chime_mode = (uint8_t)r.value; break;
@@ -2396,7 +2409,8 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_LED_BRIGHTNESS: case MI_LED_NIGHT: if (!v) return T(T_OFF); snprintf(buf, size, "%d / 20", v); return buf;
     case MI_BRIGHTNESS_NIGHT: snprintf(buf, size, "%d / 16", v); return buf;
     case MI_QUIET_ON: case MI_CHIME_MELODY: case MI_HALF: case MI_EXACT: return T(v ? T_ON : T_OFF);
-    case MI_QUIET_START: case MI_QUIET_END: case MI_LED_NIGHT_FROM: case MI_LED_NIGHT_TO: snprintf(buf, size, "%02d:%02d", v / 4, v % 4 * 15); return buf;
+    case MI_QD_1: case MI_QD_2: case MI_QD_3: case MI_QD_4: case MI_QD_5: case MI_QD_6: case MI_QD_7: return T(v ? T_ON : T_OFF);
+    case MI_QUIET_START: case MI_QUIET_END: case MI_QUIET_OFF_START: case MI_QUIET_OFF_END: case MI_LED_NIGHT_FROM: case MI_LED_NIGHT_TO: snprintf(buf, size, "%02d:%02d", v / 4, v % 4 * 15); return buf;
     case MI_CHIME: return T(v == 1 ? T_CHIME_STRIKES : v == 2 ? T_CHIME_BEEP : v == 3 ? T_CHIME_VOICE : T_OFF);
     case MI_CHIME_VOLUME: snprintf(buf, size, "%d %%", v * 5); return buf;
     case MI_VOICE: return T(v == 2 ? T_VOICE_ALL : v == 1 ? T_VOICE_IMPORTANT : T_OFF);
@@ -2437,6 +2451,12 @@ static void menu_draw(uint64_t now) {
         menu_fill_ctx(&ctx);
         menu_item_t items[MENU_MAX_ROWS];
         m.title = menu.parent == MI_ROOT ? T(T_SETTINGS) : T(menu_label[menu.parent]);
+        static char qdays[40];                              // "Выходные дни  Сб, Вс" (0.15.7)
+        qdays[0] = 0;
+        for (unsigned d = 0; d < 7u; ++d)
+            if ((settings.quiet_off_days >> d) & 1u)
+                snprintf(qdays + strlen(qdays), sizeof qdays - strlen(qdays), "%s%s", qdays[0] ? ", " : "", i18n_weekday((uint8_t)(d + 1u)));
+        if (!qdays[0]) snprintf(qdays, sizeof qdays, "%s", T(T_OFF));
         m.count = menu_children(menu.parent, items, MENU_MAX_ROWS);
         m.selectable = true; m.selected = menu.cursor; m.editing = menu.mode == MENU_VALUE;
         for (unsigned i = 0; i < m.count; ++i) {
@@ -2445,7 +2465,9 @@ static void menu_draw(uint64_t now) {
             const char *val = in->kind == MK_CHOICE || in->kind == MK_RANGE || items[i] == MI_BT_SPEAKER || items[i] == MI_BT_CONNECT ?
                               menu_value_text(items[i], v, values[i], sizeof values[i]) :
                               in->kind == MK_SUB || in->kind == MK_INFO ? ">" : "";
-            m.rows[i] = (ui_menu_row_t){T(menu_label[items[i]]), val};
+            if (items[i] == MI_QUIET_DAYS) val = qdays;
+            const char *label = items[i] >= MI_QD_1 && items[i] <= MI_QD_7 ? i18n_weekday_full((uint8_t)(items[i] - MI_QD_1 + 1)) : T(menu_label[items[i]]);
+            m.rows[i] = (ui_menu_row_t){label, val};
         }
     }
     m.hint = hint ? hint : T(menu.mode == MENU_VALUE ? T_HINT_CANCEL : T_HINT_BACK);
@@ -3099,6 +3121,8 @@ static const web_key_t web_keys[] = {
     {"flip", MI_FLIP}, {"shift", MI_SHIFT}, {"led", MI_LED_BRIGHTNESS}, {"led_night", MI_LED_NIGHT},
     {"led_from", MI_LED_NIGHT_FROM}, {"led_to", MI_LED_NIGHT_TO},
     {"quiet_on", MI_QUIET_ON}, {"quiet_start", MI_QUIET_START}, {"quiet_end", MI_QUIET_END},
+    {"quiet_off_start", MI_QUIET_OFF_START}, {"quiet_off_end", MI_QUIET_OFF_END}, {"qd1", MI_QD_1}, {"qd2", MI_QD_2},
+    {"qd3", MI_QD_3}, {"qd4", MI_QD_4}, {"qd5", MI_QD_5}, {"qd6", MI_QD_6}, {"qd7", MI_QD_7},
     {"qa_alarm", MI_QA_ALARM}, {"qa_timer", MI_QA_TIMER}, {"qa_chime", MI_QA_CHIME}, {"qa_half", MI_QA_HALF},
     {"qa_birthday", MI_QA_BIRTHDAY}, {"chime", MI_CHIME}, {"chime_melody", MI_CHIME_MELODY}, {"half", MI_HALF},
     {"chime_vol", MI_CHIME_VOLUME}, {"voice", MI_VOICE}, {"exact", MI_EXACT}, {"bt_vol", MI_BT_VOLUME}, {"r_music", MI_BT_R_MUSIC}, {"r_chime", MI_BT_R_CHIME},
@@ -4171,10 +4195,16 @@ static void handle(char *line) {
     } else if (!strcmp(line, "chime")) {
         chime_cfg_t c = chime_config();
         const ds1302_datetime_t *t = trusted_local();
-        printf("[CHIME] mode %s, melody %s, half-hour %s, volume %u %%, quiet %s %02u:%02u-%02u:%02u%s\n",
+        static const char *const dn[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+        char off[40] = "";
+        for (unsigned d = 0; d < 7u; ++d)
+            if ((c.off_days >> d) & 1u) snprintf(off + strlen(off), sizeof off - strlen(off), "%s%s", off[0] ? " " : "", dn[d]);
+        // 0.15.8: both windows (the test of 0.15.7 saw only the workdays one here)
+        printf("[CHIME] mode %s, melody %s, half-hour %s, volume %u %%, quiet %s: workdays %02u:%02u-%02u:%02u, days off (%s) %02u:%02u-%02u:%02u%s\n",
                c.mode == CHIME_STRIKES ? "strikes" : c.mode == CHIME_BEEP ? "double beep" : c.mode == CHIME_VOICE ? "voice" : "off", c.melody ? "on" : "off",
                c.half ? "on" : "off", settings.chime_volume, c.quiet_on ? "on" : "off", c.quiet_start / 60u, c.quiet_start % 60u,
-               c.quiet_end / 60u, c.quiet_end % 60u, t && chime_quiet(&c, t->hour * 60u + t->minute) ? " (quiet now)" : "");
+               c.quiet_end / 60u, c.quiet_end % 60u, off[0] ? off : "none", c.off_start / 60u, c.off_start % 60u, c.off_end / 60u,
+               c.off_end % 60u, t && chime_quiet(&c, t->hour * 60u + t->minute) ? " (quiet now)" : "");
     }
     else if (!strcmp(line, "menu")) { last_input_ms = to_ms_since_boot(get_absolute_time()); menu_start(); }
     else if (!strcmp(line, "bday")) { if (arg) bday_command(arg); else list_birthdays(); }

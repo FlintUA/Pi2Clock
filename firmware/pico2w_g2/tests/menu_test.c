@@ -6,6 +6,12 @@
 #include "led_level.h"
 
 int main(void) {
+    {   // quiet hours with the days off (0.15.7): 11 rows, the days in a sub-list of seven
+        menu_item_t r[MENU_MAX_ROWS];
+        assert(menu_children(MI_QUIET, r, MENU_MAX_ROWS) == 11 && r[3] == MI_QUIET_OFF_START && r[5] == MI_QUIET_DAYS);
+        assert(menu_children(MI_QUIET_DAYS, r, MENU_MAX_ROWS) == 7 && r[0] == MI_QD_1 && r[6] == MI_QD_7);
+        assert(menu_info(MI_QUIET_DAYS)->kind == MK_SUB && menu_info(MI_QD_6)->kind == MK_CHOICE);
+    }
     // LED levels (0.14.0): old percents map to the nearest level; strictly rising, 0 off, 20 full
     assert(led_level_from_percent(0) == 0 && led_level_from_percent(100) == 20);
     assert(led_level_value[led_level_from_percent(20)] == 48 && led_level_value[led_level_from_percent(10)] == 28);
