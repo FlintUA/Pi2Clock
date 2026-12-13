@@ -4,11 +4,12 @@ Pi2Clock is an open-source speaking clock and DIY kit. The current generation, *
 
 Author: Kostiantyn Vynohradov · [elektroniker.help](https://elektroniker.help)
 
-> **Status (2026-12-12):** G2 runs on the bench prototype with firmware 0.14.x; there is no G2 release yet. The previous generation, G1, is finished and in daily use ([G1](doc/generations/g1/README.md), release `g1-v1.1.0`).
+> **Status (2026-12-13):** first G2 release **[g2-v1.0.0](doc/releases/g2-v1.0.0.md)** (firmware 1.0.0, tested on the bench prototype). The previous generation, G1, is finished and in daily use ([G1](doc/generations/g1/README.md), release `g1-v1.1.0`).
 
 ## What G2 does
 
 - **Clock:** large time with seconds, date, weekday and ISO week; four clock faces; indoor temperature, humidity and pressure (BME280); menus in Russian, German or English. Time kept in a DS3231, synchronised by NTP with Europe/Berlin daylight saving.
+- **Voice commands** in the user's own voice, recognised on the clock without a network: hold the volume knob and say "включи плеер", "который час" and six more.
 - **Speech** from recorded voice packs on the card (Russian now, German planned): the time, the date, the next alarm, the time left on a timer; spoken confirmations of timer actions, quiet mode, Bluetooth and Wi-Fi changes; a birthday greeting; optionally the hour itself instead of the chime ("Семнадцать часов ровно"). Messages are recorded whole where intonation matters, with pieces as a fallback.
 - **Two timers**, **ten alarms** (signal, a chosen track or a random one, snooze, fade-in, own volume) and **fifteen birthdays**.
 - **Music player** for collections on the card (MP3 and WAV, long file names), shuffle and repeat, sleep timer.
@@ -38,7 +39,7 @@ git -C third_party/Helix-MP3-Decoder checkout e4f5adadb5126708144e55a862f59e318c
 powershell -ExecutionPolicy Bypass -File .\build-g2.ps1
 ```
 
-The result is `C:\pico_clock_compile\g2-firmware\pi2clock_g2.uf2`. Flash it with BOOTSEL (hold the button, connect USB, release, copy the UF2) or with picotool. G2 has no over-the-air update yet. USB commands and source layout: [G2 firmware](firmware/pico2w_g2/README.md).
+Ready-made firmware, SD card files and the voice pack are attached to the [release](doc/releases/g2-v1.0.0.md). The result is `C:\pico_clock_compile\g2-firmware\pi2clock_g2.uf2`. Flash it with BOOTSEL (hold the button, connect USB, release, copy the UF2) or with picotool. G2 has no over-the-air update yet. USB commands and source layout: [G2 firmware](firmware/pico2w_g2/README.md).
 
 Host tests (also in GitHub Actions):
 

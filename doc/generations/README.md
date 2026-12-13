@@ -4,7 +4,7 @@ Pi2Clock is a speaking clock built around a Raspberry Pi Pico board. G0 and G1 u
 
 | | G0 — original | G1 — previous | G2 — current |
 | --- | --- | --- | --- |
-| Status | Archived, read-only | Finished and in daily use, release `g1-v1.1.0`; maintained | **Current**: bench prototype, firmware 0.14.x, no release yet; documents in [g2/](g2/) |
+| Status | Archived, read-only | Finished and in daily use, release `g1-v1.1.0`; maintained | **Current**: release `g2-v1.0.0` (2026-12-13), tested on the bench prototype; documents in [g2/](g2/) |
 | Board | Raspberry Pi Pico (RP2040); the v3 line later ran on Pico 2 W | Raspberry Pi Pico 2 W (RP2350 + CYW43439) | Raspberry Pi Pico 2 W |
 | Firmware | MicroPython, versions 1.16 → 2.x → 3.10.0 | C / Pico SDK 2.3.1, releases v1.0.0 and `g1-v1.1.0`, `g1-` build IDs | C / Pico SDK, [firmware/pico2w_g2](../../firmware/pico2w_g2/), versions 0.x on `codex/g2-firmware`, merged to `main` after tests on the prototype |
 | Local sound | DFPlayer Mini with its own microSD card | DFPlayer Mini with its own microSD card | **MAX98357A I2S amplifier**, fed by the Pico's software MP3 decoder; DFPlayer removed |
