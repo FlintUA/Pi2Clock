@@ -990,7 +990,7 @@ const UI_TEXT=[
   ["Today's date","Сегодняшнюю дату","Heutiges Datum"],
   ["Time left on the timers","Сколько осталось на таймерах","Restzeit der Timer"],
   ["Speech plays where the music plays. The voice is Russian for now.","Речь звучит там же, где музыка. Голос пока только русский.","Die Ansage klingt dort, wo die Musik spielt. Die Stimme ist vorerst nur russisch."],
-  ["No voice on the card: copy a voice pack to PI2CLOCK/voices/ru-RU/.","На карте нет голоса: скопируйте пакет голоса в PI2CLOCK/voices/ru-RU/.","Keine Stimme auf der Karte: Sprachpaket nach PI2CLOCK/voices/ru-RU/ kopieren."],
+  ["No voice on the card: copy a voice pack to PI2CLOCK/voices/ru-RU/ or de-DE/.","На карте нет голоса: скопируйте пакет голоса в PI2CLOCK/voices/ru-RU/ или de-DE/.","Keine Stimme auf der Karte: Sprachpaket nach PI2CLOCK/voices/de-DE/ oder ru-RU/ kopieren."],
   ["The clock speaks","Часы говорят","Die Uhr spricht"],
   ["Speaker off","Колонка выкл","Lautsprecher aus"],
   ["Speaker {a} %, Bluetooth {b}","Динамик {a} %, Bluetooth {b}","Lautsprecher {a} %, Bluetooth {b}"],
@@ -1407,7 +1407,7 @@ function renderFooter(){
 function renderSay(){
   const rtc=Boolean(L && L.rtc), timers=Boolean(L && L.timers.some(t=>t.state==="running" || t.state==="paused"));
   for(const b of $$("[data-say]"))b.disabled=!L || (b.dataset.say==="timer"?!timers:!rtc);
-  setText("say-hint",L && L.voice===false?T("No voice on the card: copy a voice pack to PI2CLOCK/voices/ru-RU/."):
+  setText("say-hint",L && L.voice===false?T("No voice on the card: copy a voice pack to PI2CLOCK/voices/ru-RU/ or de-DE/."):
     T("Speech plays where the music plays. The voice is Russian for now."));
 }
 /* settings: every field is named after its clock setting and saved on change ("set NAME VALUE") */

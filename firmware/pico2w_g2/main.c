@@ -1374,12 +1374,15 @@ static void chime_preview(menu_item_t it, int v) {
 
 // ---- Spoken information (0.13.0, "Сказать" as in G1) ------------------------------------------
 // The time, the date, the next alarm and the timers, assembled by app/speech.c from the tokens of a
-// Russian voice pack and played as one gapless WAV chain (like the chime strikes). The first pack found
+// voice pack (Russian or, 1.1.0, German) and played as one gapless WAV chain (like the chime strikes). The first pack found
 // is used: recorded voices first, then the synthesised test voice test_01. Every file is checked before
 // the start; a missing one gives a notice on the screen and a log line, never another sound. Speech
 // goes where the music goes, interrupts the music, which then continues (as after the chime), and never
 // sounds over an alarm, a timer signal or the birthday melody.
-#define VOICE_ROOT "PI2CLOCK/voices/ru-RU/"
+// 1.1.0: the voice follows the clock language - German menus look in voices/de-DE/ first; without a German
+// pack (and for English, which has no voice yet) the Russian pack speaks, with Russian grammar.
+#define VOICE_ROOT "PI2CLOCK/voices/"
+static const char *const voice_langs[] = {"ru-RU", "de-DE"};
 static const char *const voice_ids[] = {"male_01", "female_01", "male_02", "female_02", "male_03", "female_03", "test_01"};
 static struct {
     bool on;
@@ -1392,17 +1395,30 @@ static struct {
 
 // The pack found is kept for a minute (0.13.3): searching up to seven folders on the card took ~0.2 s.
 static uint64_t say_found_ms;
+static uint8_t say_found_for = 0xFFu;            // the clock language the pack was looked for
 static bool say_find_voice(void) {
     uint64_t now = to_ms_since_boot(get_absolute_time());
-    if (say.base[0] && say_found_ms && now - say_found_ms < 60000u) return true;
+    unsigned want = settings.ui_lang == LANG_DE ? 1u : 0u;
+    if (say.base[0] && say_found_ms && now - say_found_ms < 60000u && say_found_for == want) return true;
     char path[96];
-    for (unsigned k = 0; k < COUNT_OF(voice_ids); ++k) {
-        snprintf(path, sizeof path, VOICE_ROOT "%s/tokens/num/000.wav", voice_ids[k]);
-        if (card_exists(path)) { snprintf(say.base, sizeof say.base, VOICE_ROOT "%s/", voice_ids[k]); say_found_ms = now; return true; }
+    for (unsigned pass = 0; pass < 2u; ++pass) {
+        unsigned l = pass ? 0u : want;
+        if (pass && !want) break;
+        for (unsigned k = 0; k < COUNT_OF(voice_ids); ++k) {
+            snprintf(path, sizeof path, VOICE_ROOT "%s/%s/tokens/num/000.wav", voice_langs[l], voice_ids[k]);
+            if (card_exists(path)) {
+                snprintf(say.base, sizeof say.base, VOICE_ROOT "%s/%s/", voice_langs[l], voice_ids[k]);
+                speech_set_lang(l ? SPEECH_LANG_DE : SPEECH_LANG_RU);
+                say_found_ms = now; say_found_for = (uint8_t)want;
+                return true;
+            }
+        }
     }
     say.base[0] = 0;
     return false;
 }
+
+static void say_sync(void) { if (sd_ok) (void)say_find_voice(); }
 
 // Is a file of the voice pack on the card (0.13.10, whole recordings)? Answers are kept per pack (64 paths),
 // and the player is served between card lookups, so music on the clock does not run dry while a phrase
@@ -4364,6 +4380,7 @@ int main(void) {
 
     uint64_t next_frame = 0;
     speech_set_has(say_has);                                // whole recordings where the pack has them (0.13.10)
+    speech_set_sync(say_sync);                              // the grammar of the pack found (1.1.0)
     speech_set_exact(settings.exact_hour != 0);             // "ровно" after a whole hour (0.14.7)
     for (;;) {
         {                                                   // `perf`: the longest pass of this loop (0.13.4)

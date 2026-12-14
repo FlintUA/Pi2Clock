@@ -21,6 +21,14 @@ typedef enum { SPEECH_TIMER_IDLE, SPEECH_TIMER_RUNNING, SPEECH_TIMER_PAUSED } sp
 typedef enum { SPEECH_DAY_TODAY, SPEECH_DAY_TOMORROW, SPEECH_DAY_WEEKDAY } speech_day_t;
 
 void speech_clear(speech_plan_t *p);
+// The language of the voice pack in use (1.1.0): Russian (default) or German. Messages follow its grammar;
+// the paths are those of doc/generations/g2/recording/<lang>.csv.
+typedef enum { SPEECH_LANG_RU, SPEECH_LANG_DE } speech_lang_t;
+void speech_set_lang(speech_lang_t l);
+speech_lang_t speech_lang(void);
+// Called before a message is put together, so the language of the pack on the card decides (main.c: the
+// pack search, cached for a minute).
+void speech_set_sync(void (*sync)(void));
 // Russian plural category: 1 (один час, одна минута), 2 (два часа), 5 (пять часов).
 unsigned speech_ru_form(unsigned n);
 

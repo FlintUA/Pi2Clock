@@ -1,10 +1,28 @@
 // Host test of the Russian speech plans (0.13.0): the token paths of ru-RU.csv in the right order.
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 
 #include "speech.h"
 
 static int failures;
+
+// German (1.1.0): every path a plan names must be in de-DE.csv.
+static char de_paths[700][SPEECH_PART_LEN];
+static unsigned de_n;
+static bool de_listed(const char *path) {
+    for (unsigned i = 0; i < de_n; ++i) if (!strcmp(de_paths[i], path)) return true;
+    return false;
+}
+static bool de_recorded_old(const char *path) {          // the first German takes: numbers 001..329 only
+    return de_listed(path) && strncmp(path, "tokens/hours", 12) && strncmp(path, "tokens/minutes/", 15) &&
+           strncmp(path, "tokens/seconds/", 15) && strcmp(path, "tokens/words/exactly.wav") &&
+           strncmp(path, "phrases/timer.1.", 16) && strncmp(path, "phrases/timer.2.", 16);
+}
+static void de_all_listed(const speech_plan_t *p, const char *what) {
+    for (unsigned i = 0; i < p->n; ++i)
+        if (!de_listed(p->part[i])) { printf("FAIL %s: %s not in de-DE.csv\n", what, p->part[i]); ++failures; }
+}
 static bool all_files(const char *path) { (void)path; return true; }
 static bool only_minutes(const char *path) { return !strncmp(path, "tokens/minutes/", 15); }
 
@@ -166,6 +184,81 @@ int main(void) {
         fclose(csv);
         if (rows < 400) { printf("FAIL only %u paths in %s\n", rows, RU_CSV); ++failures; }
     }
+
+    // ---- German (1.1.0) ----
+    FILE *dcsv = fopen(DE_CSV, "r");
+    if (!dcsv) { printf("FAIL cannot open %s\n", DE_CSV); ++failures; }
+    else {
+        char line[512];
+        while (fgets(line, sizeof line, dcsv) && de_n < 700u) {
+            char *a = strchr(line, ','), *b = a ? strchr(a + 1, ',') : NULL;
+            if (!b || (strncmp(a + 1, "phrases/", 8) && strncmp(a + 1, "tokens/", 7))) continue;
+            *b = 0; snprintf(de_paths[de_n++], SPEECH_PART_LEN, "%s", a + 1);
+        }
+        fclose(dcsv);
+        if (de_n < 500u) { printf("FAIL only %u paths in %s\n", de_n, DE_CSV); ++failures; }
+    }
+    speech_set_lang(SPEECH_LANG_DE);
+    speech_set_has(de_recorded_old);                    // the pack as first recorded: pieces
+    time_case(0, 0, "phrases/clock.midnight");
+    time_case(1, 0, "num_ein/001 words/uhr");
+    time_case(2, 1, "num/002 words/uhr num/001");
+    time_case(14, 25, "num/014 words/uhr num/025");
+    time_case(0, 15, "num/000 words/uhr num/015");
+    speech_clear(&p); speech_date(&p, 1, 14, 12, 2026);
+    expect(&p, "weekday/1 ord_n/014 month/12 words/two_thousand num/026", "de date 2026-12-14");
+    speech_clear(&p); speech_date(&p, 6, 1, 1, 2000);
+    expect(&p, "weekday/6 ord_n/001 month/01 words/two_thousand", "de date 2000");
+    speech_clear(&p); speech_next_alarm(&p, true, SPEECH_DAY_WEEKDAY, 3, 7, 30);
+    expect(&p, "words/next_alarm words/on_weekday_3 num/007 words/uhr num/030", "de alarm Wednesday");
+    speech_clear(&p); speech_next_alarm(&p, true, SPEECH_DAY_TOMORROW, 0, 0, 0);
+    expect(&p, "words/next_alarm words/tomorrow_at num/000 words/uhr", "de alarm 0:00");
+    speech_clear(&p); speech_next_alarm(&p, false, SPEECH_DAY_TODAY, 0, 0, 0);
+    expect(&p, "phrases/alarm.none", "de no alarm");
+    timer_case(0, SPEECH_TIMER_RUNNING, 5 * 60 + 30, "words/timer_1 words/left num/005 units/minute_n num/030 units/second_n");
+    timer_case(1, SPEECH_TIMER_PAUSED, 3600 + 60 + 1, "words/timer_2 words/paused words/left num_f/001 units/hour_1 num_f/001 units/minute_1 num_f/001 units/second_1");
+    timer_case(0, SPEECH_TIMER_IDLE, 0, "words/timer_1 words/not_running");
+    timer_case(0, SPEECH_TIMER_RUNNING, 0, "words/timer_1 words/left num/000 units/second_n");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 5 * 60, 0);
+    expect(&p, "words/timer_1_on num/005 units/minute_n words/set", "de started");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_FINISHED, 60, 0);
+    expect(&p, "words/timer_2_over num_f/001 units/minute_1 words/finished", "de finished");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_RESUMED, 600, 90);
+    expect(&p, "words/timer_1 words/resumed words/left num_f/001 units/minute_1 num/030 units/second_n", "de resumed");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_CANCELLED, 600, 0);
+    expect(&p, "words/timer_2 words/cancelled", "de cancelled");
+    speech_clear(&p); speech_birthday(&p, 42);
+    expect(&p, "phrases/birthday.today words/turns num/042 units/years_old_n", "de birthday 42");
+    speech_clear(&p); speech_birthday(&p, 1);
+    expect(&p, "phrases/birthday.today words/turns num_ein/001 units/years_old_1", "de birthday 1");
+    speech_clear(&p); speech_birthday(&p, 105);
+    expect(&p, "phrases/birthday.today words/turns num/100 num/005 units/years_old_n", "de birthday 105");
+    speech_set_has(de_listed);                          // the full list: whole recordings
+    time_case(7, 0, "words/exactly hours/07");
+    time_case(7, 22, "hours/07 num/022");
+    speech_clear(&p); speech_timer_event(&p, 0, SPEECH_EVENT_STARTED, 3600 + 5 * 60, 0);
+    expect(&p, "phrases/timer.1.started hours_dur/01 minutes/05", "de whole started");
+    speech_clear(&p); speech_timer_event(&p, 1, SPEECH_EVENT_RESUMED, 600, 30);
+    expect(&p, "phrases/timer.2.resumed words/left seconds/30", "de whole resumed");
+    speech_clear(&p); speech_next_alarm(&p, true, SPEECH_DAY_TODAY, 0, 7, 0);
+    expect(&p, "words/next_alarm words/today_at hours/07", "de alarm, no genau");
+    // every plan names listed files only, with and without the later recordings
+    for (unsigned pass = 0; pass < 2; ++pass) {
+        speech_set_has(pass ? de_listed : de_recorded_old);
+        for (unsigned h = 0; h < 24; ++h) for (unsigned m = 0; m < 60; ++m) {
+            speech_clear(&p); speech_time(&p, h, m); de_all_listed(&p, "de time");
+            speech_clear(&p); speech_next_alarm(&p, true, (speech_day_t)(m % 3), m % 7 + 1, h, m); de_all_listed(&p, "de alarm");
+        }
+        for (unsigned d = 1; d <= 31; ++d) { speech_clear(&p); speech_date(&p, d % 7 + 1, d, d % 12 + 1, 2000 + d * 3); de_all_listed(&p, "de date"); }
+        for (uint32_t t = 0; t < 30u * 3600u; t += 37u)
+            for (unsigned e = 0; e < 5; ++e) {
+                speech_clear(&p); speech_timer_event(&p, t & 1u, (speech_timer_event_t)e, t, t / 2u); de_all_listed(&p, "de timer event");
+                speech_clear(&p); speech_timer(&p, t & 1u, (speech_timer_state_t)(e % 3), t); de_all_listed(&p, "de timer");
+            }
+        for (unsigned a = 0; a <= 131; ++a) { speech_clear(&p); speech_birthday(&p, a); de_all_listed(&p, "de birthday"); }
+    }
+    speech_set_has(NULL);
+    speech_set_lang(SPEECH_LANG_RU);
 
     if (failures) { printf("%d failure(s)\n", failures); return 1; }
     puts("speech: all cases passed");
