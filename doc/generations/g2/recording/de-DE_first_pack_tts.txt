@@ -388,8 +388,8 @@
 230. Ton ausgeschaltet.
 231. Nachtmodus eingeschaltet.
 232. Nachtmodus ausgeschaltet.
-233. Lautlos-Modus eingeschaltet.
-234. Lautlos-Modus ausgeschaltet.
+233. Ruhemodus eingeschaltet.
+234. Ruhemodus ausgeschaltet.
 235. Die Uhr ist bereit.
 236. Ersteinrichtung der Uhr.
 237. Deutsch ausgewählt.

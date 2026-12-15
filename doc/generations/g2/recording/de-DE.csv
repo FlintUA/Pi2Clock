@@ -412,8 +412,8 @@ no,path,text,note,section
 230,phrases/sound.disabled.wav,Ton ausgeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
 231,phrases/sound.night_mode_on.wav,Nachtmodus eingeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
 232,phrases/sound.night_mode_off.wav,Nachtmodus ausgeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
-233,phrases/sound.silent_mode_on.wav,Lautlos-Modus eingeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
-234,phrases/sound.silent_mode_off.wav,Lautlos-Modus ausgeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+233,phrases/sound.silent_mode_on.wav,Ruhemodus eingeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
+234,phrases/sound.silent_mode_off.wav,Ruhemodus ausgeschaltet.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
 235,phrases/system.ready.wav,Die Uhr ist bereit.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
 236,phrases/system.first_setup.wav,Ersteinrichtung der Uhr.,,TON UND SYSTEM / ЗВУК И СИСТЕМА
 237,phrases/system.language_selected.wav,Deutsch ausgewählt.,,TON UND SYSTEM / ЗВУК И СИСТЕМА

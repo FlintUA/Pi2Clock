@@ -442,7 +442,7 @@ def de_sections():
         [("phrases/%s.wav" % e, t, n) for e, t, n in [
             ("sound.enabled", "Ton eingeschaltet.", ""), ("sound.disabled", "Ton ausgeschaltet.", ""),
             ("sound.night_mode_on", "Nachtmodus eingeschaltet.", ""), ("sound.night_mode_off", "Nachtmodus ausgeschaltet.", ""),
-            ("sound.silent_mode_on", "Lautlos-Modus eingeschaltet.", ""), ("sound.silent_mode_off", "Lautlos-Modus ausgeschaltet.", ""),
+            ("sound.silent_mode_on", "Ruhemodus eingeschaltet.", ""), ("sound.silent_mode_off", "Ruhemodus ausgeschaltet.", ""),
             ("system.ready", "Die Uhr ist bereit.", ""), ("system.first_setup", "Ersteinrichtung der Uhr.", ""),
             ("system.language_selected", "Deutsch ausgewählt.", ""), ("system.settings_saved", "Einstellungen gespeichert.", ""),
             ("system.cancelled", "Abgebrochen.", ""), ("system.error", "Fehler.", ""),

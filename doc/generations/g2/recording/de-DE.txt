@@ -480,8 +480,8 @@ Pi2Clock G2 — сценарий записи голосового пакета 
 230  phrases/sound.disabled.wav             —  Ton ausgeschaltet.
 231  phrases/sound.night_mode_on.wav        —  Nachtmodus eingeschaltet.
 232  phrases/sound.night_mode_off.wav       —  Nachtmodus ausgeschaltet.
-233  phrases/sound.silent_mode_on.wav       —  Lautlos-Modus eingeschaltet.
-234  phrases/sound.silent_mode_off.wav      —  Lautlos-Modus ausgeschaltet.
+233  phrases/sound.silent_mode_on.wav       —  Ruhemodus eingeschaltet.
+234  phrases/sound.silent_mode_off.wav      —  Ruhemodus ausgeschaltet.
 235  phrases/system.ready.wav               —  Die Uhr ist bereit.
 236  phrases/system.first_setup.wav         —  Ersteinrichtung der Uhr.
 237  phrases/system.language_selected.wav   —  Deutsch ausgewählt.
