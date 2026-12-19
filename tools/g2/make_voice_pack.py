@@ -23,6 +23,8 @@ Example: make_voice_pack.py C:/rec/ru_male out male_01
 Needs ffmpeg on PATH. Prints every file with its length and gain, then the numbers still missing.
 """
 import argparse
+import array
+import wave
 import csv
 import os
 import re
@@ -58,6 +60,37 @@ def ffmpeg(args, capture=False):
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip().splitlines()[-1] if r.stderr.strip() else "ffmpeg failed")
     return r.stderr if capture else None
+
+
+def quiet_blips(path, thr):
+    """Silence a short sound standing apart before or after the speech (a click, a breath, an MP3 edge):
+    under 60 ms long and 200 ms or more away from the rest. Else the cut stops at it and the take keeps
+    up to a second of silence (de-DE 2026-12-16: "Januar", "der neunte", "bestätigt")."""
+    with wave.open(path, "rb") as w:
+        rate, n = w.getframerate(), w.getnframes()
+        data = array.array("h", w.readframes(n))
+    step = rate // 100                                    # 10 ms
+    loud = []
+    for i in range(0, len(data), step):
+        chunk = data[i:i + step]
+        loud.append(chunk and (sum(x * x for x in chunk) / len(chunk)) ** 0.5 > thr * 32768)
+    runs, i = [], 0                                       # [start, end) of the loud stretches, in 10 ms
+    while i < len(loud):
+        if loud[i]:
+            j = i
+            while j < len(loud) and loud[j]:
+                j += 1
+            runs.append([i, j]); i = j
+        else:
+            i += 1
+    changed = False
+    while len(runs) > 1 and runs[-1][1] - runs[-1][0] < 6 and runs[-1][0] - runs[-2][1] >= 20:
+        a, b = runs.pop(); data[a * step:b * step] = array.array("h", bytes(2 * len(data[a * step:b * step]))); changed = True
+    while len(runs) > 1 and runs[0][1] - runs[0][0] < 6 and runs[1][0] - runs[0][1] >= 20:
+        a, b = runs.pop(0); data[a * step:b * step] = array.array("h", bytes(2 * len(data[a * step:b * step]))); changed = True
+    if changed:
+        with wave.open(path, "wb") as w:
+            w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate); w.writeframes(data.tobytes())
 
 
 def volumes(path):
@@ -133,6 +166,7 @@ def main() -> int:
                 _, peak = volumes(raw)
                 if peak == float("-inf"):
                     raise RuntimeError("silent file")
+                quiet_blips(raw, 10 ** ((peak - 40) / 20))
                 thr = f"{peak - 40:.1f}dB"
                 cut = os.path.join(tmp, "cut.wav")
                 trim = (f"silenceremove=start_periods=1:start_threshold={thr},areverse,"

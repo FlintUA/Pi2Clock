@@ -169,7 +169,9 @@ static struct {
     unsigned n, i;
     char source[128];              // what the player plays for the chime (to notice a takeover)
 } chime;
-static int chime_volume_draft = -1;  // SETTINGS → Signals → volume being changed
+static int chime_volume_draft = -1;  // SETTINGS → Звук → signal volume being changed
+static int menu_vol_draft = -1;      // 1.2.0: Звук → volume (speech and music) being changed
+static int menu_alarm_vol = -1, menu_alarm_ramp = -1;   // 1.2.0: Звук → alarm volume / fade-in being changed
 // Crackle diagnosis (0.6.5): switch off one activity at a time while a sound plays (`iso`).
 static bool iso_display, iso_leds, iso_wifi;
 // Pin drive (0.6.7, from the 0.6.6 diagnosis): the fast, strong edges of the SPI bus (card and display)
@@ -201,11 +203,17 @@ static void apply_volume(uint64_t now) {
             g2_alarm_ramp_volume(settings.alarm_volume, settings.alarm_ramp,
                                  now > alarms.ring_started_ms ? now - alarms.ring_started_ms : 0);
     else if (alarm_preview) {
-        bool vol_screen = screen == SCREEN_ALARM_VOLUME;
-        v = g2_alarm_ramp_volume(vol_screen ? volume_draft : settings.alarm_volume, vol_screen ? ramp_draft : settings.alarm_ramp,
-                                 now > preview_started_ms ? now - preview_started_ms : 0);
+        unsigned av = settings.alarm_volume;
+        bool ar = settings.alarm_ramp;
+        if (screen == SCREEN_ALARM_VOLUME) { av = volume_draft; ar = ramp_draft; }
+        else {                                            // the menu edits one of them at a time (1.2.0)
+            if (menu_alarm_vol >= 0) av = (unsigned)menu_alarm_vol;
+            if (menu_alarm_ramp >= 0) ar = menu_alarm_ramp != 0;
+        }
+        v = g2_alarm_ramp_volume(av, ar, now > preview_started_ms ? now - preview_started_ms : 0);
     } else if (demo_vol >= 0) v = (unsigned)demo_vol;
     else if (say_vol >= 0 && say_active()) v = (unsigned)say_vol;
+    else if (menu_vol_draft >= 0) v = (unsigned)menu_vol_draft;      // the volume being set in the menu: music and its beep
     else if (chime.on) v = chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume;
     else v = settings.volume;            // music, timer signal (not started when quiet mode says light only)
     if (v != audio_out_get_volume()) audio_out_volume(v);
@@ -1284,7 +1292,8 @@ static bool chime_action(const chime_action_t *a) {
 static void chime_next(void) {
     // The volume is applied to the samples when they are queued: set it before the first blocks
     // (0.6.0 queued about 0.14 s - the attack of the first strike - at the music volume).
-    audio_out_volume(chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume);
+    audio_out_volume(menu_vol_draft >= 0 ? (unsigned)menu_vol_draft :
+                     chime_volume_draft >= 0 ? (unsigned)chime_volume_draft : settings.chime_volume);
     while (chime.i < chime.n) {
         route_next(BR_CHIME);
         bool ok = chime_action(&chime.act[chime.i++]);
@@ -1349,8 +1358,20 @@ static void chime_service(uint64_t now) {
 }
 
 // Menu preview of a signal setting (plays even in quiet mode: it is what the user asked to hear).
+static void preview_start(const alarm_entry_t *a, int track);
+static void preview_stop(void);
 static void chime_preview(menu_item_t it, int v) {
     chime_step_t st = {STEP_BEEP2, 1};
+    if (it == MI_ALARM_VOLUME || it == MI_ALARM_RAMP) {   // 1.2.0: the alarm sound at the volume / fade-in being set
+        if (audio_reserved() && !alarm_preview) return;
+        if (!alarm_preview || it == MI_ALARM_RAMP || !player_active()) preview_start(NULL, -1);
+        return;
+    }
+    if (it == MI_VOLUME) {                              // a beep at the new volume; music is heard as it is
+        if (audio_reserved() || alert_owner || music_playing_now() || mp.on || player_active()) return;
+        chime_play(&st, 1, true);
+        return;
+    }
     bool voice = it == MI_CHIME ? v == 3 : it == MI_CHIME_VOLUME && settings.chime_mode == CHIME_VOICE;
     if (it == MI_CHIME) {
         if (!v) { chime_stop(); return; }
@@ -1374,12 +1395,15 @@ static void chime_preview(menu_item_t it, int v) {
 
 // ---- Spoken information (0.13.0, "Сказать" as in G1) ------------------------------------------
 // The time, the date, the next alarm and the timers, assembled by app/speech.c from the tokens of a
-// Russian voice pack and played as one gapless WAV chain (like the chime strikes). The first pack found
+// voice pack (Russian or, 1.1.0, German) and played as one gapless WAV chain (like the chime strikes). The first pack found
 // is used: recorded voices first, then the synthesised test voice test_01. Every file is checked before
 // the start; a missing one gives a notice on the screen and a log line, never another sound. Speech
 // goes where the music goes, interrupts the music, which then continues (as after the chime), and never
 // sounds over an alarm, a timer signal or the birthday melody.
-#define VOICE_ROOT "PI2CLOCK/voices/ru-RU/"
+// 1.1.0: the voice follows the clock language - German menus look in voices/de-DE/ first; without a German
+// pack (and for English, which has no voice yet) the Russian pack speaks, with Russian grammar.
+#define VOICE_ROOT "PI2CLOCK/voices/"
+static const char *const voice_langs[] = {"ru-RU", "de-DE"};
 static const char *const voice_ids[] = {"male_01", "female_01", "male_02", "female_02", "male_03", "female_03", "test_01"};
 static struct {
     bool on;
@@ -1392,17 +1416,30 @@ static struct {
 
 // The pack found is kept for a minute (0.13.3): searching up to seven folders on the card took ~0.2 s.
 static uint64_t say_found_ms;
+static uint8_t say_found_for = 0xFFu;            // the clock language the pack was looked for
 static bool say_find_voice(void) {
     uint64_t now = to_ms_since_boot(get_absolute_time());
-    if (say.base[0] && say_found_ms && now - say_found_ms < 60000u) return true;
+    unsigned want = settings.ui_lang == LANG_DE ? 1u : 0u;
+    if (say.base[0] && say_found_ms && now - say_found_ms < 60000u && say_found_for == want) return true;
     char path[96];
-    for (unsigned k = 0; k < COUNT_OF(voice_ids); ++k) {
-        snprintf(path, sizeof path, VOICE_ROOT "%s/tokens/num/000.wav", voice_ids[k]);
-        if (card_exists(path)) { snprintf(say.base, sizeof say.base, VOICE_ROOT "%s/", voice_ids[k]); say_found_ms = now; return true; }
+    for (unsigned pass = 0; pass < 2u; ++pass) {
+        unsigned l = pass ? 0u : want;
+        if (pass && !want) break;
+        for (unsigned k = 0; k < COUNT_OF(voice_ids); ++k) {
+            snprintf(path, sizeof path, VOICE_ROOT "%s/%s/tokens/num/000.wav", voice_langs[l], voice_ids[k]);
+            if (card_exists(path)) {
+                snprintf(say.base, sizeof say.base, VOICE_ROOT "%s/%s/", voice_langs[l], voice_ids[k]);
+                speech_set_lang(l ? SPEECH_LANG_DE : SPEECH_LANG_RU);
+                say_found_ms = now; say_found_for = (uint8_t)want;
+                return true;
+            }
+        }
     }
     say.base[0] = 0;
     return false;
 }
+
+static void say_sync(void) { if (sd_ok) (void)say_find_voice(); }
 
 // Is a file of the voice pack on the card (0.13.10, whole recordings)? Answers are kept per pack (64 paths),
 // and the player is served between card lookups, so music on the clock does not run dry while a phrase
@@ -2147,7 +2184,7 @@ static const ui_text_t menu_label[MI_COUNT] = {
     [MI_CHIME] = T_M_CHIME, [MI_CHIME_MELODY] = T_M_MELODY, [MI_HALF] = T_M_HALF, [MI_CHIME_VOLUME] = T_M_CHIME_VOLUME, [MI_VOICE] = T_M_VOICE, [MI_EXACT] = T_M_EXACT,
     [MI_BT] = T_M_BT, [MI_BT_SPEAKER] = T_BT_SPEAKER, [MI_BT_CONNECT] = T_BT_CONNECTION, [MI_BT_VOLUME] = T_BT_VOLUME,
     [MI_BT_R_MUSIC] = T_BT_R_MUSIC, [MI_BT_R_CHIME] = T_BT_R_CHIME, [MI_BT_R_ALARM] = T_QE_ALARM, [MI_BT_R_TIMER] = T_QE_TIMER,
-    [MI_BT_FORGET] = T_BT_FORGET, [MI_NET_SELECT] = T_NET_SELECT, [MI_NET_INFO] = T_NET_INFO};
+    [MI_BT_FORGET] = T_BT_FORGET, [MI_VOLUME] = T_VOLUME, [MI_ALARM_VOLUME] = T_M_ALARM_VOLUME, [MI_ALARM_RAMP] = T_M_ALARM_RAMP, [MI_NET_SELECT] = T_NET_SELECT, [MI_NET_INFO] = T_NET_INFO};
 static const ui_text_t face_names[4] = {T_FACE_CLASSIC, T_FACE_SEG, T_FACE_PIXEL, T_FACE_SMOOTH};
 
 static int contrast_level(uint8_t c) { int l = ((int)c + 1) / 16; return l < 1 ? 1 : l > 16 ? 16 : l; }
@@ -2207,6 +2244,9 @@ static void menu_fill_ctx(menu_ctx_t *c) {
     c->value[MI_VOICE] = settings.voice_msgs;
     c->value[MI_EXACT] = settings.exact_hour;
     c->value[MI_BT_VOLUME] = settings.bt_volume;
+    c->value[MI_VOLUME] = (settings.volume + 1) / 2;
+    c->value[MI_ALARM_VOLUME] = (settings.alarm_volume + 2) / 5;
+    c->value[MI_ALARM_RAMP] = settings.alarm_ramp ? 1 : 0;
     for (unsigned i = 0; i < 4u; ++i) c->value[MI_BT_R_MUSIC + i] = settings.bt_route[i];
     if (view.rtc_ok && !view.rtc_osf) {
         c->year = view.local.year; c->month = view.local.month; c->day = view.local.day;
@@ -2224,6 +2264,9 @@ static void menu_apply(menu_item_t it, int v) {
     case MI_LED_BRIGHTNESS: case MI_LED_NIGHT:   // leds_update() lights them while editing
         leds_brightness(led_level_value[v < 0 ? 0u : v > (int)LED_LEVELS ? LED_LEVELS : (unsigned)v]); shown_led = -1; break;
     case MI_CHIME_VOLUME: chime_volume_draft = v * 5; break;
+    case MI_VOLUME: menu_vol_draft = v * 2; break;
+    case MI_ALARM_VOLUME: menu_alarm_vol = v * 5; break;
+    case MI_ALARM_RAMP: menu_alarm_ramp = v; break;
     case MI_BT_VOLUME: bt_set_volume((uint8_t)v); break;          // heard at once on the speaker
     default: break;
     }
@@ -2248,20 +2291,25 @@ static void sync_watch(uint64_t now) {
     if (now >= sync_watch_until_ms || (ref.failed && !ref.requesting)) sync_result(false);
 }
 
-static void menu_exit(void) { screen = SCREEN_HOME; menu_hint = NULL; puts("[MENU] closed"); }
+// The values being tried in the menu are dropped and their previews stopped (1.2.0).
+static void menu_drafts_clear(void) {
+    chime_volume_draft = -1; menu_vol_draft = -1; menu_alarm_vol = -1; menu_alarm_ramp = -1;
+    if (chime.preview) chime_stop();
+    if (alarm_preview && screen == SCREEN_MENU) preview_stop();
+}
+
+static void menu_exit(void) { menu_drafts_clear(); screen = SCREEN_HOME; menu_hint = NULL; puts("[MENU] closed"); }
 
 static void menu_handle(menu_result_t r) {
     switch (r.kind) {
     case MENU_R_PREVIEW: menu_apply(r.item, r.value); chime_preview(r.item, r.value); break;
     case MENU_R_REVERT:
         menu_apply(r.item, r.value);
-        chime_volume_draft = -1;
-        if (chime.preview) chime_stop();
+        menu_drafts_clear();
         break;
     case MENU_R_COMMIT:
         menu_apply(r.item, r.value);
-        chime_volume_draft = -1;
-        if (chime.preview) chime_stop();
+        menu_drafts_clear();
         switch (r.item) {
         case MI_LANGUAGE: settings.ui_lang = (uint8_t)r.value; break;
         case MI_FACE: settings.clock_face = (uint8_t)r.value; break;
@@ -2291,6 +2339,9 @@ static void menu_handle(menu_result_t r) {
         case MI_CHIME_MELODY: settings.chime_melody = (uint8_t)r.value; break;
         case MI_HALF: settings.chime_half = (uint8_t)r.value; break;
         case MI_CHIME_VOLUME: settings.chime_volume = (uint8_t)(r.value * 5); break;
+        case MI_VOLUME: settings.volume = (uint8_t)(r.value * 2); break;
+        case MI_ALARM_VOLUME: settings.alarm_volume = (uint8_t)(r.value * 5); break;
+        case MI_ALARM_RAMP: settings.alarm_ramp = (uint8_t)r.value; break;
         case MI_VOICE: settings.voice_msgs = (uint8_t)r.value; break;
         case MI_BT_VOLUME: settings.bt_volume = (uint8_t)r.value; break;
         case MI_BT_R_MUSIC: case MI_BT_R_CHIME: case MI_BT_R_ALARM: case MI_BT_R_TIMER:
@@ -2417,6 +2468,9 @@ static const char *menu_value_text(menu_item_t it, int v, char *buf, unsigned si
     case MI_QA_ALARM: case MI_QA_TIMER: case MI_QA_CHIME: case MI_QA_HALF: case MI_QA_BIRTHDAY:
         return T(v == QA_LIGHT ? T_QA_LIGHT : v == QA_NOTHING ? T_QA_NOTHING : T_QA_SOUND);
     case MI_BT_VOLUME: snprintf(buf, size, "%d / 30", v); return buf;
+    case MI_VOLUME: snprintf(buf, size, "%d %%", v * 2); return buf;
+    case MI_ALARM_VOLUME: snprintf(buf, size, "%d %%", v * 5); return buf;
+    case MI_ALARM_RAMP: return T(v ? T_ON : T_OFF);
     case MI_BT_R_MUSIC: case MI_BT_R_CHIME: case MI_BT_R_ALARM: case MI_BT_R_TIMER: return T(v ? T_BT_SPEAKER : T_BT_OUT_CLOCK);
     case MI_BT_SPEAKER: return settings.bt_addr[0] ? (settings.bt_name[0] ? settings.bt_name : settings.bt_addr) : T(T_BT_NONE);
     case MI_BT_CONNECT: { unsigned st = bt_state(); return T(st == 2 ? T_BT_CONNECTED : st == 1 ? T_I_CONNECTING : T_BT_DISCONNECTED); }
@@ -4364,6 +4418,7 @@ int main(void) {
 
     uint64_t next_frame = 0;
     speech_set_has(say_has);                                // whole recordings where the pack has them (0.13.10)
+    speech_set_sync(say_sync);                              // the grammar of the pack found (1.1.0)
     speech_set_exact(settings.exact_hour != 0);             // "ровно" after a whole hour (0.14.7)
     for (;;) {
         {                                                   // `perf`: the longest pass of this loop (0.13.4)

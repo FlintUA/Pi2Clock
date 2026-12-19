@@ -1,0 +1,412 @@
+001. Mitternacht.
+002. Uhr.
+003. Zweitausend.
+008. Null.
+009. Eins.
+010. Zwei.
+011. Drei.
+012. Vier.
+013. Fünf.
+014. Sechs.
+015. Sieben.
+016. Acht.
+017. Neun.
+018. Zehn.
+019. Elf.
+020. Zwölf.
+021. Dreizehn.
+022. Vierzehn.
+023. Fünfzehn.
+024. Sechzehn.
+025. Siebzehn.
+026. Achtzehn.
+027. Neunzehn.
+028. Zwanzig.
+029. Einundzwanzig.
+030. Zweiundzwanzig.
+031. Dreiundzwanzig.
+032. Vierundzwanzig.
+033. Fünfundzwanzig.
+034. Sechsundzwanzig.
+035. Siebenundzwanzig.
+036. Achtundzwanzig.
+037. Neunundzwanzig.
+038. Dreißig.
+039. Einunddreißig.
+040. Zweiunddreißig.
+041. Dreiunddreißig.
+042. Vierunddreißig.
+043. Fünfunddreißig.
+044. Sechsunddreißig.
+045. Siebenunddreißig.
+046. Achtunddreißig.
+047. Neununddreißig.
+048. Vierzig.
+049. Einundvierzig.
+050. Zweiundvierzig.
+051. Dreiundvierzig.
+052. Vierundvierzig.
+053. Fünfundvierzig.
+054. Sechsundvierzig.
+055. Siebenundvierzig.
+056. Achtundvierzig.
+057. Neunundvierzig.
+058. Fünfzig.
+059. Einundfünfzig.
+060. Zweiundfünfzig.
+061. Dreiundfünfzig.
+062. Vierundfünfzig.
+063. Fünfundfünfzig.
+064. Sechsundfünfzig.
+065. Siebenundfünfzig.
+066. Achtundfünfzig.
+067. Neunundfünfzig.
+068. Sechzig.
+069. Einundsechzig.
+070. Zweiundsechzig.
+071. Dreiundsechzig.
+072. Vierundsechzig.
+073. Fünfundsechzig.
+074. Sechsundsechzig.
+075. Siebenundsechzig.
+076. Achtundsechzig.
+077. Neunundsechzig.
+078. Siebzig.
+079. Einundsiebzig.
+080. Zweiundsiebzig.
+081. Dreiundsiebzig.
+082. Vierundsiebzig.
+083. Fünfundsiebzig.
+084. Sechsundsiebzig.
+085. Siebenundsiebzig.
+086. Achtundsiebzig.
+087. Neunundsiebzig.
+088. Achtzig.
+089. Einundachtzig.
+090. Zweiundachtzig.
+091. Dreiundachtzig.
+092. Vierundachtzig.
+093. Fünfundachtzig.
+094. Sechsundachtzig.
+095. Siebenundachtzig.
+096. Achtundachtzig.
+097. Neunundachtzig.
+098. Neunzig.
+099. Einundneunzig.
+100. Zweiundneunzig.
+101. Dreiundneunzig.
+102. Vierundneunzig.
+103. Fünfundneunzig.
+104. Sechsundneunzig.
+105. Siebenundneunzig.
+106. Achtundneunzig.
+107. Neunundneunzig.
+108. Hundert.
+118. Ein.
+119. Eine.
+121. Der erste.
+122. Der zweite.
+123. Der dritte.
+124. Der vierte.
+125. Der fünfte.
+126. Der sechste.
+127. Der siebte.
+128. Der achte.
+129. Der neunte.
+130. Der zehnte.
+131. Der elfte.
+132. Der zwölfte.
+133. Der dreizehnte.
+134. Der vierzehnte.
+135. Der fünfzehnte.
+136. Der sechzehnte.
+137. Der siebzehnte.
+138. Der achtzehnte.
+139. Der neunzehnte.
+140. Der zwanzigste.
+141. Der einundzwanzigste.
+142. Der zweiundzwanzigste.
+143. Der dreiundzwanzigste.
+144. Der vierundzwanzigste.
+145. Der fünfundzwanzigste.
+146. Der sechsundzwanzigste.
+147. Der siebenundzwanzigste.
+148. Der achtundzwanzigste.
+149. Der neunundzwanzigste.
+150. Der dreißigste.
+151. Der einunddreißigste.
+152. Montag.
+153. Dienstag.
+154. Mittwoch.
+155. Donnerstag.
+156. Freitag.
+157. Samstag.
+158. Sonntag.
+159. Januar.
+160. Februar.
+161. März.
+162. April.
+163. Mai.
+164. Juni.
+165. Juli.
+166. August.
+167. September.
+168. Oktober.
+169. November.
+170. Dezember.
+171. Stunde.
+172. Stunden.
+173. Minute.
+174. Minuten.
+175. Sekunde.
+176. Sekunden.
+177. Jahr alt.
+178. Jahre alt.
+182. Timer eins.
+183. Timer zwei.
+184. Timer eins auf.
+185. Timer zwei auf.
+186. Gestellt.
+187. Timer eins über.
+188. Timer zwei über.
+189. Ist abgelaufen.
+190. Noch.
+191. Abgebrochen.
+192. Angehalten.
+193. Fortgesetzt.
+194. Bestätigt.
+195. Läuft.
+196. Ist nicht gestartet.
+197. Timer eins einstellen.
+198. Timer zwei einstellen.
+199. Beide Timer laufen bereits.
+200. Beide Timer sind abgelaufen.
+201. Ungültige Timerdauer.
+330. Timer eins gestartet.
+331. Timer eins angehalten.
+332. Timer eins fortgesetzt.
+333. Timer eins abgebrochen.
+334. Timer eins ist abgelaufen.
+335. Timer zwei gestartet.
+336. Timer zwei angehalten.
+337. Timer zwei fortgesetzt.
+338. Timer zwei abgebrochen.
+339. Timer zwei ist abgelaufen.
+340. Null Uhr.
+341. Ein Uhr.
+342. Zwei Uhr.
+343. Drei Uhr.
+344. Vier Uhr.
+345. Fünf Uhr.
+346. Sechs Uhr.
+347. Sieben Uhr.
+348. Acht Uhr.
+349. Neun Uhr.
+350. Zehn Uhr.
+351. Elf Uhr.
+352. Zwölf Uhr.
+353. Dreizehn Uhr.
+354. Vierzehn Uhr.
+355. Fünfzehn Uhr.
+356. Sechzehn Uhr.
+357. Siebzehn Uhr.
+358. Achtzehn Uhr.
+359. Neunzehn Uhr.
+360. Zwanzig Uhr.
+361. Einundzwanzig Uhr.
+362. Zweiundzwanzig Uhr.
+363. Dreiundzwanzig Uhr.
+364. Genau.
+365. Eine Stunde.
+366. Zwei Stunden.
+367. Drei Stunden.
+368. Vier Stunden.
+369. Fünf Stunden.
+370. Sechs Stunden.
+371. Sieben Stunden.
+372. Acht Stunden.
+373. Neun Stunden.
+374. Zehn Stunden.
+375. Elf Stunden.
+376. Zwölf Stunden.
+377. Dreizehn Stunden.
+378. Vierzehn Stunden.
+379. Fünfzehn Stunden.
+380. Sechzehn Stunden.
+381. Siebzehn Stunden.
+382. Achtzehn Stunden.
+383. Neunzehn Stunden.
+384. Zwanzig Stunden.
+385. Einundzwanzig Stunden.
+386. Zweiundzwanzig Stunden.
+387. Dreiundzwanzig Stunden.
+388. Eine Minute.
+389. Zwei Minuten.
+390. Drei Minuten.
+391. Vier Minuten.
+392. Fünf Minuten.
+393. Sechs Minuten.
+394. Sieben Minuten.
+395. Acht Minuten.
+396. Neun Minuten.
+397. Zehn Minuten.
+398. Elf Minuten.
+399. Zwölf Minuten.
+400. Dreizehn Minuten.
+401. Vierzehn Minuten.
+402. Fünfzehn Minuten.
+403. Sechzehn Minuten.
+404. Siebzehn Minuten.
+405. Achtzehn Minuten.
+406. Neunzehn Minuten.
+407. Zwanzig Minuten.
+408. Einundzwanzig Minuten.
+409. Zweiundzwanzig Minuten.
+410. Dreiundzwanzig Minuten.
+411. Vierundzwanzig Minuten.
+412. Fünfundzwanzig Minuten.
+413. Sechsundzwanzig Minuten.
+414. Siebenundzwanzig Minuten.
+415. Achtundzwanzig Minuten.
+416. Neunundzwanzig Minuten.
+417. Dreißig Minuten.
+418. Einunddreißig Minuten.
+419. Zweiunddreißig Minuten.
+420. Dreiunddreißig Minuten.
+421. Vierunddreißig Minuten.
+422. Fünfunddreißig Minuten.
+423. Sechsunddreißig Minuten.
+424. Siebenunddreißig Minuten.
+425. Achtunddreißig Minuten.
+426. Neununddreißig Minuten.
+427. Vierzig Minuten.
+428. Einundvierzig Minuten.
+429. Zweiundvierzig Minuten.
+430. Dreiundvierzig Minuten.
+431. Vierundvierzig Minuten.
+432. Fünfundvierzig Minuten.
+433. Sechsundvierzig Minuten.
+434. Siebenundvierzig Minuten.
+435. Achtundvierzig Minuten.
+436. Neunundvierzig Minuten.
+437. Fünfzig Minuten.
+438. Einundfünfzig Minuten.
+439. Zweiundfünfzig Minuten.
+440. Dreiundfünfzig Minuten.
+441. Vierundfünfzig Minuten.
+442. Fünfundfünfzig Minuten.
+443. Sechsundfünfzig Minuten.
+444. Siebenundfünfzig Minuten.
+445. Achtundfünfzig Minuten.
+446. Neunundfünfzig Minuten.
+447. Eine Sekunde.
+448. Zwei Sekunden.
+449. Drei Sekunden.
+450. Vier Sekunden.
+451. Fünf Sekunden.
+452. Sechs Sekunden.
+453. Sieben Sekunden.
+454. Acht Sekunden.
+455. Neun Sekunden.
+456. Zehn Sekunden.
+457. Elf Sekunden.
+458. Zwölf Sekunden.
+459. Dreizehn Sekunden.
+460. Vierzehn Sekunden.
+461. Fünfzehn Sekunden.
+462. Sechzehn Sekunden.
+463. Siebzehn Sekunden.
+464. Achtzehn Sekunden.
+465. Neunzehn Sekunden.
+466. Zwanzig Sekunden.
+467. Einundzwanzig Sekunden.
+468. Zweiundzwanzig Sekunden.
+469. Dreiundzwanzig Sekunden.
+470. Vierundzwanzig Sekunden.
+471. Fünfundzwanzig Sekunden.
+472. Sechsundzwanzig Sekunden.
+473. Siebenundzwanzig Sekunden.
+474. Achtundzwanzig Sekunden.
+475. Neunundzwanzig Sekunden.
+476. Dreißig Sekunden.
+477. Einunddreißig Sekunden.
+478. Zweiunddreißig Sekunden.
+479. Dreiunddreißig Sekunden.
+480. Vierunddreißig Sekunden.
+481. Fünfunddreißig Sekunden.
+482. Sechsunddreißig Sekunden.
+483. Siebenunddreißig Sekunden.
+484. Achtunddreißig Sekunden.
+485. Neununddreißig Sekunden.
+486. Vierzig Sekunden.
+487. Einundvierzig Sekunden.
+488. Zweiundvierzig Sekunden.
+489. Dreiundvierzig Sekunden.
+490. Vierundvierzig Sekunden.
+491. Fünfundvierzig Sekunden.
+492. Sechsundvierzig Sekunden.
+493. Siebenundvierzig Sekunden.
+494. Achtundvierzig Sekunden.
+495. Neunundvierzig Sekunden.
+496. Fünfzig Sekunden.
+497. Einundfünfzig Sekunden.
+498. Zweiundfünfzig Sekunden.
+499. Dreiundfünfzig Sekunden.
+500. Vierundfünfzig Sekunden.
+501. Fünfundfünfzig Sekunden.
+502. Sechsundfünfzig Sekunden.
+503. Siebenundfünfzig Sekunden.
+504. Achtundfünfzig Sekunden.
+505. Neunundfünfzig Sekunden.
+202. Wecker eins.
+203. Wecker zwei.
+204. Wecker drei.
+205. Wecker vier.
+206. Wecker fünf.
+325. Wecker sechs.
+326. Wecker sieben.
+327. Wecker acht.
+328. Wecker neun.
+329. Wecker zehn.
+211. Nächster Wecker.
+212. Heute um.
+213. Morgen um.
+214. Am Montag um.
+215. Am Dienstag um.
+216. Am Mittwoch um.
+217. Am Donnerstag um.
+218. Am Freitag um.
+219. Am Samstag um.
+220. Am Sonntag um.
+221. Alle Wecker sind ausgeschaltet.
+222. Wecker um drei Minuten verschoben.
+224. Alles Gute zum Geburtstag!
+225. Morgen ist ein Geburtstag.
+226. Wird.
+227. Nächster Geburtstag.
+229. Ton eingeschaltet.
+230. Ton ausgeschaltet.
+231. Nachtmodus eingeschaltet.
+232. Nachtmodus ausgeschaltet.
+233. Ruhemodus eingeschaltet.
+234. Ruhemodus ausgeschaltet.
+235. Die Uhr ist bereit.
+236. Ersteinrichtung der Uhr.
+237. Deutsch ausgewählt.
+238. Einstellungen gespeichert.
+263. Bluetooth-Lautsprecher verbunden.
+264. Bluetooth-Lautsprecher getrennt.
+265. Verbindung mit dem Bluetooth-Lautsprecher.
+266. Erneute Verbindung mit dem Bluetooth-Lautsprecher.
+267. Verbindung mit dem Bluetooth-Lautsprecher fehlgeschlagen.
+268. Suche nach Bluetooth-Geräten.
+269. Keine Bluetooth-Geräte gefunden.
+270. Bluetooth-Lautsprecher gespeichert.
+271. Ton über den eingebauten Lautsprecher.
+272. Ton über den Bluetooth-Lautsprecher.
+273. WLAN verbunden.
+274. Verbindung mit dem WLAN.
+275. WLAN nicht verfügbar. Die Uhr läuft ohne Netzwerk weiter.
+276. Zugangspunkt eingeschaltet.
+277. Warten auf die Zeitsynchronisierung.
+278. Keine Internetverbindung.

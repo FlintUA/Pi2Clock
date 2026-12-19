@@ -188,6 +188,8 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_VOICE_IMPORTANT,  "Important",                   "Важные",                        "Wichtige") \
     X(T_VOICE_ALL,        "All",                         "Все",                           "Alle") \
     X(T_M_CHIME_VOLUME,   "Signal volume",               "Громкость сигналов",            "Signallautstärke") \
+    X(T_M_ALARM_VOLUME,   "Alarm volume",                "Громкость будильника",          "Wecker-Lautstärke") \
+    X(T_M_ALARM_RAMP,     "Alarm fade-in",               "Нарастание будильника",         "Wecker einblenden") \
     X(T_M_BT,             "Sound",                       "Звук",                          "Ton") \
     X(T_BT_SPEAKER,       "Speaker",                     "Колонка",                       "Lautsprecher") \
     X(T_BT_CONNECTION,    "Connection",                  "Подключение",                   "Verbindung") \
@@ -266,7 +268,7 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_D_NEXT_ALARM,    "Next alarm", "Следующий будильник", "Nächster Wecker") \
     X(T_D_STRIKES,       "Chime: 5 strikes", "Бой: 5 ударов", "Schlag: 5 Schläge") \
     X(T_D_T_START,       "Timer started", "Таймер запущен", "Timer gestartet") \
-    X(T_D_T_PAUSE,       "Timer paused", "Таймер на паузе", "Timer pausiert") \
+    X(T_D_T_PAUSE,       "Timer paused", "Таймер на паузе", "Timer angehalten") \
     X(T_D_T_RESUME,      "Timer resumed", "Таймер продолжен", "Timer fortgesetzt") \
     X(T_D_T_CANCEL,      "Timer cancelled", "Таймер отменён", "Timer abgebrochen") \
     X(T_D_T_FINISH,      "Timer finished", "Таймер завершён", "Timer abgelaufen") \

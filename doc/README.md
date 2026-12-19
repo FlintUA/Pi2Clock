@@ -1,6 +1,6 @@
 # Documentation index
 
-Documentation for Pi2Clock, written in English ([conventions](DOCUMENTATION.md)). The current generation is **G2** (first release [g2-v1.0.0](releases/g2-v1.0.0.md), 2026-12-13). The previous generation G1 keeps its complete documentation in [generations/g1](generations/g1/README.md).
+Documentation for Pi2Clock, written in English ([conventions](DOCUMENTATION.md)). The current generation is **G2** (current release [g2-v1.2.0](releases/g2-v1.2.0.md), 2026-12-19; first release [g2-v1.0.0](releases/g2-v1.0.0.md)). The previous generation G1 keeps its complete documentation in [generations/g1](generations/g1/README.md).
 
 ## G2 — current
 
