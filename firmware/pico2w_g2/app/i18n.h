@@ -188,6 +188,8 @@ typedef enum { LANG_RU, LANG_DE, LANG_EN, LANG_COUNT } ui_lang_t;
     X(T_VOICE_IMPORTANT,  "Important",                   "Важные",                        "Wichtige") \
     X(T_VOICE_ALL,        "All",                         "Все",                           "Alle") \
     X(T_M_CHIME_VOLUME,   "Signal volume",               "Громкость сигналов",            "Signallautstärke") \
+    X(T_M_ALARM_VOLUME,   "Alarm volume",                "Громкость будильника",          "Wecker-Lautstärke") \
+    X(T_M_ALARM_RAMP,     "Alarm fade-in",               "Нарастание будильника",         "Wecker einblenden") \
     X(T_M_BT,             "Sound",                       "Звук",                          "Ton") \
     X(T_BT_SPEAKER,       "Speaker",                     "Колонка",                       "Lautsprecher") \
     X(T_BT_CONNECTION,    "Connection",                  "Подключение",                   "Verbindung") \

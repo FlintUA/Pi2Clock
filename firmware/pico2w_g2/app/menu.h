@@ -31,6 +31,8 @@ typedef enum {
     MI_BT_SPEAKER, MI_BT_CONNECT, MI_BT_VOLUME, MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_FORGET,
     // "Сеть" (0.10.0): the network list (home networks or the clock's own) and the state page
     MI_NET_SELECT, MI_NET_INFO,
+    // "Звук" (1.2.0): all volumes in one section
+    MI_VOLUME, MI_ALARM_VOLUME, MI_ALARM_RAMP,
     MI_COUNT,
     MI_ROOT = MI_COUNT
 } menu_item_t;

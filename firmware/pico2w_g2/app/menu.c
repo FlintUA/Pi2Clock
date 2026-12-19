@@ -44,6 +44,9 @@ static const menu_item_info_t items[MI_COUNT] = {
     [MI_BT_R_MUSIC] = {MK_CHOICE, 0, 1}, [MI_BT_R_CHIME] = {MK_CHOICE, 0, 1},   // 0 clock, 1 speaker
     [MI_BT_R_ALARM] = {MK_CHOICE, 0, 1}, [MI_BT_R_TIMER] = {MK_CHOICE, 0, 1},
     [MI_BT_FORGET]  = {MK_ACTION, 0, 0},
+    [MI_VOLUME]     = {MK_RANGE, 0, 50},     // speech and music, 0..100 % in steps of 2 (the knob's step), 1.2.0
+    [MI_ALARM_VOLUME] = {MK_RANGE, 0, 20},   // 0..100 % in steps of 5
+    [MI_ALARM_RAMP] = {MK_CHOICE, 0, 1},     // the fade-in of the alarm
     [MI_T_DISPLAY]  = {MK_ACTION, 0, 0}, [MI_T_KEYS] = {MK_ACTION, 0, 0}, [MI_T_LEDS] = {MK_ACTION, 0, 0},
     [MI_T_SOUND]    = {MK_ACTION, 0, 0}, [MI_T_CARD] = {MK_ACTION, 0, 0}, [MI_T_SENSORS] = {MK_ACTION, 0, 0},
     [MI_T_VOICE]    = {MK_ACTION, 0, 0},     // voice and signals demo (0.14.8)
@@ -60,15 +63,17 @@ static const menu_item_info_t items[MI_COUNT] = {
 // 0.14.3 (user): the LEDs moved into SIGNALS, they are signals too.
 static const menu_item_t root_rows[] = {MI_DISPLAY, MI_LANGUAGE, MI_TIME, MI_QUIET, MI_SIGNALS, MI_VCMD, MI_BT, MI_NETWORK, MI_ABOUT,
                                         MI_TEST};
-// "Звук" (0.9.9, was "Bluetooth"): where each sound goes first, then the speaker itself.
-static const menu_item_t bt_rows[] = {MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_SPEAKER, MI_BT_CONNECT,
-                                      MI_BT_VOLUME, MI_BT_FORGET};
+// "Звук" (0.9.9, was "Bluetooth"; 1.2.0: all the volumes first, then where each sound goes, then the speaker).
+// Twelve rows: the most a list may have (MENU_MAX_ROWS).
+static const menu_item_t bt_rows[] = {MI_VOLUME, MI_CHIME_VOLUME, MI_ALARM_VOLUME, MI_ALARM_RAMP, MI_BT_VOLUME,
+                                      MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER,
+                                      MI_BT_SPEAKER, MI_BT_CONNECT, MI_BT_FORGET};
 static const menu_item_t net_rows[] = {MI_NET_SELECT, MI_NET_INFO};
 static const menu_item_t test_rows[] = {MI_T_DISPLAY, MI_T_KEYS, MI_T_LEDS, MI_T_SOUND, MI_T_CARD, MI_T_SENSORS, MI_T_VOICE, MI_T_MIC};
 static const menu_item_t quiet_rows[] = {MI_QUIET_ON, MI_QUIET_START, MI_QUIET_END, MI_QUIET_OFF_START, MI_QUIET_OFF_END,
                                          MI_QUIET_DAYS, MI_QA_ALARM, MI_QA_TIMER, MI_QA_CHIME, MI_QA_HALF, MI_QA_BIRTHDAY};
 static const menu_item_t qday_rows[] = {MI_QD_1, MI_QD_2, MI_QD_3, MI_QD_4, MI_QD_5, MI_QD_6, MI_QD_7};
-static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_CHIME_VOLUME, MI_VOICE, MI_EXACT,
+static const menu_item_t signal_rows[] = {MI_CHIME, MI_CHIME_MELODY, MI_HALF, MI_VOICE, MI_EXACT,
                                           MI_LED_BRIGHTNESS, MI_LED_NIGHT, MI_LED_NIGHT_FROM, MI_LED_NIGHT_TO};
 static const menu_item_t led_rows[] = {MI_LED_BRIGHTNESS, MI_LED_NIGHT, MI_LED_NIGHT_FROM, MI_LED_NIGHT_TO};
 static const menu_item_t display_rows[] = {MI_FACE, MI_FONT, MI_BRIGHTNESS, MI_BRIGHTNESS_NIGHT, MI_FLIP, MI_SHIFT};

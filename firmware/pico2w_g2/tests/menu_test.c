@@ -113,7 +113,7 @@ int main(void) {
     assert(r.item == MI_CHIME && r.value == 0);
     menu_press(&m, &ctx);                                           // commit, back to the rows
     // the LEDs at the end of SIGNALS (0.14.3): brightness levels 0..20 (0.14.0), then their own night
-    menu_rotate(&m, 5, &ctx);
+    menu_rotate(&m, 4, &ctx);
     assert(menu_selected(&m) == MI_EXACT);                         // 0.14.7: "ровно" before the LEDs
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_LED_BRIGHTNESS);
@@ -134,11 +134,42 @@ int main(void) {
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_VCMD && menu_info(MI_VCMD)->kind == MK_ACTION);
 
-    // Sound (0.9.1 "Bluetooth", 0.9.9 routes first): eight rows, routes are two-way choices,
-    // the speaker list is an action
+    // Sound (0.9.1 "Bluetooth", 0.9.9 routes first, 1.2.0 all the volumes first): twelve rows
     menu_rotate(&m, 1, &ctx);
     assert(menu_selected(&m) == MI_BT);
+    {
+        menu_item_t sr[MENU_MAX_ROWS];
+        static const menu_item_t want[12] = {MI_VOLUME, MI_CHIME_VOLUME, MI_ALARM_VOLUME, MI_ALARM_RAMP, MI_BT_VOLUME,
+            MI_BT_R_MUSIC, MI_BT_R_CHIME, MI_BT_R_ALARM, MI_BT_R_TIMER, MI_BT_SPEAKER, MI_BT_CONNECT, MI_BT_FORGET};
+        assert(menu_children(MI_BT, sr, MENU_MAX_ROWS) == 12);
+        for (unsigned i = 0; i < 12; ++i) assert(sr[i] == want[i]);
+        // the signal volume left "Сигналы"; nothing is listed twice anywhere
+        menu_item_t sg[MENU_MAX_ROWS];
+        unsigned ns = menu_children(MI_SIGNALS, sg, MENU_MAX_ROWS);
+        for (unsigned i = 0; i < ns; ++i) assert(sg[i] != MI_CHIME_VOLUME);
+        assert(menu_info(MI_VOLUME)->kind == MK_RANGE && menu_info(MI_VOLUME)->max == 50);
+        assert(menu_info(MI_ALARM_VOLUME)->kind == MK_RANGE && menu_info(MI_ALARM_VOLUME)->max == 20);
+        assert(menu_info(MI_ALARM_RAMP)->kind == MK_CHOICE && menu_info(MI_ALARM_RAMP)->max == 1);
+    }
     menu_press(&m, &ctx);
+    assert(menu_selected(&m) == MI_VOLUME);
+    ctx.value[MI_VOLUME] = 15;                                    // 30 %: a range is clamped at both ends
+    r = menu_press(&m, &ctx);
+    assert(r.kind == MENU_R_PREVIEW && r.value == 15);
+    r = menu_rotate(&m, 100, &ctx);
+    assert(r.item == MI_VOLUME && r.value == 50);
+    r = menu_rotate(&m, -100, &ctx);
+    assert(r.value == 0);
+    assert(menu_press(&m, &ctx).kind == MENU_R_COMMIT);
+    menu_rotate(&m, 3, &ctx);
+    assert(menu_selected(&m) == MI_ALARM_RAMP);
+    ctx.value[MI_ALARM_RAMP] = 1;
+    menu_press(&m, &ctx);
+    r = menu_rotate(&m, 1, &ctx);
+    assert(r.item == MI_ALARM_RAMP && r.value == 0);
+    menu_back(&m);
+    // routes are two-way choices, the speaker list is an action
+    menu_rotate(&m, 2, &ctx);
     assert(menu_selected(&m) == MI_BT_R_MUSIC);
     ctx.value[MI_BT_R_MUSIC] = 1;
     menu_press(&m, &ctx);
@@ -147,7 +178,8 @@ int main(void) {
     menu_back(&m);
     menu_rotate(&m, 4, &ctx);
     assert(menu_selected(&m) == MI_BT_SPEAKER && menu_press(&m, &ctx).kind == MENU_R_ACTION);
-    menu_rotate(&m, -5, &ctx);                                   // wraps to the last row
+    menu_rotate(&m, -4, &ctx);
+    menu_rotate(&m, -6, &ctx);                                   // wraps to the last row
     assert(menu_selected(&m) == MI_BT_FORGET);
     menu_back(&m);
 
