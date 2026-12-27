@@ -1,0 +1,207 @@
+# Pi2Clock G2 — module geometry for enclosure CAD
+# Source: owner's document "Pi2Clock_G2_hardware_R02.pdf" (2026-12-27, internal, not for manufacturing).
+# All sizes in mm. Not a manufacturing drawing.
+#
+# Local frame of every module (unless "view" says otherwise):
+#   x = board width, y = board height as drawn in R02, z = thickness/height above board.
+#   Origin = bottom-left corner of the board in the stated view.
+#
+# conf (confidence):
+#   measured  - owner's measurement
+#   approx    - marked "≈" or "conditional" in R02
+#   nominal   - catalogue/standard value, not measured
+#   unknown   - not measured yet; the enclosure must not depend on it
+#
+# Enclosure-relevant decisions from R02 (section 02 Architecture, 03 Layout):
+#   - one carrier PCB (2-layer, 1.6 mm), modules mostly in one plane, BME280 under it;
+#   - display, USB-C, battery, speaker mounted separately from the PCB; encoders and both
+#     microphones expected separate;
+#   - replaceable upper enclosure part per OLED variant, one common stable base;
+#   - touch sensors on the carrier PCB, provided they sit flush against the panel;
+#   - standoffs 10 mm (preliminary);
+#   - layout check 145 x 95 (target 130 x 85 not proven).
+
+carrier_pcb:
+  layout_check: {w: 145, d: 95, conf: approx}
+  target: {w: 130, d: 85, conf: unknown, note: "not proven, optimise only after no overlaps"}
+  thickness: {value: 1.6, conf: nominal}
+  standoff_height: {value: 10, conf: approx}
+  front_edge:
+    touch_keys: {count: 5, pitch: 25, outer_centres_span: 100, conf: approx}
+    key_leds: "M09-B, one above each key, in the PCB plane"
+  placement_notes:
+    - "Pico 2 W at a PCB edge, antenna outward; RF keep-out to be checked"
+    - "microSD needs free card travel (rear access)"
+    - "BME280 underneath, in an unheated area, towards bottom vent"
+    - "reserve M18 + M19 ~16 cm2"
+
+modules:
+
+  M01_MCP23017:
+    role: GPIO expander (touch keys)
+    pcb: {w: 21, h: 26.6, t: 1.2, conf: measured}
+    components: {top: 1.8, bottom: 0}
+    pins: {rows: 3, per_row: 10, pitch: 2.54}
+    row_spacing: {values: [18, 15.6], conf: approx, note: "17.78 / 15.24 not to be assumed"}
+    edge_margins: {values: [1.2, 2, 2.3, 1.7], conf: approx}
+    mounting_holes: {conf: unknown}
+    on_carrier: true
+
+  M02_MAX98357A:
+    role: mono I2S amplifier
+    pcb: {w: 17.6, h: 18.6, t: 1.6, conf: measured}
+    component_height: 0.9
+    holes: {n: 2, dia: 3.0, pitch: 13, from_top: 3, conf: measured}
+    signal_row: {n: 7, dia: 1.2, pitch: 2.54, first_x: 1.1, from_bottom: 2.1, measured_span: 15.4}
+    speaker_out: {pitch: 3.5, below_hole_axis: 1.3, note: "green terminal block not included"}
+    on_carrier: true
+
+  M03_microSD:
+    role: SPI card reader, manual card removal
+    pcb: {w: 18, h: 18, t: 1.5, conf: measured}
+    height_with_holder: 3.32
+    holder: {w: 13.5, overhang: 3}
+    footprint_without_card: {w: 18, h: 21}
+    footprint_with_card: {w: 18, h: 27.8}
+    card_beyond_pcb: 9.8
+    card_beyond_holder: 6.8
+    holes: {n: 2, dia: 2.3, pitch: 15, y: 5, x: [1.5, 16.5], conf: approx}
+    pins: {n: 6, dia: 1.1, pitch: 2.54, first: {x: 3.3, y: 1.9}}
+    enclosure: "card slot in the rear wall with finger/eject travel"
+    on_carrier: true
+
+  M04_Pico2W:
+    role: MCU, Wi-Fi/BT
+    pcb: {w: 21, h: 51, t: 1.0, conf: nominal}
+    pins: {n: 40, pitch: 2.54, row_spacing: 17.78, row_span: 48.26, edge_offset: 1.61}
+    holes: {dia: 2.1, pattern: [11.4, 47], conf: nominal, note: "from earlier record"}
+    usb_overhang: {value: 1.3, conf: approx}
+    antenna_keepout: {w: 14, h: 9, conf: approx, note: "at the end opposite USB"}
+    enclosure: "access to micro-USB and BOOTSEL for service; no metal/magnet near antenna"
+    on_carrier: true
+
+  M05A_OLED_SSD1322_3in12:
+    role: main display (256x64)
+    view: front, connector on the right
+    pcb: {w: 100.5, h: 33.6, t: 1.0, conf: measured}
+    glass_frame: {w: 89.7, h: 30.8, x: 4.93, y: 1, conf: measured}
+    visible_window: {w: 80, h: 21.4, x: null, y: null, conf: measured, note: "U,V position NOT measured; centred as a guess"}
+    active_area: {w: 76.778, h: 19.178, conf: nominal, note: "from EA W256064-XALG panel PDF, not verified"}
+    holes: {n: 4, dia: 3.3, pattern: [95, 28.5], conf: approx}
+    depth: {front: 3, back: 2, connector: 8.2, without_connector: 6, total: 12.2}
+    connector: "2x8 header on the right; mating connector space not measured"
+    mounting: separate from carrier PCB, in the replaceable upper part
+
+  M05B_OLED_SSD1309_2in42:
+    role: alternative display (128x64), no firmware support yet
+    view: front, connector on the left
+    pcb: {w: 72, h: 43, t: 1.0, conf: measured}
+    glass_frame: {w: 62.3, h: 41, x: 4.8, y: 1, conf: measured}
+    visible_window: {w: 57.5, h: 30, x: 6.8, y: 9, conf: approx}
+    holes: {n: 4, dia: 3.0, pattern: [68, 40], conf: approx}
+    depth: {front: 3, back: 3.3, connector: 8.3, without_connector: 7.3, total: 12.4}
+    connector: "1x7: VSS VDD SCLK SDA RES DC CS"
+    mounting: separate, own replaceable upper part
+
+  M06_TTP223:
+    role: capacitive key
+    count: 5
+    view: sensor side, connector at the bottom
+    pcb: {w: 11.1, h: 14.8, t: 0.96, conf: measured}
+    total_thickness: 2.0
+    with_pins: 9.5
+    pad_circle: {dia: 10.2, cx: 5.55, cy: 9.2, conf: approx, note: "printed circle, may differ from copper electrode"}
+    pins: {n: 3, dia: 0.8, pitch: 2.54, first_x: 3.2, y: 1.65}
+    panel: "wall in front of the electrode 0.8-1.2 mm (to be tested), no air gap"
+    on_carrier: true
+
+  M07_M08_encoder:
+    role: TIMER and VOLUME encoders (identical)
+    count: 2
+    pcb: {w: 19, h: 26, t: 1.5, conf: measured, note: "after the strip was removed"}
+    holes: {n: 2, dia: 3.3, x: 2.5, y: [4.5, 21.5]}
+    shaft: {dia: 6, type: D-flat, cx: 11, cy: 15, conf: approx}
+    thread: {dia: 6.7, length: 7}
+    heights: {body_with_pcb: 8, thread: 7, shaft: 13, to_shaft_end: 28.14, solder: 1}
+    connector: {overhang: 5, axis_from_bottom: 5.55, pins: "GND +3.3 SW DT CLK", pitch: 2.54}
+    envelope: {w: 19, h: 31, z: 29.14}
+    push_travel: 0.4
+    panel_hole: {dia: [7.0, 7.2], conf: approx}
+    unknown: [knob, nut, washer, mating connector]
+    mounting: separate (preferred)
+
+  M09_WS2812:
+    role: RGB indicators
+    groups:
+      A: {count: 4, use: "information LEDs, existing logic; place on front panel not chosen"}
+      B: {count: 5, use: "one above each touch key, light chambers + milky diffusers"}
+    pcb: {dia: 9.5, t: 1.2, conf: measured}
+    led: {w: 4.72, h: 4.72, height: 1.26}
+    total_height: 2.96
+    light_gap: {value: [4, 5], conf: unknown, note: "to be tested"}
+
+  M10_74AHCT125:
+    role: level shifter
+    reserve: {w: 22, h: 12}
+    package: DIP-14 7.62
+    socket_height: unknown
+    on_carrier: true
+
+  M11_BME280:
+    role: climate sensor, under the carrier PCB
+    pcb: {w: 12.1, h: 15.53, t: 1.6, conf: measured}
+    holes: {n: 2, dia: 3.2, pitch: 10.2, conf: approx}
+    total_height_with_pins: 10
+    board_gap: 2.8
+    enclosure: "sensor facing down to a bottom vent, thermally isolated from amp/regulators"
+
+  M12_DS3231_mini:
+    role: RTC (optional per R02)
+    pcb: {w: 13.5, h: 13.9, t: 1.6, conf: measured}
+    total_thickness: 12.74
+    connector: {length: 13.1, height: 8.26}
+    on_carrier: true (plug-in)
+
+  M13_USB_C_BG08:
+    role: 5 V input, rear wall
+    flange: {w: 20, h: 7, t: 1.56, conf: measured}
+    holes: {n: 2, dia: 2.3, pitch: 16, screw: M2}
+    receptacle_face: {w: 9.75, h: 3.65}
+    depth: {total: 14.5, behind_flange: 12.94}
+    wall_pocket: {w: 20.4, h: 7.4, conf: proposal}
+    wall_slot: {w: 10.1, h: 4.0, conf: proposal}
+    note: "leave room for the plug body and solder joints"
+
+  M14_speaker:
+    role: speaker 4 ohm
+    size: unknown
+    mounting: "separate, sound channel to the front (left/right outlet after measuring), sealed chamber, away from mics and the Pico antenna"
+
+  M15_ND0603PC:
+    role: 3.3 V converter (modified)
+    size: {w: 26, h: 15.5, z: 5.8, conf: nominal}
+    holes: unknown
+
+  M16_INMP441:
+    role: microphone
+    count: 2 (1 available)
+    pcb: {dia: 14, t: 1.0, conf: measured}
+    sound_port: {dia: 1.3}
+    thickness: {without_headers: 2.06, with_pins: 9.4}
+    pins: {pitch: 2.54, row_spacing: 7.5}
+    placement: "left and right, 100-130 mm apart (front panel or side walls), short acoustic channels, elastic gaskets, away from speaker"
+
+  M17_LiPo_103450:
+    role: battery 1S 2500 mAh
+    body: {w: 53, h: 34, t: 10, conf: measured}
+    compartment: {w: 56, h: 37, t: 12, plus: "wire space", conf: proposal}
+    enclosure: "own compartment, no pressure, no sharp edges, no heat, away from antenna"
+
+  M18_5V_boost:
+    reserve: {w: 30, h: 20, conf: approx}
+    height: unknown
+
+  M19_charger_power_path:
+    reserve: {w: 40, h: 25, conf: approx}
+    height: unknown
+    status: "module not chosen; R02 says not to freeze enclosure size before it is"

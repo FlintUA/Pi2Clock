@@ -10,6 +10,7 @@ Documentation for Pi2Clock, written in English ([conventions](DOCUMENTATION.md))
 | [generations/G2.md](generations/G2.md) | Overview, decisions and what changes from G1 |
 | [g2/UI_CONCEPT.md](generations/g2/UI_CONCEPT.md) | Keys, encoders, screens, settings menu, timers, alarms, birthdays, quiet mode, light signals, phone page |
 | [g2/HARDWARE.md](generations/g2/HARDWARE.md) | Modules (Base and Full), pin map, wiring, power, checks before soldering |
+| [g2/enclosure/](generations/g2/enclosure/README.md) | Enclosure input: module geometry from hardware spec R02 ([modules.yaml](generations/g2/enclosure/modules.yaml)), concept proposals, open questions |
 | [g2/SD_LAYOUT.md](generations/g2/SD_LAYOUT.md) | The `PI2CLOCK/` card: music collections, sounds, voice packs |
 | [g2/VOICE.md](generations/g2/VOICE.md) | Speech: events, phrases, recording lists ([recording/](generations/g2/recording/)), voice packs, audio format |
 | [g2/FIRMWARE_PLAN.md](generations/g2/FIRMWARE_PLAN.md) | Firmware structure and plan |
