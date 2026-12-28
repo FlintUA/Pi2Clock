@@ -47,7 +47,52 @@ R02 is newer than HARDWARE.md (2026-11). The two documents differ here:
 | Battery | Full variant option | LiPo 103450 compartment planned |
 | GP5 alert socket (rear) | yes | not mentioned |
 
-## 3. Proposed enclosure concept
+## 3. Decisions of 2026-12-28
+
+- **Lower body:**
+  - carrier PCB and speaker;
+  - the body itself works as the speaker box;
+  - separate stick-on feet, 6–7 mm, on double-sided tape.
+- **Upper body (hood):**
+  - display;
+  - both encoders with Ø30 knobs on top (preferred);
+  - microphones;
+  - the five touch keys with their orientation LEDs (M09-B) above them;
+  - the four information LEDs (M09-A).
+- **Speaker direction:** downward toward the table is the working assumption. Upward is a fallback; backward and sideways are rejected as poor.
+
+Consequences, as proposals not yet agreed:
+
+- **Keys and key LEDs leave the carrier PCB** (R02 had the TTP223 at its front edge). They move to a small front-panel board in the hood, together with the MCP23017 and the M09-A/B LEDs. One keyed ribbon (for example 2×10 IDC) to the carrier carries:
+  - power: 3.3 V, 5 V, GND;
+  - I2C and INTA;
+  - WS2812 data;
+  - six encoder lines;
+  - OLED SPI;
+  - I2S for the microphones.
+
+  The hood then stays removable for the display variants.
+- **Stacked lower body:**
+  - on the bottom baffle, the speaker facing down, with the battery beside it (66.5 + 53 = 120 < 145);
+  - above them, the carrier PCB on standoffs over the 31 mm magnet;
+  - estimated inner height: about 3 baffle + 31 speaker + 3 clearance + 1.6 PCB + 13 tallest module ≈ 52 mm.
+
+  The Pico goes at the end farthest from the speaker magnet, with its antenna at the edge.
+- **Down-firing outlet:**
+  - the 6–7 mm table gap gives about π × 60 × 6.5 ≈ 1200 mm² of side opening, enough for a small driver;
+  - soft surfaces (cloth, bed) will damp it, and high frequencies (speech) lose clarity;
+  - proposal: a low printed skirt closes the back and sides of the gap, so the sound leaves mainly through the front ("chin" slot under the hood), toward the listener;
+  - a conical deflector under the cone spreads it evenly.
+- **Box versus openings:**
+  - the USB-C, microSD slot, BME280 vent and alert socket leak air and let the BME280 heat up and pick up pressure pulses;
+  - proposal: an inner partition, so the speaker sits in its own closed (or ported) chamber and the electronics bay with its openings stays separate;
+  - the BME280 keeps its own vented pocket at the bottom, outside the speaker chamber;
+  - the volume available for the chamber is decided when the VISATON model, and therefore its recommended box volume, is known.
+- **Vibration:**
+  - the microphones in the hood are far from the down-firing speaker;
+  - soft gaskets between the hood and the lower body, and around the microphone ports, reduce structure-borne noise.
+
+## 4. Earlier concept (2026-12-27, partly superseded by section 3)
 
 **Two printed main parts plus small inserts (FDM):**
 
@@ -92,10 +137,10 @@ The chamber needs ≥ 31 mm depth plus terminals and a gasket, and the microphon
 - no supports on the visible front: the window and the key deck are printed face down;
 - every module size is a parameter, so measured values can be entered later.
 
-## 4. Measurements and decisions needed before CAD
+## 5. Measurements and decisions needed before CAD
 
-1. Speaker: candidate sizes known from R03; confirm on the real part (model, impedance, terminals) and choose the firing direction (section 3).
-2. Knobs: whether the splined Ø30 knob fits the D-flat shaft; choose the encoder position (section 3).
+1. Speaker: candidate sizes known from R03; confirm on the real part (model, impedance, terminals, recommended box volume). Direction: down (section 3).
+2. Knobs: whether the splined Ø30 knob fits the D-flat shaft. Position: on top of the hood (section 3).
 3. SSD1322: position of the visible window (U, V) on the board and the free space for the mating connector.
 4. Form and use: desk or bedside clock, display tilt, maximum size.
 5. Place of the four information LEDs.
