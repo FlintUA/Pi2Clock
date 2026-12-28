@@ -1,5 +1,7 @@
 # Pi2Clock G2 — module geometry for enclosure CAD
-# Source: owner's document "Pi2Clock_G2_hardware_R02.pdf" (2026-12-27, internal, not for manufacturing).
+# Sources: owner's documents "Pi2Clock_G2_hardware_R02.pdf" (2026-12-27) and
+# "Pi2Clock_G2_addendum_R03.pdf" (2026-12-28; knobs, speaker, surface exciter; takes priority
+# over the open R02 entries). Both internal, not for manufacturing.
 # All sizes in mm. Not a manufacturing drawing.
 #
 # Local frame of every module (unless "view" says otherwise):
@@ -172,10 +174,46 @@ modules:
     wall_slot: {w: 10.1, h: 4.0, conf: proposal}
     note: "leave room for the plug body and solder joints"
 
+  M07K_M08K_encoder_knob:
+    role: knobs for TIMER (M07-K) and VOLUME (M08-K)
+    source: "R03 addendum; seller listing screenshots, not in stock, not measured"
+    status: candidate
+    count: 2
+    outer: {dia: 30, height: 17, conf: nominal}
+    bore: {dia: 6, type: splined, conf: nominal}
+    panel_pocket: {dia: 32, conf: proposal}
+    recess: {value: [3, 5], conf: proposal}
+    risk: "encoder shaft is 6 mm D-flat; a splined knob may not fit. Check insertion depth, grip on the shaft, 0.4 mm push travel and no rubbing when pressed"
+    enclosure: "check finger clearance around 30 mm knobs and access to the encoder fasteners"
+
   M14_speaker:
-    role: speaker 4 ohm
-    size: unknown
-    mounting: "separate, sound channel to the front (left/right outlet after measuring), sealed chamber, away from mics and the Pico antenna"
+    role: main speaker, 4 ohm, mono from MAX98357A
+    mounting: "independent of the carrier PCB; sound channel to the front; gasket, room for terminals, free cone travel, acoustic isolation from the microphones, no magnet near the Pico antenna"
+
+  M14A_speaker_VISATON:
+    role: candidate main full-range speaker
+    source: "R03 addendum; photo and dimension drawing from a seller listing; exact model not confirmed (FRS 7 assumed earlier, article 2013 does not confirm it)"
+    status: candidate
+    frame: {w: 66.5, h: 66.5, depth: 31, conf: nominal}
+    magnet: {dia: 60, conf: nominal}
+    round_outline: {dia: 60, conf: nominal}
+    mounting_slots: {n: 4, w: 4.5, l: 6, square_pitch: 53, bolt_circle: 75, conf: nominal}
+    impedance: {value: 4, conf: unknown, note: "4 ohm preferred; to be checked"}
+    power_response_sensitivity: unknown
+    chamber_depth_needed: "31 + terminals + gasket"
+
+  M14B_surface_exciter:
+    role: experimental vibration speaker (surface exciter); not a replacement for the speaker
+    source: "R03 addendum; seller listing, values declared by the seller"
+    status: "future; hardware and firmware not implemented; not part of the required configuration, mounting volume or power budget"
+    body: {dia: 40.5, tol: 0.3}
+    contact_pad: {dia: 34, t: 2, tol: 0.3}
+    height: {upper: 11, total: 24, tol: 0.5}
+    rated: {power_w: 15, impedance_options: [4, 8]}
+    ideas: "excite an enclosure panel or the table; vibration notifications for hard-of-hearing users; sound effects"
+    electrical: "needs its own amplifier or switching; never two 4 ohm drivers in parallel on the MAX98357A"
+    checks: "panel resonances, interference with the microphones"
+    related: "HARDWARE.md 4.10: GP5 external alert output for a 5 V bed shaker / lamp"
 
   M15_ND0603PC:
     role: 3.3 V converter (modified)
